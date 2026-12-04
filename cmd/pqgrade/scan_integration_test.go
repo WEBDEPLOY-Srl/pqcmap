@@ -111,7 +111,7 @@ func TestCaddyLikeTextReportFromInProcessFake(t *testing.T) {
 	}{
 		{"pragmatic", `tls://caddy.example:443  WARN
   warn  tls.certificate.key_p256  Leaf uses ECDSA P-256 [cnsa: fail]
-                                  issuer CN: example.org
+                                  issuer CN: "example.org"
   warn  tls.groups.classical_accepted_alone  X25519 or P-256 accepted alone [cnsa: fail]
                                              accepted alone: X25519, P-256
   warn  tls.versions.tls12_accepted  TLS 1.2 accepted
@@ -124,17 +124,21 @@ Summary: 1 target, 0 pass, 1 warn, 0 fail, 0 error
 `},
 		{"cnsa", `tls://caddy.example:443  FAIL
   fail  tls.certificate.key_p256  Leaf uses ECDSA P-256
-                                  issuer CN: example.org; advisory-1: PP-26-4956 flags P-256 as a
-                                  weak curve
+                                  issuer CN: "example.org"
+                                  advisory-1: PP-26-4956 action 1 flags curves other than
+                                  P-384/P-521, including P-256
   fail  tls.groups.classical_accepted_alone  X25519 or P-256 accepted alone
-                                             accepted alone: X25519, P-256; advisory-2: CNSA 2.0
-                                             prohibits X25519 and P-256 alone
+                                             accepted alone: X25519, P-256
+                                             advisory-2: Advisory action 2: remove weaker curves;
+                                             X25519 and P-256 are not CNSA-approved
   warn  tls.groups.default_hybrid  Post-quantum hybrid selected
-                                   selected: X25519MLKEM768; cnsa-2.0: CNSA 2.0 requires
-                                   ML-KEM-1024; X25519MLKEM768 uses ML-KEM-768
+                                   selected: X25519MLKEM768
+                                   cnsa-2.0: CNSA 2.0 requires ML-KEM-1024; X25519MLKEM768 uses
+                                   ML-KEM-768
   warn  tls.groups.no_interim_fallback  P-384 and P-521 both rejected alone
-                                        P-384: rejected, P-521: rejected; cnsa-1.0: CNSA 1.0 interim
-                                        path requires P-384 or P-521 support
+                                        P-384: rejected, P-521: rejected
+                                        cnsa-1.0: CNSA 1.0: No fallback; Table II specifies P-384,
+                                        rejected alone
   warn  tls.versions.tls12_accepted  TLS 1.2 accepted
 Run "pqgrade explain <reason>" for what it means and how to fix it.
 Summary: 1 target, 0 pass, 0 warn, 1 fail, 0 error

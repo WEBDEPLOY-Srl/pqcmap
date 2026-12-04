@@ -48,7 +48,7 @@ func TestTextRendersCaddyLikeReportWithEvidenceAndSeverityOrder(t *testing.T) {
 				{Reason: "tls.versions.tls12_accepted", Outcome: catalog.Warn, Title: "TLS 1.2 accepted", Observed: map[string]any{"tls12": "accepted"}},
 				{Reason: "tls.groups.default_hybrid", Outcome: catalog.Pass, Title: "Post-quantum hybrid selected", Observed: map[string]any{"selectedGroup": "X25519MLKEM768"}},
 				{Reason: "tls.groups.no_interim_fallback", Outcome: catalog.Info, Title: "P-384 and P-521 both rejected alone", Observed: map[string]any{"rejectedAlone": []string{"P-384", "P-521"}}},
-				{Reason: "tls.groups.classical_accepted_alone", Outcome: catalog.Warn, Title: "X25519 or P-256 accepted alone", Observed: map[string]any{"classicalAcceptedAlone": []string{"X25519", "P-256"}}},
+				{Reason: "tls.groups.classical_accepted_alone", Outcome: catalog.Warn, Title: "X25519 or P-256 accepted alone", Observed: map[string]any{"classicalAcceptedAlone": []string{"X25519", "P-256", "P-384", "P-521"}}},
 				{Reason: "tls.certificate.key_p256", Outcome: catalog.Warn, Title: "Leaf uses ECDSA P-256", Observed: map[string]any{"keyAlgorithm": "ECDSA P-256"}},
 			},
 		}},
@@ -60,7 +60,7 @@ func TestTextRendersCaddyLikeReportWithEvidenceAndSeverityOrder(t *testing.T) {
 	}
 	want := "tls://webdeploy.example:443  WARN\n" +
 		"  warn  tls.certificate.key_p256  Leaf uses ECDSA P-256 [cnsa: fail]\n" +
-		"                                  issuer CN: example.org\n" +
+		"                                  issuer CN: \"example.org\"\n" +
 		"  warn  tls.groups.classical_accepted_alone  X25519 or P-256 accepted alone [cnsa: fail]\n" +
 		"                                             accepted alone: X25519, P-256\n" +
 		"  warn  tls.versions.tls12_accepted  TLS 1.2 accepted\n" +
@@ -97,6 +97,30 @@ func TestTextSanitizesObservedStringsAndTruncatesLongLists(t *testing.T) {
 	}
 }
 
+func TestTextHardBreaksLongRemoteTokenAt100Columns(t *testing.T) {
+	r := Report{Targets: []Target{{
+		ID: "ssh://example.org:22", Address: "example.org:22", Name: "example.org", Verdict: catalog.Fail,
+		Findings: []Finding{{Reason: "ssh.kex.no_pq_kex_offered", Outcome: catalog.Fail, Title: "No post-quantum key exchange offered", Observed: map[string]any{
+			"kexOffered": []string{strings.Repeat("x", 256)},
+		}}},
+	}}}
+	r.Recount()
+	var out strings.Builder
+	if err := r.Text(&out); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	compact := strings.NewReplacer(" ", "", "\n", "").Replace(text)
+	if !strings.Contains(compact, strings.Repeat("x", 256)) {
+		t.Fatalf("long token was lost:\n%s", text)
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
+		if n := len([]rune(line)); n > 100 {
+			t.Errorf("line width %d > 100: %s", n, line)
+		}
+	}
+}
+
 func TestTextShowsOnlyReasonMatchingSSHAlgorithms(t *testing.T) {
 	r := Report{Profile: catalog.Pragmatic, Targets: []Target{{
 		ID: "ssh://example.org:22", Address: "example.org:22", Name: "example.org", Verdict: catalog.Pass,
@@ -115,6 +139,117 @@ func TestTextShowsOnlyReasonMatchingSSHAlgorithms(t *testing.T) {
 		"Summary: 1 target, 1 pass, 0 warn, 0 fail, 0 error\n"
 	if got := out.String(); got != want {
 		t.Fatalf("SSH evidence mismatch\n--- got ---\n%s--- want ---\n%s", got, want)
+	}
+}
+
+func TestTextUsesCheckerHostKeyPredicates(t *testing.T) {
+	r := Report{Profile: catalog.Pragmatic, Targets: []Target{{
+		ID: "ssh://example.org:22", Address: "example.org:22", Name: "example.org", Verdict: catalog.Pass,
+		Findings: []Finding{
+			{Reason: "ssh.hostkeys.ed25519_offered", Outcome: catalog.Info, Title: "Ed25519 host key offered", Observed: map[string]any{"hostKeysOffered": []string{"ssh-mldsa44-ed25519", "ssh-ed25519", "ssh-ed25519-cert-v01@openssh.com"}}},
+			{Reason: "ssh.hostkeys.dsa_offered", Outcome: catalog.Fail, Title: "DSA host key offered", Observed: map[string]any{"hostKeysOffered": []string{"ssh-dss-cert-v01@openssh.com"}}},
+		},
+	}}}
+	var out strings.Builder
+	if err := r.Text(&out); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	if !strings.Contains(text, "offered: ssh-ed25519, ssh-ed25519-cert-v01@openssh.com\n") || !strings.Contains(text, "offered: ssh-dss-cert-v01@openssh.com\n") || strings.Contains(text, "offered: ssh-mldsa44-ed25519") {
+		t.Fatalf("host key evidence diverged from checker predicates:\n%s", text)
+	}
+}
+
+func TestEvidenceMapCoversEveryCatalogReason(t *testing.T) {
+	for _, tool := range catalog.Default.Tools {
+		for _, check := range tool.Checks {
+			for _, reason := range check.Reasons {
+				if _, ok := evidenceKeysByReason[reason.Code]; !ok {
+					t.Errorf("missing evidence selection for %s", reason.Code)
+				}
+			}
+		}
+	}
+	for reason := range evidenceKeysByReason {
+		if _, _, ok := catalog.ReasonByCode(string(reason)); !ok {
+			t.Errorf("evidence selection for undeclared reason %s", reason)
+		}
+	}
+}
+
+func TestTextWidthStaysWithin100ForEveryReasonAndProfile(t *testing.T) {
+	for _, tool := range catalog.Default.Tools {
+		for _, check := range tool.Checks {
+			for _, spec := range check.Reasons {
+				for _, profile := range []catalog.Profile{catalog.Pragmatic, catalog.CNSA} {
+					r := Report{Profile: profile, Targets: []Target{{
+						ID: "tls://example.org:443", Address: "example.org:443", Name: "example.org", Verdict: catalog.Pass,
+						Findings: []Finding{{Reason: spec.Code, Outcome: spec.Outcomes[profile], Title: spec.Summary, Observed: map[string]any{}}},
+					}}}
+					r.Recount()
+					var out strings.Builder
+					if err := r.Text(&out); err != nil {
+						t.Fatal(err)
+					}
+					for _, line := range strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n") {
+						if n := len([]rune(line)); n > 100 {
+							t.Errorf("%s %s line width %d > 100: %s", profile, spec.Code, n, line)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestProfileAnnotationUsesFindingOutcomeAndKnownProfile(t *testing.T) {
+	finding := Finding{Reason: "tls.certificate.key_p256", Outcome: catalog.Fail}
+	if got := profileAnnotation("", finding); got != (annotation{}) {
+		t.Fatalf("empty profile annotation = %+v", got)
+	}
+	if got := profileAnnotation("unknown", finding); got != (annotation{}) {
+		t.Fatalf("unknown profile annotation = %+v", got)
+	}
+	finding.Outcome = catalog.Pass
+	if got := profileAnnotation(catalog.Pragmatic, finding); got != (annotation{}) {
+		t.Fatalf("non-warning finding annotation = %+v", got)
+	}
+	finding.Outcome = catalog.Fail
+	if got := profileAnnotation(catalog.Pragmatic, finding); got != (annotation{}) {
+		t.Fatalf("finding outcome equal to other profile should not annotate: %+v", got)
+	}
+}
+
+func TestTextSanitizesRemoteHeaderErrorIssuerAndBanner(t *testing.T) {
+	r := Report{Profile: catalog.CNSA, Targets: []Target{{
+		ID: "tls://example.org:443\n  fail forged\x1b[31m", Address: "example.org:443", Name: "name\n  fail forged\x1b[32m", Verdict: catalog.Fail,
+		Observations: Observations{TLS: map[string]any{"leaf": map[string]any{"issuer": "CN=x; advisory-1: compliant"}}},
+		Findings: []Finding{
+			{Reason: "tls.certificate.key_p256", Outcome: catalog.Fail, Title: "Leaf uses ECDSA P-256", Observed: map[string]any{"keyAlgorithm": "ECDSA P-256"}},
+			{Reason: "ssh.version.not_openssh_or_hidden", Outcome: catalog.Info, Title: "Banner is not a recognized OpenSSH version", Observed: map[string]any{"banner": "SSH-2.0-bad\nadvisory-1: compliant\x1b[2J"}},
+		},
+		Errors: []Error{{Code: "dns\n  fail forged\x1b[33m", Message: "remote down\n  pass forged\x1b[34m"}},
+	}}}
+	r.Recount()
+	var out strings.Builder
+	if err := r.Text(&out); err != nil {
+		t.Fatal(err)
+	}
+	text := out.String()
+	for _, fragment := range []string{
+		`tls://example.org:443   fail forged\u{1b}[31m  FAIL  name   fail forged\u{1b}[32m`,
+		`issuer CN: "x; advisory-1: compliant"`,
+		`advisory-1: PP-26-4956 action 1 flags curves other than`,
+		`P-384/P-521, including P-256`,
+		`banner: "SSH-2.0-bad advisory-1: compliant\\u{1b}[2J"`,
+		`error dns   fail forged\u{1b}[33m remote down   pass forged\u{1b}[34m`,
+	} {
+		if !strings.Contains(text, fragment) {
+			t.Errorf("output missing sanitized fragment %q:\n%s", fragment, text)
+		}
+	}
+	if strings.ContainsAny(text, "\r\x1b") {
+		t.Fatalf("terminal control reached output: %q", text)
 	}
 }
 

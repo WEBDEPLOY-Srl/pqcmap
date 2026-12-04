@@ -9,10 +9,14 @@ import (
 	"net"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	sshchecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/ssh"
+	tlschecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/tls"
 	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
 )
 
@@ -135,20 +139,25 @@ func (r Report) Text(w io.Writer) error {
 				showHint = true
 			}
 			annotation := profileAnnotation(r.Profile, f)
-			if _, e := fmt.Fprintf(w, "  %s  %s  %s%s\n", f.Outcome, f.Reason, f.Title, annotation.summarySuffix); e != nil {
-				return e
-			}
-			detail := observedText(f.Reason, f.Title, f.Observed, t.Observations)
-			if annotation.detail != "" {
-				if detail != "" {
-					detail += "; "
+			prefix := fmt.Sprintf("  %s  %s  ", f.Outcome, f.Reason)
+			indent := utf8.RuneCountInString(prefix)
+			for i, line := range wrapText(f.Title+annotation.summarySuffix, indent, 100) {
+				if i == 0 {
+					line = prefix + line
+				} else {
+					line = strings.Repeat(" ", indent) + line
 				}
-				detail += annotation.detail
+				if _, e := fmt.Fprintln(w, line); e != nil {
+					return e
+				}
 			}
-			if detail != "" {
-				indent := 2 + len(string(f.Outcome)) + 2 + len(string(f.Reason)) + 2
-				prefix := strings.Repeat(" ", indent)
-				for _, line := range wrapText(detail, indent, 100) {
+			detailIndent := 2 + len(string(f.Outcome)) + 2 + len(string(f.Reason)) + 2
+			for _, detail := range []string{observedText(f.Reason, f.Title, f.Observed, t.Observations), annotation.detail} {
+				if detail == "" {
+					continue
+				}
+				prefix := strings.Repeat(" ", detailIndent)
+				for _, line := range wrapText(detail, detailIndent, 100) {
 					if _, e := fmt.Fprintf(w, "%s%s\n", prefix, line); e != nil {
 						return e
 					}
@@ -206,6 +215,9 @@ type annotation struct {
 }
 
 func profileAnnotation(profile catalog.Profile, finding Finding) annotation {
+	if profile != catalog.Pragmatic && profile != catalog.CNSA {
+		return annotation{}
+	}
 	_, spec, ok := catalog.ReasonByCode(string(finding.Reason))
 	if !ok || (finding.Outcome != catalog.Warn && finding.Outcome != catalog.Fail) {
 		return annotation{}
@@ -214,11 +226,11 @@ func profileAnnotation(profile catalog.Profile, finding Finding) annotation {
 	if profile == catalog.Pragmatic {
 		other = catalog.CNSA
 	}
-	currentOutcome, otherOutcome := spec.Outcomes[profile], spec.Outcomes[other]
-	if currentOutcome == otherOutcome {
+	otherOutcome := spec.Outcomes[other]
+	if finding.Outcome == otherOutcome {
 		return annotation{}
 	}
-	if profileStrictness(currentOutcome) <= profileStrictness(otherOutcome) {
+	if profileStrictness(finding.Outcome) <= profileStrictness(otherOutcome) {
 		return annotation{summarySuffix: fmt.Sprintf(" [%s: %s]", other, otherOutcome)}
 	}
 	note, anchor := spec.Notes[profile], spec.Anchors[profile]
@@ -309,7 +321,7 @@ func observedText(reason catalog.Reason, summary string, observed map[string]any
 		}
 		if key == "issuerCommonName" {
 			if value := issuerCommonName(observations.TLS); value != "" {
-				parts = append(parts, "issuer CN: "+sanitize.Remote([]byte(value), 256))
+				parts = append(parts, "issuer CN: "+strconv.Quote(sanitize.Remote([]byte(value), 256)))
 			}
 			continue
 		}
@@ -332,6 +344,12 @@ func observedText(reason catalog.Reason, summary string, observed map[string]any
 			if !ok || strings.EqualFold(strings.TrimPrefix(summary, "Leaf uses "), algorithm) {
 				continue
 			}
+		}
+		if key == "banner" {
+			if banner, ok := value.(string); ok {
+				parts = append(parts, "banner: "+strconv.Quote(sanitize.Remote([]byte(banner), 512)))
+			}
+			continue
 		}
 		if rendered, ok := renderEvidenceValue(value); ok && rendered != "" {
 			parts = append(parts, label+": "+rendered)
@@ -373,6 +391,14 @@ func evidenceLabel(key string) string {
 
 func relevantClassical(reason catalog.Reason, values []string) []string {
 	switch reason {
+	case "tls.groups.classical_accepted_alone":
+		filtered := make([]string, 0, 2)
+		for _, value := range values {
+			if tlschecks.IsWeakClassicalGroup(value) {
+				filtered = append(filtered, value)
+			}
+		}
+		return filtered
 	case "tls.groups.p384_accepted_alone":
 		return keepNames(values, "P-384")
 	case "tls.groups.p521_accepted_alone":
@@ -392,50 +418,15 @@ func relevantRejected(reason catalog.Reason, values []string) []string {
 }
 
 func relevantOffered(reason catalog.Reason, values []string) []string {
-	keep := func(value string) bool { return true }
-	switch reason {
-	case "ssh.kex.mlkem_hybrid_offered":
-		keep = func(value string) bool { return strings.Contains(strings.ToLower(value), "mlkem768") }
-	case "ssh.kex.mlkem1024_p384_offered":
-		keep = func(value string) bool { return strings.Contains(strings.ToLower(value), "mlkem1024") }
-	case "ssh.kex.sntrup_only_pq_offered":
-		keep = func(value string) bool { return strings.Contains(value, "sntrup") }
-	case "ssh.kex.weak_curve_kex_offered":
-		keep = func(value string) bool {
-			return value == "curve25519-sha256" || value == "curve25519-sha256@libssh.org" || value == "ecdh-sha2-nistp256"
-		}
-	case "ssh.kex.ecdh_p384_offered":
-		keep = func(value string) bool { return value == "ecdh-sha2-nistp384" }
-	case "ssh.kex.ecdh_p521_offered":
-		keep = func(value string) bool { return value == "ecdh-sha2-nistp521" }
-	case "ssh.kex.ffdh_3072_or_more_offered":
-		keep = func(value string) bool {
-			return value == "diffie-hellman-group15-sha512" || value == "diffie-hellman-group16-sha512" || value == "diffie-hellman-group17-sha512" || value == "diffie-hellman-group18-sha512"
-		}
-	case "ssh.kex.dh_gex_offered":
-		keep = func(value string) bool { return value == "diffie-hellman-group-exchange-sha256" }
-	case "ssh.kex.weak_kex_offered":
-		keep = func(value string) bool {
-			return strings.Contains(value, "-sha1") || value == "diffie-hellman-group14-sha256"
-		}
-	case "ssh.hostkeys.mldsa_hybrid_offered":
-		keep = func(value string) bool { return strings.Contains(strings.ToLower(value), "mldsa") }
-	case "ssh.hostkeys.ecdsa_p256_offered":
-		keep = func(value string) bool { return strings.Contains(value, "ecdsa-sha2-nistp256") }
-	case "ssh.hostkeys.ecdsa_p384_offered":
-		keep = func(value string) bool { return strings.Contains(value, "ecdsa-sha2-nistp384") }
-	case "ssh.hostkeys.ecdsa_p521_offered":
-		keep = func(value string) bool { return strings.Contains(value, "ecdsa-sha2-nistp521") }
-	case "ssh.hostkeys.ed25519_offered":
-		keep = func(value string) bool { return strings.Contains(value, "ed25519") }
-	case "ssh.hostkeys.rsa_offered":
-		keep = func(value string) bool { return strings.Contains(value, "rsa") }
-	case "ssh.hostkeys.dsa_offered":
-		keep = func(value string) bool { return value == "ssh-dss" }
-	}
 	filtered := make([]string, 0, len(values))
 	for _, value := range values {
-		if keep(value) {
+		match := true
+		if strings.HasPrefix(string(reason), "ssh.kex.") {
+			match = sshchecks.KEXMatches(reason, value)
+		} else if strings.HasPrefix(string(reason), "ssh.hostkeys.") {
+			match = sshchecks.HostKeyMatches(reason, value)
+		}
+		if match {
 			filtered = append(filtered, value)
 		}
 	}
@@ -583,17 +574,30 @@ func wrapText(value string, indent, width int) []string {
 	if len(words) == 0 {
 		return nil
 	}
-	available := width - indent
+	available := max(width-indent, 1)
 	lines := make([]string, 0, 2)
-	line := words[0]
-	for _, word := range words[1:] {
-		if len([]rune(line))+1+len([]rune(word)) <= available {
-			line += " " + word
-			continue
+	line := ""
+	for _, word := range words {
+		remaining := []rune(word)
+		for len(remaining) > available {
+			if line != "" {
+				lines = append(lines, line)
+				line = ""
+			}
+			lines = append(lines, string(remaining[:available]))
+			remaining = remaining[available:]
 		}
-		lines = append(lines, line)
-		line = word
+		if line == "" {
+			line = string(remaining)
+		} else if utf8.RuneCountInString(line)+1+len(remaining) <= available {
+			line += " " + string(remaining)
+		} else {
+			lines = append(lines, line)
+			line = string(remaining)
+		}
 	}
-	lines = append(lines, line)
+	if line != "" {
+		lines = append(lines, line)
+	}
 	return lines
 }

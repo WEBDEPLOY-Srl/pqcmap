@@ -20,6 +20,16 @@ func contains(xs []string, s string) bool {
 	}
 	return false
 }
+func IsWeakClassicalGroup(group string) bool { return group == "X25519" || group == "P-256" }
+
+func containsMatching(xs []string, match func(string) bool) bool {
+	for _, value := range xs {
+		if match(value) {
+			return true
+		}
+	}
+	return false
+}
 func Groups(obs tlsprobe.Observation) []catalog.Finding {
 	if obs.Baseline.Result != tlsprobe.Accepted {
 		return nil
@@ -37,7 +47,7 @@ func Groups(obs tlsprobe.Observation) []catalog.Finding {
 	} else if isClassical(selected) && allRejected(obs.HybridAccepted, obs.Rejected, []string{"X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "MLKEM1024"}) {
 		out = append(out, finding("tls.groups", "tls.groups.default_classical_no_pq", map[string]any{"selectedGroup": selected}))
 	}
-	if contains(obs.ClassicalAccepted, "X25519") || contains(obs.ClassicalAccepted, "P-256") {
+	if containsMatching(obs.ClassicalAccepted, IsWeakClassicalGroup) {
 		out = append(out, finding("tls.groups", "tls.groups.classical_accepted_alone", map[string]any{"classicalAcceptedAlone": obs.ClassicalAccepted, "rejectedAlone": obs.Rejected, "hybridsAcceptedAlone": obs.HybridAccepted}))
 	}
 	if contains(obs.ClassicalAccepted, "P-384") {
