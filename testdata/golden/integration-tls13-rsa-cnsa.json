@@ -1,0 +1,186 @@
+{
+  "schemaVersion": "pqgrade-report/v1",
+  "scanner": {
+    "name": "pqgrade",
+    "version": "0.1.0",
+    "commit": "development",
+    "catalogVersion": "2026.12"
+  },
+  "profile": "cnsa",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "tls://127.0.0.1:<port>",
+      "tool": "tls",
+      "address": "127.0.0.1:<port>",
+      "name": "127.0.0.1",
+      "host": null,
+      "verdict": "fail",
+      "findings": [
+        {
+          "check": "tls.groups",
+          "reason": "tls.groups.default_hybrid",
+          "outcome": "warn",
+          "anchor": "cnsa-2.0",
+          "title": "Post-quantum hybrid selected",
+          "observed": {
+            "selectedGroup": "X25519MLKEM768"
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.groups.md#tlsgroupsdefault_hybrid"
+        },
+        {
+          "check": "tls.groups",
+          "reason": "tls.groups.no_interim_fallback",
+          "outcome": "warn",
+          "anchor": "cnsa-1.0",
+          "title": "P-384 and P-521 both rejected alone",
+          "observed": {
+            "rejectedAlone": [
+              "SecP256r1MLKEM768",
+              "SecP384r1MLKEM1024",
+              "MLKEM1024",
+              "X25519",
+              "P-256",
+              "P-384",
+              "P-521"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.groups.md#tlsgroupsno_interim_fallback"
+        },
+        {
+          "check": "tls.groups",
+          "reason": "tls.groups.pq_only",
+          "outcome": "pass",
+          "anchor": "advisory-2",
+          "title": "All classical groups rejected alone",
+          "observed": {
+            "rejectedAlone": [
+              "SecP256r1MLKEM768",
+              "SecP384r1MLKEM1024",
+              "MLKEM1024",
+              "X25519",
+              "P-256",
+              "P-384",
+              "P-521"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.groups.md#tlsgroupspq_only"
+        },
+        {
+          "check": "tls.versions",
+          "reason": "tls.versions.tls13_only",
+          "outcome": "pass",
+          "anchor": "advisory-2",
+          "title": "TLS 1.3 supported and TLS 1.2 rejected",
+          "observed": {
+            "tls12": "rejected"
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.versions.md#tlsversionstls13_only"
+        },
+        {
+          "check": "tls.certificate",
+          "reason": "tls.certificate.key_rsa_2048",
+          "outcome": "fail",
+          "anchor": "cnsa-1.0",
+          "title": "Leaf uses RSA with 2048 through 3071 bits",
+          "observed": {
+            "keyAlgorithm": "RSA-2048",
+            "verifiedWithSystemRoots": false
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.certificate.md#tlscertificatekey_rsa_2048"
+        }
+      ],
+      "observations": {
+        "tls": {
+          "baseline": {
+            "result": "accepted",
+            "version": "1.3",
+            "selectedGroup": "X25519MLKEM768",
+            "cipherSuite": "TLS_AES_128_GCM_SHA256",
+            "helloRetryRequest": false
+          },
+          "probes": [
+            {
+              "offered": "X25519MLKEM768",
+              "result": "accepted",
+              "selectedGroup": "X25519MLKEM768"
+            },
+            {
+              "offered": "SecP256r1MLKEM768",
+              "result": "rejected",
+              "alert": "handshake failure"
+            },
+            {
+              "offered": "SecP384r1MLKEM1024",
+              "result": "rejected",
+              "alert": "handshake failure"
+            },
+            {
+              "offered": "MLKEM1024",
+              "result": "rejected",
+              "alert": "handshake failure"
+            },
+            {
+              "offered": "X25519",
+              "result": "rejected",
+              "alert": "handshake failure"
+            },
+            {
+              "offered": "P-256",
+              "result": "rejected",
+              "alert": "handshake failure"
+            },
+            {
+              "offered": "P-384",
+              "result": "rejected",
+              "alert": "handshake failure"
+            },
+            {
+              "offered": "P-521",
+              "result": "rejected",
+              "alert": "handshake failure"
+            }
+          ],
+          "tls12": {
+            "offered": "TLS 1.2",
+            "result": "rejected",
+            "alert": "protocol version not supported"
+          },
+          "classification": "HYBRID_CONFIRMED",
+          "leaf": {
+            "subject": "CN=example.org",
+            "issuer": "CN=example.org",
+            "keyAlgorithm": "RSA-2048",
+            "signatureAlgorithm": "SHA256-RSA",
+            "notAfter": "2026-12-04T10:00:00Z",
+            "sha256": "normalized"
+          },
+          "verifiedWithSystemRoots": false,
+          "hybridsAcceptedAlone": [
+            "X25519MLKEM768"
+          ],
+          "classicalAcceptedAlone": [],
+          "rejectedAlone": [
+            "SecP256r1MLKEM768",
+            "SecP384r1MLKEM1024",
+            "MLKEM1024",
+            "X25519",
+            "P-256",
+            "P-384",
+            "P-521"
+          ]
+        },
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 1,
+    "pass": 0,
+    "warn": 0,
+    "fail": 1,
+    "error": 0
+  }
+}

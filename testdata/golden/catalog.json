@@ -1,0 +1,664 @@
+{
+  "tools": [
+    {
+      "id": "tls",
+      "name": "TLS",
+      "kind": "tls",
+      "checks": [
+        {
+          "id": "tls.groups",
+          "title": "TLS key exchange groups",
+          "advisory": [
+            1,
+            2,
+            6
+          ],
+          "reasons": [
+            {
+              "code": "tls.groups.default_hybrid_cnsa",
+              "summary": "CNSA-grade hybrid selected",
+              "outcomes": {
+                "cnsa": "pass",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "cnsa-2.0"
+              }
+            },
+            {
+              "code": "tls.groups.default_hybrid",
+              "summary": "Post-quantum hybrid selected",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              }
+            },
+            {
+              "code": "tls.groups.default_classical_pq_available",
+              "summary": "Classical group selected while a hybrid is accepted",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-5"
+              }
+            },
+            {
+              "code": "tls.groups.default_classical_no_pq",
+              "summary": "Classical group selected and no hybrid accepted",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "tls.groups.classical_accepted_alone",
+              "summary": "X25519 or P-256 accepted alone",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "tls.groups.p384_accepted_alone",
+              "summary": "P-384 accepted alone",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              }
+            },
+            {
+              "code": "tls.groups.p521_accepted_alone",
+              "summary": "P-521 accepted alone",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              }
+            },
+            {
+              "code": "tls.groups.no_interim_fallback",
+              "summary": "P-384 and P-521 both rejected alone",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "tls.groups.pq_only",
+              "summary": "All classical groups rejected alone",
+              "outcomes": {
+                "cnsa": "pass",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "tls.groups.inconclusive",
+              "summary": "At least one group probe inconclusive",
+              "outcomes": {
+                "cnsa": "error",
+                "pragmatic": "error"
+              },
+              "anchors": {}
+            }
+          ]
+        },
+        {
+          "id": "tls.versions",
+          "title": "TLS protocol versions",
+          "advisory": [
+            2,
+            5
+          ],
+          "reasons": [
+            {
+              "code": "tls.versions.tls13_only",
+              "summary": "TLS 1.3 supported and TLS 1.2 rejected",
+              "outcomes": {
+                "cnsa": "pass",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "tls.versions.tls12_accepted",
+              "summary": "TLS 1.2 accepted",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "tls.versions.tls13_unsupported",
+              "summary": "TLS 1.3 unsupported",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "tls.versions.inconclusive",
+              "summary": "TLS version probe inconclusive",
+              "outcomes": {
+                "cnsa": "error",
+                "pragmatic": "error"
+              },
+              "anchors": {}
+            }
+          ]
+        },
+        {
+          "id": "tls.certificate",
+          "title": "TLS certificate keys",
+          "advisory": [
+            3,
+            4
+          ],
+          "reasons": [
+            {
+              "code": "tls.certificate.key_mldsa_87",
+              "summary": "Leaf uses ML-DSA-87",
+              "outcomes": {
+                "cnsa": "pass",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "cnsa-2.0"
+              }
+            },
+            {
+              "code": "tls.certificate.key_mldsa_44_or_65",
+              "summary": "Leaf uses ML-DSA-44 or ML-DSA-65",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              }
+            },
+            {
+              "code": "tls.certificate.key_rsa_3072_or_more",
+              "summary": "Leaf uses RSA with at least 3072 bits",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              }
+            },
+            {
+              "code": "tls.certificate.key_p384",
+              "summary": "Leaf uses ECDSA P-384",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              }
+            },
+            {
+              "code": "tls.certificate.key_p521",
+              "summary": "Leaf uses ECDSA P-521",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              }
+            },
+            {
+              "code": "tls.certificate.key_p256",
+              "summary": "Leaf uses ECDSA P-256",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              }
+            },
+            {
+              "code": "tls.certificate.key_other_ecdsa",
+              "summary": "Leaf uses an ECDSA curve other than P-256, P-384, or P-521",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              }
+            },
+            {
+              "code": "tls.certificate.key_ed25519",
+              "summary": "Leaf uses Ed25519",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              }
+            },
+            {
+              "code": "tls.certificate.key_dsa",
+              "summary": "Leaf uses DSA",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "tls.certificate.key_rsa_2048",
+              "summary": "Leaf uses RSA with 2048 through 3071 bits",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "advisory-3"
+              }
+            },
+            {
+              "code": "tls.certificate.key_rsa_below_2048",
+              "summary": "Leaf uses RSA below 2048 bits",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "tls.certificate.signature_sha1",
+              "summary": "Leaf signature uses SHA-1",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "tls.certificate.signature_md5",
+              "summary": "Leaf signature uses MD5",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "tls.certificate.chain_below_leaf",
+              "summary": "Certificate chain key weaker than leaf",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ssh",
+      "name": "SSH",
+      "kind": "ssh",
+      "checks": [
+        {
+          "id": "ssh.kex",
+          "title": "SSH key exchange algorithms",
+          "advisory": [
+            1,
+            2,
+            6
+          ],
+          "reasons": [
+            {
+              "code": "ssh.kex.mlkem_hybrid_offered",
+              "summary": "ML-KEM hybrid key exchange offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              }
+            },
+            {
+              "code": "ssh.kex.mlkem1024_p384_offered",
+              "summary": "ML-KEM-1024/P-384 key exchange offered",
+              "outcomes": {
+                "cnsa": "pass",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "cnsa-2.0"
+              }
+            },
+            {
+              "code": "ssh.kex.sntrup_only_pq_offered",
+              "summary": "sntrup is the only post-quantum key exchange offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "ssh.kex.no_pq_kex_offered",
+              "summary": "No post-quantum key exchange offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "ssh.kex.weak_curve_kex_offered",
+              "summary": "Curves flagged by the advisory offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              }
+            },
+            {
+              "code": "ssh.kex.ecdh_p384_offered",
+              "summary": "ECDH P-384 offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              }
+            },
+            {
+              "code": "ssh.kex.ecdh_p521_offered",
+              "summary": "ECDH P-521 offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              }
+            },
+            {
+              "code": "ssh.kex.ffdh_3072_or_more_offered",
+              "summary": "Finite-field DH with 3072 or more bits offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              }
+            },
+            {
+              "code": "ssh.kex.dh_gex_offered",
+              "summary": "DH group exchange offered; modulus not observed",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "local-policy",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "ssh.kex.weak_kex_offered",
+              "summary": "Weak or SHA-1 key exchange offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ssh.hostkeys",
+          "title": "SSH host key algorithms",
+          "advisory": [
+            3,
+            4
+          ],
+          "reasons": [
+            {
+              "code": "ssh.hostkeys.mldsa_hybrid_offered",
+              "summary": "ML-DSA hybrid host key offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.no_pq_hostkey_offered",
+              "summary": "No post-quantum host key offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.ecdsa_p256_offered",
+              "summary": "ECDSA P-256 host key offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.ecdsa_p384_offered",
+              "summary": "ECDSA P-384 host key offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.ecdsa_p521_offered",
+              "summary": "ECDSA P-521 host key offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.ed25519_offered",
+              "summary": "Ed25519 host key offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.rsa_offered",
+              "summary": "RSA host key offered; size unobserved",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "ssh.hostkeys.dsa_offered",
+              "summary": "DSA host key offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ssh.version",
+          "title": "SSH server version banner",
+          "advisory": [
+            5
+          ],
+          "reasons": [
+            {
+              "code": "ssh.version.openssh_10_6_or_later",
+              "summary": "OpenSSH banner indicates version 10.6 or later",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-5",
+                "pragmatic": "advisory-5"
+              }
+            },
+            {
+              "code": "ssh.version.openssh_9_9_to_10_5",
+              "summary": "OpenSSH banner indicates version 9.9 through 10.5",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-5",
+                "pragmatic": "advisory-5"
+              }
+            },
+            {
+              "code": "ssh.version.openssh_below_9_9",
+              "summary": "OpenSSH banner indicates version below 9.9",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-5",
+                "pragmatic": "advisory-5"
+              }
+            },
+            {
+              "code": "ssh.version.not_openssh_or_hidden",
+              "summary": "Banner is not a recognized OpenSSH version",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "pqgrade-report/v1",
+  "scanner": {
+    "name": "pqgrade",
+    "version": "0.1.0",
+    "commit": "development",
+    "catalogVersion": "2026.12"
+  },
+  "profile": "pragmatic",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "tls://127.0.0.1:<port>",
+      "tool": "tls",
+      "address": "127.0.0.1:<port>",
+      "name": "127.0.0.1",
+      "host": null,
+      "verdict": "error",
+      "findings": [],
+      "observations": {
+        "tls": {
+          "baseline": {
+            "result": "inconclusive",
+            "helloRetryRequest": false
+          },
+          "probes": [],
+          "verifiedWithSystemRoots": false,
+          "hybridsAcceptedAlone": [],
+          "classicalAcceptedAlone": [],
+          "rejectedAlone": [],
+          "errorCode": "protocol"
+        },
+        "ssh": null
+      },
+      "errors": [
+        {
+          "stage": "baseline",
+          "code": "protocol",
+          "message": "TLS baseline handshake was inconclusive"
+        }
+      ],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 1,
+    "pass": 0,
+    "warn": 0,
+    "fail": 0,
+    "error": 1
+  }
+}

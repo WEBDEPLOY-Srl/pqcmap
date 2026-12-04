@@ -4,6 +4,7 @@ package catalog_test
 import (
 	"encoding/json"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -137,8 +138,16 @@ func contains(xs []string, s string) bool {
 	return false
 }
 func TestCatalogIsJSONSerializable(t *testing.T) {
-	if _, e := json.Marshal(catalog.Default); e != nil {
+	data, e := json.Marshal(catalog.Default)
+	if e != nil {
 		t.Fatal(e)
+	}
+	var roundTrip catalog.Registry
+	if e = json.Unmarshal(data, &roundTrip); e != nil {
+		t.Fatal(e)
+	}
+	if !reflect.DeepEqual(catalog.Default, roundTrip) {
+		t.Fatal("catalog JSON round trip changed the registry")
 	}
 	if _, e := os.Stat("../go.mod"); e != nil {
 		t.Fatal(e)

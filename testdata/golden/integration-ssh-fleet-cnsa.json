@@ -1,0 +1,194 @@
+{
+  "schemaVersion": "pqgrade-report/v1",
+  "scanner": {
+    "name": "pqgrade",
+    "version": "0.1.0",
+    "commit": "development",
+    "catalogVersion": "2026.12"
+  },
+  "profile": "cnsa",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "ssh://127.0.0.1:<port>",
+      "tool": "ssh",
+      "address": "127.0.0.1:<port>",
+      "name": "127.0.0.1",
+      "host": null,
+      "verdict": "fail",
+      "findings": [
+        {
+          "check": "ssh.kex",
+          "reason": "ssh.kex.no_pq_kex_offered",
+          "outcome": "fail",
+          "anchor": "advisory-2",
+          "title": "No post-quantum key exchange offered",
+          "observed": {
+            "kexOffered": [
+              "curve25519-sha256",
+              "curve25519-sha256@libssh.org",
+              "diffie-hellman-group16-sha512",
+              "diffie-hellman-group18-sha512",
+              "diffie-hellman-group-exchange-sha256"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/ssh.kex.md#sshkexno_pq_kex_offered"
+        },
+        {
+          "check": "ssh.kex",
+          "reason": "ssh.kex.weak_curve_kex_offered",
+          "outcome": "fail",
+          "anchor": "advisory-1",
+          "title": "Curves flagged by the advisory offered",
+          "observed": {
+            "kexOffered": [
+              "curve25519-sha256",
+              "curve25519-sha256@libssh.org",
+              "diffie-hellman-group16-sha512",
+              "diffie-hellman-group18-sha512",
+              "diffie-hellman-group-exchange-sha256"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/ssh.kex.md#sshkexweak_curve_kex_offered"
+        },
+        {
+          "check": "ssh.kex",
+          "reason": "ssh.kex.ffdh_3072_or_more_offered",
+          "outcome": "warn",
+          "anchor": "cnsa-1.0",
+          "title": "Finite-field DH with 3072 or more bits offered",
+          "observed": {
+            "kexOffered": [
+              "curve25519-sha256",
+              "curve25519-sha256@libssh.org",
+              "diffie-hellman-group16-sha512",
+              "diffie-hellman-group18-sha512",
+              "diffie-hellman-group-exchange-sha256"
+            ],
+            "modulusObserved": false
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/ssh.kex.md#sshkexffdh_3072_or_more_offered"
+        },
+        {
+          "check": "ssh.kex",
+          "reason": "ssh.kex.dh_gex_offered",
+          "outcome": "fail",
+          "anchor": "local-policy",
+          "title": "DH group exchange offered; modulus not observed",
+          "observed": {
+            "kexOffered": [
+              "curve25519-sha256",
+              "curve25519-sha256@libssh.org",
+              "diffie-hellman-group16-sha512",
+              "diffie-hellman-group18-sha512",
+              "diffie-hellman-group-exchange-sha256"
+            ],
+            "modulusObserved": false
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/ssh.kex.md#sshkexdh_gex_offered"
+        },
+        {
+          "check": "ssh.hostkeys",
+          "reason": "ssh.hostkeys.no_pq_hostkey_offered",
+          "outcome": "fail",
+          "anchor": "cnsa-2.0",
+          "title": "No post-quantum host key offered",
+          "observed": {
+            "hostKeysOffered": [
+              "rsa-sha2-512",
+              "rsa-sha2-256",
+              "ssh-ed25519"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/ssh.hostkeys.md#sshhostkeysno_pq_hostkey_offered"
+        },
+        {
+          "check": "ssh.hostkeys",
+          "reason": "ssh.hostkeys.ed25519_offered",
+          "outcome": "fail",
+          "anchor": "advisory-1",
+          "title": "Ed25519 host key offered",
+          "observed": {
+            "hostKeysOffered": [
+              "rsa-sha2-512",
+              "rsa-sha2-256",
+              "ssh-ed25519"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/ssh.hostkeys.md#sshhostkeysed25519_offered"
+        },
+        {
+          "check": "ssh.hostkeys",
+          "reason": "ssh.hostkeys.rsa_offered",
+          "outcome": "info",
+          "title": "RSA host key offered; size unobserved",
+          "observed": {
+            "hostKeysOffered": [
+              "rsa-sha2-512",
+              "rsa-sha2-256",
+              "ssh-ed25519"
+            ],
+            "rsaSizeObserved": false
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/ssh.hostkeys.md#sshhostkeysrsa_offered"
+        },
+        {
+          "check": "ssh.version",
+          "reason": "ssh.version.openssh_10_6_or_later",
+          "outcome": "info",
+          "anchor": "advisory-5",
+          "title": "OpenSSH banner indicates version 10.6 or later",
+          "observed": {
+            "banner": "SSH-2.0-OpenSSH_10.6p2",
+            "informational": true
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/ssh.version.md#sshversionopenssh_10_6_or_later"
+        }
+      ],
+      "observations": {
+        "tls": null,
+        "ssh": {
+          "banner": "SSH-2.0-OpenSSH_10.6p2",
+          "kexOffered": [
+            "curve25519-sha256",
+            "curve25519-sha256@libssh.org",
+            "diffie-hellman-group16-sha512",
+            "diffie-hellman-group18-sha512",
+            "diffie-hellman-group-exchange-sha256"
+          ],
+          "hostKeysOffered": [
+            "rsa-sha2-512",
+            "rsa-sha2-256",
+            "ssh-ed25519"
+          ],
+          "ciphersOffered": [
+            "aes256-ctr"
+          ],
+          "macsOffered": [
+            "hmac-sha2-512"
+          ],
+          "serverOrder": [
+            "curve25519-sha256",
+            "curve25519-sha256@libssh.org",
+            "diffie-hellman-group16-sha512",
+            "diffie-hellman-group18-sha512",
+            "diffie-hellman-group-exchange-sha256"
+          ],
+          "predictedSelection": {
+            "clientProfile": "openssh-10.6-defaults",
+            "kex": "curve25519-sha256"
+          }
+        }
+      },
+      "errors": [],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 1,
+    "pass": 0,
+    "warn": 0,
+    "fail": 1,
+    "error": 0
+  }
+}
