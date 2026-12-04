@@ -1,0 +1,48 @@
+# Do not enable this pipeline until every image uses an immutable SHA-256 digest.
+# TODO: Resolve and pin every image digest; none were verified locally.
+when:
+  event: [push, pull_request]
+
+steps:
+  toolchain:
+    image: golang:1.27.3-bookworm
+    commands:
+      - go version
+      - test "$(go env GOVERSION)" = go1.27.3
+  verify:
+    image: golang:1.27.3-bookworm
+    commands:
+      - go mod verify
+      - test -z "$(gofmt -l .)"
+      - go vet ./...
+      - CGO_ENABLED=0 go build ./...
+  test:
+    image: golang:1.27.3-bookworm
+    backend_options:
+      docker:
+        user: "1000:1000"
+    commands:
+      - GOCACHE=/tmp/pqgrade-gocache GOMODCACHE=/tmp/pqgrade-gomodcache GOTOOLCHAIN=local go test -count=1 -race ./...
+  schema:
+    image: golang:1.27.3-bookworm
+    commands:
+      - cd tools && go test ./...
+  lint:
+    image: golangci/golangci-lint:v2.15.0
+    commands:
+      - golangci-lint run --timeout 5m
+  vuln:
+    image: golang:1.27.3-bookworm
+    commands:
+      - go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+  pins:
+    image: golang:1.27.3-bookworm
+    commands:
+      - grep -q '^toolchain go1.27.3$' go.mod
+      - |
+        unpinned=$(grep -E '^[[:space:]]+image:' .woodpecker/ci.yml | grep -v '@sha256:' || true)
+        if [ -n "$unpinned" ]; then
+          grep -Fq 'TODO: Resolve and pin every image digest;' .woodpecker/ci.yml
+        else
+          ! grep -Fq 'TODO: Resolve and pin every image digest;' .woodpecker/ci.yml
+        fi
