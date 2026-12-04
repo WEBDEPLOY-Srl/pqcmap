@@ -125,19 +125,19 @@ Summary: 1 target, 0 pass, 1 warn, 0 fail, 0 error
 		{"cnsa", `tls://caddy.example:443  FAIL
   fail  tls.certificate.key_p256  Leaf uses ECDSA P-256
                                   issuer CN: "example.org"
-                                  advisory-1: PP-26-4956 action 1 flags curves other than
-                                  P-384/P-521, including P-256
+                                  PP-26-4956 action 1 flags curves other than P-384/P-521, including
+                                  P-256
   fail  tls.groups.classical_accepted_alone  X25519 or P-256 accepted alone
                                              accepted alone: X25519, P-256
-                                             advisory-2: Advisory action 2: remove weaker curves;
-                                             X25519 and P-256 are not CNSA-approved
+                                             PP-26-4956 action 2: remove weaker curves; X25519 and
+                                             P-256 are not CNSA-approved
   warn  tls.groups.default_hybrid  Post-quantum hybrid selected
                                    selected: X25519MLKEM768
-                                   cnsa-2.0: CNSA 2.0 requires ML-KEM-1024; X25519MLKEM768 uses
+                                   CNSA 2.0 specifies ML-KEM-1024; the selected hybrid uses
                                    ML-KEM-768
   warn  tls.groups.no_interim_fallback  P-384 and P-521 both rejected alone
                                         P-384: rejected, P-521: rejected
-                                        cnsa-1.0: CNSA 1.0: No fallback; Table II specifies P-384,
+                                        CNSA 1.0 Table II specifies P-384; P-384 and P-521 both
                                         rejected alone
   warn  tls.versions.tls12_accepted  TLS 1.2 accepted
 Run "pqgrade explain <reason>" for what it means and how to fix it.

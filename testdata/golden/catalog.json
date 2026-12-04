@@ -38,7 +38,7 @@
                 "pragmatic": "valsorda"
               },
               "notes": {
-                "cnsa": "CNSA 2.0 requires ML-KEM-1024; X25519MLKEM768 uses ML-KEM-768"
+                "cnsa": "CNSA 2.0 specifies ML-KEM-1024; the selected hybrid uses ML-KEM-768"
               }
             },
             {
@@ -53,7 +53,7 @@
                 "pragmatic": "advisory-5"
               },
               "notes": {
-                "cnsa": "Advisory action 2: enable PQC where available; server selected classical although a hybrid is accepted"
+                "cnsa": "PP-26-4956 action 2: enable PQC where available; server selected classical although a hybrid is accepted"
               }
             },
             {
@@ -80,7 +80,7 @@
                 "pragmatic": "advisory-2"
               },
               "notes": {
-                "cnsa": "Advisory action 2: remove weaker curves; X25519 and P-256 are not CNSA-approved"
+                "cnsa": "PP-26-4956 action 2: remove weaker curves; X25519 and P-256 are not CNSA-approved"
               }
             },
             {
@@ -107,7 +107,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "PP-26-4956 action 1 accepts P-521; CNSA 1.0 Table II specifies P-384 only"
+                "cnsa": "PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only"
               }
             },
             {
@@ -122,7 +122,7 @@
                 "pragmatic": "local-policy"
               },
               "notes": {
-                "cnsa": "CNSA 1.0: No fallback; Table II specifies P-384, rejected alone"
+                "cnsa": "CNSA 1.0 Table II specifies P-384; P-384 and P-521 both rejected alone"
               }
             },
             {
@@ -280,7 +280,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "PP-26-4956 action 1 accepts P-521; CNSA 1.0 Table II specifies P-384 only"
+                "cnsa": "PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only"
               }
             },
             {
@@ -511,7 +511,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "PP-26-4956 action 1 accepts P-521; CNSA 1.0 Table II specifies P-384 only"
+                "cnsa": "PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only"
               }
             },
             {
@@ -638,7 +638,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "PP-26-4956 action 1 accepts P-521; CNSA 1.0 Table II specifies P-384 only"
+                "cnsa": "PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only"
               }
             },
             {

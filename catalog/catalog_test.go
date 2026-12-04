@@ -211,7 +211,8 @@ func TestProfileNotesUseAccurateAnchorAttribution(t *testing.T) {
 					var valid bool
 					switch {
 					case strings.HasPrefix(anchor, "advisory-"):
-						valid = strings.HasPrefix(note, "PP-26-4956") || strings.HasPrefix(note, "Advisory")
+						number := strings.TrimPrefix(anchor, "advisory-")
+						valid = strings.HasPrefix(note, "PP-26-4956 action "+number)
 					case anchor == "cnsa-2.0":
 						valid = strings.HasPrefix(note, "CNSA 2.0")
 					case anchor == "cnsa-1.0":
