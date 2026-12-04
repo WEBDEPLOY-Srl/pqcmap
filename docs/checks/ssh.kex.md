@@ -17,7 +17,7 @@ The server offers `mlkem768x25519-sha256` or `mlkem768nistp256-sha256`. Pragmati
 
 ### ssh.kex.mlkem1024_p384_offered
 
-The server offers `mlkem1024nistp384-sha384`, the ML-KEM-1024/P-384 hybrid. Pass in both profiles (cnsa-2.0). The method is defined by informational [RFC 10042](https://datatracker.ietf.org/doc/rfc10042/).
+The server offers `mlkem1024nistp384-sha384`, the ML-KEM-1024/P-384 hybrid. Pass in both profiles (cnsa-2.0). Informational [RFC 10042](https://www.rfc-editor.org/rfc/rfc10042) defines this method name.
 
 ### ssh.kex.sntrup_only_pq_offered
 
