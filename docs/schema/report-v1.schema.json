@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/main/docs/schema/report-v1.schema.json",
+  "title": "pqgrade report v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "scanner", "profile", "generatedAt", "targets", "summary"],
+  "properties": {
+    "schemaVersion": {"const": "pqgrade-report/v1"},
+    "scanner": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "version", "commit", "catalogVersion"],
+      "properties": {"name": {"const": "pqgrade"}, "version": {"type": "string"}, "commit": {"type": "string"}, "catalogVersion": {"type": "string"}}
+    },
+    "profile": {"enum": ["pragmatic", "cnsa"]},
+    "generatedAt": {"type": "string", "format": "date-time"},
+    "targets": {"type": "array", "items": {"$ref": "#/$defs/target"}},
+    "summary": {
+      "type": "object", "additionalProperties": false,
+      "required": ["targets", "pass", "warn", "fail", "error"],
+      "properties": {"targets": {"type": "integer", "minimum": 0}, "pass": {"type": "integer", "minimum": 0}, "warn": {"type": "integer", "minimum": 0}, "fail": {"type": "integer", "minimum": 0}, "error": {"type": "integer", "minimum": 0}}
+    }
+  },
+  "$defs": {
+    "finding": {
+      "type": "object", "additionalProperties": false,
+      "required": ["check", "reason", "outcome", "title", "observed", "docUrl"],
+      "properties": {
+        "check": {"type": "string"}, "reason": {"type": "string"},
+        "outcome": {"enum": ["pass", "warn", "fail", "info", "skipped", "error"]},
+        "anchor": {"type": "string"}, "title": {"type": "string", "maxLength": 256},
+        "observed": {"type": "object"}, "docUrl": {"type": "string", "format": "uri"}
+      }
+    },
+    "error": {
+      "type": "object", "additionalProperties": false,
+      "required": ["stage", "code", "message"],
+      "properties": {
+        "stage": {"type": "string"},
+        "code": {"enum": ["dns", "connect_refused", "timeout", "tls_alert", "sni_rejected", "protocol", "banner_invalid", "kexinit_invalid"]},
+        "message": {"type": "string", "maxLength": 256}
+      }
+    },
+    "target": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "tool", "address", "name", "host", "verdict", "findings", "observations", "errors", "durationMs"],
+      "properties": {
+        "id": {"type": "string"}, "tool": {"enum": ["tls", "ssh"]}, "address": {"type": "string"},
+        "name": {"type": "string"}, "host": {"type": ["string", "null"]},
+        "verdict": {"enum": ["pass", "warn", "fail", "error"]},
+        "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+        "observations": {
+          "type": "object", "additionalProperties": false, "required": ["tls", "ssh"],
+          "properties": {"tls": {"type": ["object", "null"]}, "ssh": {"type": ["object", "null"]}}
+        },
+        "errors": {"type": "array", "items": {"$ref": "#/$defs/error"}},
+        "durationMs": {"type": "integer", "minimum": 0}
+      }
+    }
+  }
+}

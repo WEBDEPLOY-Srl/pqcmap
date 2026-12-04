@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "pqgrade-report/v1",
+  "scanner": {"name": "pqgrade", "version": "0.1.0", "commit": "synthetic", "catalogVersion": "2026.12"},
+  "profile": "pragmatic",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [{
+    "id": "tls://example.org:443",
+    "tool": "tls",
+    "address": "example.org:443",
+    "name": "example.org",
+    "host": null,
+    "verdict": "error",
+    "findings": [],
+    "observations": {"tls": {"baseline": {"result": "inconclusive"}, "errorCode": "dns"}, "ssh": null},
+    "errors": [{"stage": "baseline", "code": "dns", "message": "DNS lookup failed"}],
+    "durationMs": 0
+  }],
+  "summary": {"targets": 1, "pass": 0, "warn": 0, "fail": 0, "error": 1}
+}

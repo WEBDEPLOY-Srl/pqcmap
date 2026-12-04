@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "pqgrade-report/v1",
+  "scanner": {"name": "pqgrade", "version": "0.1.0", "commit": "synthetic", "catalogVersion": "2026.12"},
+  "profile": "pragmatic",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [{
+    "id": "ssh://example.org:22",
+    "tool": "ssh",
+    "address": "example.org:22",
+    "name": "example.org",
+    "host": null,
+    "verdict": "warn",
+    "findings": [
+      {"check": "ssh.kex", "reason": "ssh.kex.mlkem_hybrid_offered", "outcome": "pass", "anchor": "valsorda", "title": "ML-KEM hybrid key exchange offered", "observed": {"kexOffered": ["mlkem768x25519-sha256", "curve25519-sha256"], "serverOrder": ["mlkem768x25519-sha256", "curve25519-sha256"]}, "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/ssh.kex.md#sshkexmlkem_hybrid_offered"},
+      {"check": "ssh.hostkeys", "reason": "ssh.hostkeys.no_pq_hostkey_offered", "outcome": "warn", "anchor": "valsorda", "title": "No post-quantum host key offered", "observed": {"hostKeysOffered": ["ssh-ed25519", "rsa-sha2-512"]}, "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/ssh.hostkeys.md#sshhostkeysno_pq_hostkey_offered"}
+    ],
+    "observations": {"tls": null, "ssh": {"banner": "SSH-2.0-OpenSSH_10.6p2", "kexOffered": ["mlkem768x25519-sha256", "curve25519-sha256"], "hostKeysOffered": ["ssh-ed25519", "rsa-sha2-512"], "ciphersOffered": ["aes256-ctr"], "macsOffered": ["hmac-sha2-512"], "serverOrder": ["mlkem768x25519-sha256", "curve25519-sha256"], "predictedSelection": {"clientProfile": "openssh-10.6-defaults", "kex": "mlkem768x25519-sha256"}, "unknown": []}},
+    "errors": [],
+    "durationMs": 0
+  }],
+  "summary": {"targets": 1, "pass": 0, "warn": 1, "fail": 0, "error": 0}
+}
