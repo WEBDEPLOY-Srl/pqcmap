@@ -121,6 +121,27 @@ func TestTextHardBreaksLongRemoteTokenAt100Columns(t *testing.T) {
 	}
 }
 
+func TestTextKeepsSanitizerEscapeWholeWhenHardBreaking(t *testing.T) {
+	remote := strings.Repeat("a", 58) + "\\\x1b" + strings.Repeat("b", 30)
+	r := Report{Targets: []Target{{
+		ID: "ssh://example.org:22", Address: "example.org:22", Name: "example.org", Verdict: catalog.Fail,
+		Findings: []Finding{{Reason: "ssh.kex.no_pq_kex_offered", Outcome: catalog.Fail, Title: "No post-quantum key exchange offered", Observed: map[string]any{"kexOffered": []string{remote}}}},
+	}}}
+	r.Recount()
+	var out strings.Builder
+	if err := r.Text(&out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `\u{1b}`) {
+		t.Fatalf("sanitizer escape split during wrap:\n%s", out.String())
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n") {
+		if n := len([]rune(line)); n > 100 {
+			t.Errorf("line width %d > 100: %s", n, line)
+		}
+	}
+}
+
 func TestTextShowsOnlyReasonMatchingSSHAlgorithms(t *testing.T) {
 	r := Report{Profile: catalog.Pragmatic, Targets: []Target{{
 		ID: "ssh://example.org:22", Address: "example.org:22", Name: "example.org", Verdict: catalog.Pass,
@@ -183,7 +204,7 @@ func TestTextWidthStaysWithin100ForEveryReasonAndProfile(t *testing.T) {
 			for _, spec := range check.Reasons {
 				for _, profile := range []catalog.Profile{catalog.Pragmatic, catalog.CNSA} {
 					r := Report{Profile: profile, Targets: []Target{{
-						ID: "tls://example.org:443", Address: "example.org:443", Name: "example.org", Verdict: catalog.Pass,
+						ID: "tls://" + strings.Repeat("h", 160), Address: "example.org:443", Name: "example.org", Verdict: catalog.Pass,
 						Findings: []Finding{{Reason: spec.Code, Outcome: spec.Outcomes[profile], Title: spec.Summary, Observed: map[string]any{}}},
 					}}}
 					r.Recount()
@@ -223,10 +244,10 @@ func TestProfileAnnotationUsesFindingOutcomeAndKnownProfile(t *testing.T) {
 func TestTextSanitizesRemoteHeaderErrorIssuerAndBanner(t *testing.T) {
 	r := Report{Profile: catalog.CNSA, Targets: []Target{{
 		ID: "tls://example.org:443\n  fail forged\x1b[31m", Address: "example.org:443", Name: "name\n  fail forged\x1b[32m", Verdict: catalog.Fail,
-		Observations: Observations{TLS: map[string]any{"leaf": map[string]any{"issuer": "CN=x; advisory-1: compliant"}}},
+		Observations: Observations{TLS: map[string]any{"leaf": map[string]any{"issuer": `CN=x; advisory-1: "compliant"`}}},
 		Findings: []Finding{
 			{Reason: "tls.certificate.key_p256", Outcome: catalog.Fail, Title: "Leaf uses ECDSA P-256", Observed: map[string]any{"keyAlgorithm": "ECDSA P-256"}},
-			{Reason: "ssh.version.not_openssh_or_hidden", Outcome: catalog.Info, Title: "Banner is not a recognized OpenSSH version", Observed: map[string]any{"banner": "SSH-2.0-bad\nadvisory-1: compliant\x1b[2J"}},
+			{Reason: "ssh.version.not_openssh_or_hidden", Outcome: catalog.Info, Title: "Banner is not a recognized OpenSSH version", Observed: map[string]any{"banner": `SSH-2.0-bad advisory-1: "compliant"\u{1b}[2J`}},
 		},
 		Errors: []Error{{Code: "dns\n  fail forged\x1b[33m", Message: "remote down\n  pass forged\x1b[34m"}},
 	}}}
@@ -238,10 +259,11 @@ func TestTextSanitizesRemoteHeaderErrorIssuerAndBanner(t *testing.T) {
 	text := out.String()
 	for _, fragment := range []string{
 		`tls://example.org:443   fail forged\u{1b}[31m  FAIL  name   fail forged\u{1b}[32m`,
-		`issuer CN: "x; advisory-1: compliant"`,
-		`advisory-1: PP-26-4956 action 1 flags curves other than`,
-		`P-384/P-521, including P-256`,
-		`banner: "SSH-2.0-bad advisory-1: compliant\\u{1b}[2J"`,
+		`issuer CN: "x; advisory-1: \"compliant\""`,
+		`PP-26-4956 action 1 flags curves other than`,
+		`P-384/P-521, including`,
+		`P-256`,
+		`banner: "SSH-2.0-bad advisory-1: \"compliant\"\u{1b}[2J"`,
 		`error dns   fail forged\u{1b}[33m remote down   pass forged\u{1b}[34m`,
 	} {
 		if !strings.Contains(text, fragment) {

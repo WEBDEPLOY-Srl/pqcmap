@@ -9,7 +9,6 @@ import (
 	"net"
 	"reflect"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -115,16 +114,23 @@ func (r Report) Text(w io.Writer) error {
 	for _, t := range r.Targets {
 		id := sanitize.Remote([]byte(t.ID), 1024)
 		name := sanitize.Remote([]byte(t.Name), 256)
-		if _, e := fmt.Fprintf(w, "%s  %s", id, strings.ToUpper(string(t.Verdict))); e != nil {
-			return e
-		}
+		header := id + "  " + strings.ToUpper(string(t.Verdict))
 		if name != "" && !strings.EqualFold(name, addressHost(t.Address)) {
-			if _, e := fmt.Fprintf(w, "  %s", name); e != nil {
+			header += "  " + name
+		}
+		if utf8.RuneCountInString(header) <= 100 {
+			if _, e := fmt.Fprintln(w, header); e != nil {
 				return e
 			}
-		}
-		if _, e := io.WriteString(w, "\n"); e != nil {
-			return e
+		} else {
+			for i, line := range wrapText(header, 2, 100) {
+				if i > 0 {
+					line = "  " + line
+				}
+				if _, e := fmt.Fprintln(w, line); e != nil {
+					return e
+				}
+			}
 		}
 		findings := append([]Finding(nil), t.Findings...)
 		sort.Slice(findings, func(i, j int) bool {
@@ -233,11 +239,11 @@ func profileAnnotation(profile catalog.Profile, finding Finding) annotation {
 	if profileStrictness(finding.Outcome) <= profileStrictness(otherOutcome) {
 		return annotation{summarySuffix: fmt.Sprintf(" [%s: %s]", other, otherOutcome)}
 	}
-	note, anchor := spec.Notes[profile], spec.Anchors[profile]
-	if note == "" || anchor == "" {
+	note := spec.Notes[profile]
+	if note == "" {
 		return annotation{}
 	}
-	return annotation{detail: string(anchor) + ": " + sanitize.Remote([]byte(note), 256)}
+	return annotation{detail: sanitize.Remote([]byte(note), 256)}
 }
 
 func profileStrictness(outcome catalog.Outcome) int {
@@ -321,7 +327,7 @@ func observedText(reason catalog.Reason, summary string, observed map[string]any
 		}
 		if key == "issuerCommonName" {
 			if value := issuerCommonName(observations.TLS); value != "" {
-				parts = append(parts, "issuer CN: "+strconv.Quote(sanitize.Remote([]byte(value), 256)))
+				parts = append(parts, "issuer CN: "+quoteRemote(value))
 			}
 			continue
 		}
@@ -347,7 +353,7 @@ func observedText(reason catalog.Reason, summary string, observed map[string]any
 		}
 		if key == "banner" {
 			if banner, ok := value.(string); ok {
-				parts = append(parts, "banner: "+strconv.Quote(sanitize.Remote([]byte(banner), 512)))
+				parts = append(parts, "banner: "+quoteRemote(banner))
 			}
 			continue
 		}
@@ -578,26 +584,66 @@ func wrapText(value string, indent, width int) []string {
 	lines := make([]string, 0, 2)
 	line := ""
 	for _, word := range words {
-		remaining := []rune(word)
-		for len(remaining) > available {
-			if line != "" {
+		for _, piece := range wrapWord(word, available) {
+			pieceWidth := utf8.RuneCountInString(piece)
+			if line == "" {
+				line = piece
+			} else if utf8.RuneCountInString(line)+1+pieceWidth <= available {
+				line += " " + piece
+			} else {
 				lines = append(lines, line)
-				line = ""
+				line = piece
 			}
-			lines = append(lines, string(remaining[:available]))
-			remaining = remaining[available:]
-		}
-		if line == "" {
-			line = string(remaining)
-		} else if utf8.RuneCountInString(line)+1+len(remaining) <= available {
-			line += " " + string(remaining)
-		} else {
-			lines = append(lines, line)
-			line = string(remaining)
 		}
 	}
 	if line != "" {
 		lines = append(lines, line)
 	}
 	return lines
+}
+
+func wrapWord(word string, width int) []string {
+	runes := []rune(word)
+	var chunks []string
+	start, used := 0, 0
+	for i := 0; i < len(runes); {
+		end := i + 1
+		if runes[i] == '\\' && i+1 < len(runes) {
+			if runes[i+1] == '\\' {
+				end = i + 2
+			} else if i+2 < len(runes) && runes[i+1] == 'u' && runes[i+2] == '{' {
+				for j := i + 3; j < len(runes); j++ {
+					if runes[j] == '}' {
+						end = j + 1
+						break
+					}
+				}
+			}
+		}
+		unitWidth := end - i
+		if used > 0 && used+unitWidth > width {
+			chunks = append(chunks, string(runes[start:i]))
+			start, used = i, 0
+		}
+		if unitWidth > width {
+			if used > 0 {
+				chunks = append(chunks, string(runes[start:i]))
+			}
+			chunks = append(chunks, string(runes[i:end]))
+			start, used = end, 0
+			i = end
+			continue
+		}
+		used += unitWidth
+		i = end
+	}
+	if used > 0 {
+		chunks = append(chunks, string(runes[start:]))
+	}
+	return chunks
+}
+
+func quoteRemote(value string) string {
+	value = strings.ReplaceAll(value, `"`, `\"`)
+	return `"` + value + `"`
 }
