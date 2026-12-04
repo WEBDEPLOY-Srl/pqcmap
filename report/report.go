@@ -6,11 +6,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
 )
 
 // BoundObserved caps each finding's serialized evidence at 4 KiB.
@@ -104,23 +107,187 @@ func (r Report) JSON(w io.Writer) error {
 	return e.Encode(r)
 }
 func (r Report) Text(w io.Writer) error {
+	showHint := false
 	for _, t := range r.Targets {
-		if _, e := fmt.Fprintf(w, "%s  %s  %s\n", t.ID, strings.ToUpper(string(t.Verdict)), t.Name); e != nil {
+		id := sanitize.Remote([]byte(t.ID), 1024)
+		name := sanitize.Remote([]byte(t.Name), 256)
+		if _, e := fmt.Fprintf(w, "%s  %s", id, strings.ToUpper(string(t.Verdict))); e != nil {
+			return e
+		}
+		if name != "" && !strings.EqualFold(name, addressHost(t.Address)) {
+			if _, e := fmt.Fprintf(w, "  %s", name); e != nil {
+				return e
+			}
+		}
+		if _, e := io.WriteString(w, "\n"); e != nil {
 			return e
 		}
 		findings := append([]Finding(nil), t.Findings...)
-		sort.Slice(findings, func(i, j int) bool { return findings[i].Reason < findings[j].Reason })
+		sort.Slice(findings, func(i, j int) bool {
+			iRank, jRank := outcomeRank(findings[i].Outcome), outcomeRank(findings[j].Outcome)
+			if iRank != jRank {
+				return iRank < jRank
+			}
+			return findings[i].Reason < findings[j].Reason
+		})
 		for _, f := range findings {
-			if _, e := fmt.Fprintf(w, "  %-5s %-48s %s\n", f.Outcome, f.Reason, f.Title); e != nil {
+			if f.Outcome == catalog.Warn || f.Outcome == catalog.Fail {
+				showHint = true
+			}
+			detail := f.Title
+			if evidence := observedText(f.Observed); evidence != "" {
+				detail += "; " + evidence
+			}
+			if note := profileNote(r.Profile, f); note != "" {
+				detail += " (" + note + ")"
+			}
+			if _, e := fmt.Fprintf(w, "  %-5s %-48s %s\n", f.Outcome, f.Reason, detail); e != nil {
 				return e
 			}
 		}
 		for _, e := range t.Errors {
-			if _, err := fmt.Fprintf(w, "  error %-16s %s\n", e.Code, e.Message); err != nil {
+			if _, err := fmt.Fprintf(w, "  error %-16s %s\n", sanitize.Remote([]byte(e.Code), 64), sanitize.Remote([]byte(e.Message), 256)); err != nil {
 				return err
 			}
 		}
 	}
-	_, err := fmt.Fprintf(w, "Summary: %d targets, %d pass, %d warn, %d fail, %d error\n", r.Summary.Targets, r.Summary.Pass, r.Summary.Warn, r.Summary.Fail, r.Summary.Error)
+	if showHint {
+		if _, err := io.WriteString(w, "Run \"pqgrade explain <reason>\" for what it means and how to fix it.\n"); err != nil {
+			return err
+		}
+	}
+	targetLabel := "targets"
+	if r.Summary.Targets == 1 {
+		targetLabel = "target"
+	}
+	_, err := fmt.Fprintf(w, "Summary: %d %s, %d pass, %d warn, %d fail, %d error\n", r.Summary.Targets, targetLabel, r.Summary.Pass, r.Summary.Warn, r.Summary.Fail, r.Summary.Error)
 	return err
+}
+
+func addressHost(address string) string {
+	if host, _, err := net.SplitHostPort(address); err == nil {
+		return host
+	}
+	return address
+}
+
+func outcomeRank(outcome catalog.Outcome) int {
+	switch outcome {
+	case catalog.Fail:
+		return 0
+	case catalog.Warn:
+		return 1
+	case catalog.Error:
+		return 2
+	case catalog.Pass:
+		return 3
+	case catalog.Info:
+		return 4
+	case catalog.Skipped:
+		return 5
+	default:
+		return 6
+	}
+}
+
+func profileNote(profile catalog.Profile, finding Finding) string {
+	_, spec, ok := catalog.ReasonByCode(string(finding.Reason))
+	if !ok || spec.Outcomes[catalog.Pragmatic] == spec.Outcomes[catalog.CNSA] {
+		return ""
+	}
+	note, anchor := spec.Notes[profile], spec.Anchors[profile]
+	if note == "" || anchor == "" {
+		return ""
+	}
+	return string(anchor) + ": " + sanitize.Remote([]byte(note), 256)
+}
+
+func observedText(observed map[string]any) string {
+	if len(observed) == 0 {
+		return ""
+	}
+	labels := map[string]string{
+		"selectedGroup": "selected", "classicalAcceptedAlone": "accepted alone",
+		"rejectedAlone": "rejected alone", "hybridsAcceptedAlone": "hybrids accepted alone",
+		"keyAlgorithm": "leaf", "signatureAlgorithm": "signature", "kexOffered": "offered",
+		"hostKeysOffered": "offered", "tls12": "TLS 1.2", "baselineVersion": "baseline",
+		"chainKeyAlgorithms": "chain keys", "errorCode": "probe error", "inconclusive": "inconclusive",
+	}
+	keys := make([]string, 0, len(observed))
+	for key := range observed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	parts := make([]string, 0, len(keys))
+	for _, key := range keys {
+		value, ok := renderObservedValue(observed[key])
+		if !ok {
+			continue
+		}
+		label := labels[key]
+		if label == "" {
+			label = key
+		}
+		parts = append(parts, label+": "+value)
+	}
+	return strings.Join(parts, "; ")
+}
+
+func renderObservedValue(value any) (string, bool) {
+	switch value := value.(type) {
+	case string:
+		return sanitize.Remote([]byte(value), 512), true
+	case []string:
+		return renderObservedList(value), true
+	case []any:
+		items := make([]string, 0, len(value))
+		for _, item := range value {
+			if text, ok := renderObservedValue(item); ok {
+				items = append(items, text)
+			}
+		}
+		return renderObservedList(items), true
+	case nil:
+		return "null", true
+	case bool, int, int32, int64, uint, uint32, uint64, float32, float64:
+		return fmt.Sprint(value), true
+	default:
+		reflected := reflect.ValueOf(value)
+		if reflected.IsValid() && (reflected.Kind() == reflect.Slice || reflected.Kind() == reflect.Array) {
+			const maxShown = 4
+			count := reflected.Len()
+			items := make([]string, 0, min(count, maxShown)+1)
+			for i := 0; i < count && i < maxShown; i++ {
+				item, ok := renderObservedValue(reflected.Index(i).Interface())
+				if ok {
+					items = append(items, sanitize.Remote([]byte(item), 256))
+				}
+			}
+			if count > maxShown {
+				items = append(items, fmt.Sprintf("+%d more", count-maxShown))
+			}
+			return strings.Join(items, ", "), true
+		}
+		data, err := json.Marshal(value)
+		if err != nil {
+			return "", false
+		}
+		return sanitize.Remote(data, 512), true
+	}
+}
+
+func renderObservedList(values []string) string {
+	const maxShown = 4
+	count := len(values)
+	values = append([]string(nil), values...)
+	if count > maxShown {
+		values = values[:maxShown]
+	}
+	for i, value := range values {
+		values[i] = sanitize.Remote([]byte(value), 256)
+	}
+	if count > maxShown {
+		values = append(values, fmt.Sprintf("+%d more", count-maxShown))
+	}
+	return strings.Join(values, ", ")
 }

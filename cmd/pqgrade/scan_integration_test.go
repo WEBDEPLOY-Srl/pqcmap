@@ -95,6 +95,34 @@ func TestScanCLIExactReasonsByProfile(t *testing.T) {
 	}
 }
 
+func TestCaddyLikeTextReportFromInProcessFake(t *testing.T) {
+	address, stop := tlsListener(t, &tls.Config{
+		Certificates: []tls.Certificate{integrationECDSACert(t)},
+		MinVersion:   tls.VersionTLS12,
+		MaxVersion:   tls.VersionTLS13,
+		CurvePreferences: []tls.CurveID{
+			tls.X25519MLKEM768, tls.X25519, tls.CurveP256,
+		},
+	})
+	defer stop()
+	_, got, _ := runFakeScan(t, "pragmatic", "tls://"+address, "")
+	var rendered strings.Builder
+	if err := got.Text(&rendered); err != nil {
+		t.Fatal(err)
+	}
+	text := rendered.String()
+	t.Logf("rendered text report:\n%s", text)
+	for _, want := range []string{
+		"tls.groups.classical_accepted_alone", "accepted alone: X25519, P-256",
+		"selected: X25519MLKEM768", "leaf: ECDSA P-256", "TLS 1.2: accepted",
+		"Run \"pqgrade explain <reason>\" for what it means and how to fix it.",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("rendered report missing %q:\n%s", want, text)
+		}
+	}
+}
+
 func TestScanCLIFleetSSHReasonSetByProfile(t *testing.T) {
 	kexNames := "curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,diffie-hellman-group-exchange-sha256"
 	hostNames := "rsa-sha2-512,rsa-sha2-256,ssh-ed25519"

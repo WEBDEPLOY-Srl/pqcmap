@@ -174,3 +174,20 @@ func TestCatalogOutcomesAndAnchorsAreClosed(t *testing.T) {
 		}
 	}
 }
+
+func TestDifferentProfileOutcomesHaveNotes(t *testing.T) {
+	for _, tool := range catalog.Default.Tools {
+		for _, check := range tool.Checks {
+			for _, reason := range check.Reasons {
+				if reason.Outcomes[catalog.Pragmatic] == reason.Outcomes[catalog.CNSA] {
+					continue
+				}
+				for _, profile := range []catalog.Profile{catalog.Pragmatic, catalog.CNSA} {
+					if reason.Notes[profile] == "" || reason.Anchors[profile] == "" {
+						t.Errorf("%s %s lacks %s profile note or anchor", check.ID, reason.Code, profile)
+					}
+				}
+			}
+		}
+	}
+}
