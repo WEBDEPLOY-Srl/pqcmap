@@ -198,6 +198,38 @@ func TestDifferentProfileOutcomesHaveNotes(t *testing.T) {
 	}
 }
 
+func TestProfileNotesUseAccurateAnchorAttribution(t *testing.T) {
+	for _, tool := range catalog.Default.Tools {
+		for _, check := range tool.Checks {
+			for _, reason := range check.Reasons {
+				for profile, note := range reason.Notes {
+					lower := strings.ToLower(note)
+					if strings.Contains(lower, "prohibits") || strings.Contains(lower, "requires hybrid") {
+						t.Errorf("%s %s has unsupported note %q", check.ID, reason.Code, note)
+					}
+					anchor := string(reason.Anchors[profile])
+					var valid bool
+					switch {
+					case strings.HasPrefix(anchor, "advisory-"):
+						valid = strings.HasPrefix(note, "PP-26-4956") || strings.HasPrefix(note, "Advisory")
+					case anchor == "cnsa-2.0":
+						valid = strings.HasPrefix(note, "CNSA 2.0")
+					case anchor == "cnsa-1.0":
+						valid = strings.HasPrefix(note, "CNSA 1.0")
+					case anchor == "local-policy":
+						valid = strings.HasPrefix(note, "Local policy")
+					default:
+						t.Errorf("%s %s note has unhandled anchor %q", check.ID, reason.Code, anchor)
+					}
+					if !valid {
+						t.Errorf("%s %s note %q does not match anchor %q", check.ID, reason.Code, note, anchor)
+					}
+				}
+			}
+		}
+	}
+}
+
 func noteStrictness(outcome catalog.Outcome) int {
 	switch outcome {
 	case catalog.Fail:

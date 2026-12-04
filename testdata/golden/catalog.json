@@ -53,7 +53,7 @@
                 "pragmatic": "advisory-5"
               },
               "notes": {
-                "cnsa": "CNSA 2.0 requires an approved hybrid; the server selected a classical group"
+                "cnsa": "Advisory action 2: enable PQC where available; server selected classical although a hybrid is accepted"
               }
             },
             {
@@ -80,7 +80,7 @@
                 "pragmatic": "advisory-2"
               },
               "notes": {
-                "cnsa": "CNSA 2.0 prohibits X25519 and P-256 alone"
+                "cnsa": "Advisory action 2: remove weaker curves; X25519 and P-256 are not CNSA-approved"
               }
             },
             {
@@ -107,7 +107,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "PP-26-4956 flags P-521; CNSA 1.0 Table II names P-384 only"
+                "cnsa": "PP-26-4956 action 1 accepts P-521; CNSA 1.0 Table II specifies P-384 only"
               }
             },
             {
@@ -122,7 +122,7 @@
                 "pragmatic": "local-policy"
               },
               "notes": {
-                "cnsa": "CNSA 1.0 interim path requires P-384 or P-521 support"
+                "cnsa": "CNSA 1.0: No fallback; Table II specifies P-384, rejected alone"
               }
             },
             {
@@ -250,7 +250,7 @@
                 "pragmatic": "cnsa-1.0"
               },
               "notes": {
-                "cnsa": "RSA-3072 is CNSA 1.0 interim; CNSA 2.0 requires ML-DSA-87"
+                "cnsa": "CNSA 1.0 permits RSA at 3072 bits; CNSA 2.0 specifies ML-DSA-87"
               }
             },
             {
@@ -265,7 +265,7 @@
                 "pragmatic": "cnsa-1.0"
               },
               "notes": {
-                "cnsa": "P-384 is CNSA 1.0 interim; CNSA 2.0 requires ML-DSA-87"
+                "cnsa": "CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-DSA-87"
               }
             },
             {
@@ -280,7 +280,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "PP-26-4956 flags P-521; CNSA 1.0 Table II names P-384 only"
+                "cnsa": "PP-26-4956 action 1 accepts P-521; CNSA 1.0 Table II specifies P-384 only"
               }
             },
             {
@@ -295,7 +295,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "PP-26-4956 flags P-256 as a weak curve"
+                "cnsa": "PP-26-4956 action 1 flags curves other than P-384/P-521, including P-256"
               }
             },
             {
@@ -322,7 +322,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "PP-26-4956 flags Ed25519"
+                "cnsa": "PP-26-4956 action 1 flags EdDSA, including Ed25519"
               }
             },
             {
@@ -349,7 +349,7 @@
                 "pragmatic": "advisory-3"
               },
               "notes": {
-                "cnsa": "RSA below 3072 bits misses the CNSA 1.0 interim minimum"
+                "cnsa": "CNSA 1.0 specifies a 3072-bit RSA minimum; this key is smaller"
               }
             },
             {
@@ -427,7 +427,7 @@
                 "pragmatic": "valsorda"
               },
               "notes": {
-                "cnsa": "CNSA 2.0 requires ML-KEM-1024; offered hybrid uses ML-KEM-768"
+                "cnsa": "CNSA 2.0 specifies ML-KEM-1024; offered hybrid uses ML-KEM-768"
               }
             },
             {
@@ -454,7 +454,7 @@
                 "pragmatic": "local-policy"
               },
               "notes": {
-                "cnsa": "sntrup is not a CNSA 2.0 key exchange"
+                "cnsa": "CNSA 2.0 specifies ML-KEM-1024; sntrup is not a CNSA 2.0 algorithm"
               }
             },
             {
@@ -481,7 +481,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "CNSA 2.0 prohibits X25519 and P-256 key exchange"
+                "cnsa": "PP-26-4956 action 1 flags curves other than P-384/P-521"
               }
             },
             {
@@ -496,7 +496,7 @@
                 "pragmatic": "cnsa-1.0"
               },
               "notes": {
-                "cnsa": "P-384 is CNSA 1.0 interim; CNSA 2.0 requires hybrid key exchange"
+                "cnsa": "CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-KEM-1024"
               }
             },
             {
@@ -511,7 +511,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "PP-26-4956 flags P-521; CNSA 1.0 Table II names P-384 only"
+                "cnsa": "PP-26-4956 action 1 accepts P-521; CNSA 1.0 Table II specifies P-384 only"
               }
             },
             {
@@ -526,7 +526,7 @@
                 "pragmatic": "cnsa-1.0"
               },
               "notes": {
-                "cnsa": "3072-bit DH is CNSA 1.0 interim; CNSA 2.0 requires hybrid key exchange"
+                "cnsa": "CNSA 1.0 permits 3072-bit DH; CNSA 2.0 specifies ML-KEM-1024"
               }
             },
             {
@@ -541,7 +541,7 @@
                 "pragmatic": "local-policy"
               },
               "notes": {
-                "cnsa": "Modulus unobserved; CNSA cannot confirm its 3072-bit minimum"
+                "cnsa": "Local policy: cannot confirm CNSA 1.0 3072-bit DH minimum"
               }
             },
             {
@@ -578,7 +578,7 @@
                 "pragmatic": "valsorda"
               },
               "notes": {
-                "cnsa": "CNSA 2.0 requires ML-DSA-87; offered hybrid uses ML-DSA-44"
+                "cnsa": "CNSA 2.0 specifies ML-DSA-87; offered hybrid uses ML-DSA-44"
               }
             },
             {
@@ -593,7 +593,7 @@
                 "pragmatic": "valsorda"
               },
               "notes": {
-                "cnsa": "CNSA 2.0 target requires a post-quantum host key"
+                "cnsa": "CNSA 2.0 requires ML-DSA-87"
               }
             },
             {
@@ -608,7 +608,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "PP-26-4956 flags P-256 host keys"
+                "cnsa": "PP-26-4956 action 1 flags P-256 host keys"
               }
             },
             {
@@ -623,7 +623,7 @@
                 "pragmatic": "cnsa-1.0"
               },
               "notes": {
-                "cnsa": "P-384 is CNSA 1.0 interim; CNSA 2.0 requires PQ host keys"
+                "cnsa": "CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-DSA-87"
               }
             },
             {
@@ -638,7 +638,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "PP-26-4956 flags P-521; CNSA 1.0 Table II names P-384 only"
+                "cnsa": "PP-26-4956 action 1 accepts P-521; CNSA 1.0 Table II specifies P-384 only"
               }
             },
             {
@@ -653,7 +653,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "PP-26-4956 flags Ed25519 host keys"
+                "cnsa": "PP-26-4956 action 1 flags EdDSA host keys, including Ed25519"
               }
             },
             {
