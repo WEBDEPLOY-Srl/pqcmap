@@ -38,8 +38,8 @@ func TestSourcePolicy(t *testing.T) {
 		}
 		t.Errorf("source policy %s: %s", result.rule, result.path)
 	}
-	if visitedCount < 40 {
-		t.Fatalf("source policy visited %d files; want at least 40", visitedCount)
+	if visitedCount < 51 {
+		t.Fatalf("source policy visited %d files; want at least 51", visitedCount)
 	}
 	t.Logf("source policy visited %d files", visitedCount)
 	for _, name := range []string{"go.mod", "README.md", "probe/tlsprobe/tlsprobe.go"} {
