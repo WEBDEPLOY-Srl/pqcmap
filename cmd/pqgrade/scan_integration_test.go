@@ -55,11 +55,11 @@ func TestScanCLIExactReasonsByProfile(t *testing.T) {
 		"tls.certificate.key_p256":                  catalog.Warn,
 	}
 	rsaReasons := map[catalog.Reason]catalog.Outcome{
-		"tls.groups.default_hybrid":      catalog.Pass,
-		"tls.groups.no_interim_fallback": catalog.Info,
-		"tls.groups.pq_only":             catalog.Pass,
-		"tls.versions.tls13_only":        catalog.Pass,
-		"tls.certificate.key_rsa_2048":   catalog.Warn,
+		"tls.groups.default_hybrid":            catalog.Pass,
+		"tls.groups.no_interim_fallback":       catalog.Info,
+		"tls.groups.pq_only":                   catalog.Pass,
+		"tls.versions.tls13_only":              catalog.Pass,
+		"tls.certificate.key_rsa_2048_to_3071": catalog.Warn,
 	}
 	cases := []struct {
 		name, profile string
@@ -81,7 +81,7 @@ func TestScanCLIExactReasonsByProfile(t *testing.T) {
 		{"tls13-rsa-pragmatic", "pragmatic", tls13RSAConfig(t), rsaReasons, catalog.Warn, 0},
 		{"tls13-rsa-cnsa", "cnsa", tls13RSAConfig(t), mapOutcomes(rsaReasons, map[catalog.Reason]catalog.Outcome{
 			"tls.groups.default_hybrid": catalog.Warn, "tls.groups.no_interim_fallback": catalog.Warn,
-			"tls.certificate.key_rsa_2048": catalog.Fail,
+			"tls.certificate.key_rsa_2048_to_3071": catalog.Fail,
 		}), catalog.Fail, 1},
 	}
 	for _, tc := range cases {

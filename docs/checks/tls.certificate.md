@@ -43,7 +43,7 @@ Leaf uses ECDSA on a curve other than P-256, P-384, or P-521. Fail in both profi
 
 Leaf uses Ed25519. Pragmatic warn; cnsa fail (advisory-1).
 
-### tls.certificate.key_rsa_2048
+### tls.certificate.key_rsa_2048_to_3071
 
 Leaf uses RSA from 2048 through 3071 bits. Pragmatic warn (advisory-3); cnsa fail (cnsa-1.0).
 

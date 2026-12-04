@@ -77,7 +77,7 @@ func TestCertificateExactReasonSets(t *testing.T) {
 		{"other curve", &tlsprobe.Leaf{KeyAlgorithm: "ECDSA P-224"}, nil, []catalog.Reason{"tls.certificate.key_other_ecdsa"}},
 		{"Ed25519", &tlsprobe.Leaf{KeyAlgorithm: "Ed25519"}, nil, []catalog.Reason{"tls.certificate.key_ed25519"}},
 		{"DSA", &tlsprobe.Leaf{KeyAlgorithm: "DSA"}, nil, []catalog.Reason{"tls.certificate.key_dsa"}},
-		{"RSA-2048", &tlsprobe.Leaf{KeyAlgorithm: "RSA-2048"}, nil, []catalog.Reason{"tls.certificate.key_rsa_2048"}},
+		{"RSA-2048", &tlsprobe.Leaf{KeyAlgorithm: "RSA-2048"}, nil, []catalog.Reason{"tls.certificate.key_rsa_2048_to_3071"}},
 		{"RSA below 2048", &tlsprobe.Leaf{KeyAlgorithm: "RSA-1024"}, nil, []catalog.Reason{"tls.certificate.key_rsa_below_2048"}},
 		{"SHA-1", &tlsprobe.Leaf{KeyAlgorithm: "RSA-3072", SignatureAlgorithm: "SHA1-RSA"}, nil, []catalog.Reason{"tls.certificate.key_rsa_3072_or_more", "tls.certificate.signature_sha1"}},
 		{"MD5", &tlsprobe.Leaf{KeyAlgorithm: "RSA-3072", SignatureAlgorithm: "MD5-RSA"}, nil, []catalog.Reason{"tls.certificate.key_rsa_3072_or_more", "tls.certificate.signature_md5"}},
@@ -119,7 +119,7 @@ func TestCertificateRSA2048BucketCoversTheFullRange(t *testing.T) {
 	for _, bits := range []int{2048, 2049, 3071} {
 		t.Run(fmt.Sprint(bits), func(t *testing.T) {
 			findings := Certificate(tlsprobe.Observation{Leaf: &tlsprobe.Leaf{KeyAlgorithm: fmt.Sprintf("RSA-%d", bits)}})
-			if len(findings) != 1 || findings[0].Reason != "tls.certificate.key_rsa_2048" {
+			if len(findings) != 1 || findings[0].Reason != "tls.certificate.key_rsa_2048_to_3071" {
 				t.Fatalf("RSA-%d findings: %+v", bits, findings)
 			}
 		})

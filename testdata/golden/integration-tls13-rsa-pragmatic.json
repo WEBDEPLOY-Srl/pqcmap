@@ -79,7 +79,7 @@
         },
         {
           "check": "tls.certificate",
-          "reason": "tls.certificate.key_rsa_2048",
+          "reason": "tls.certificate.key_rsa_2048_to_3071",
           "outcome": "warn",
           "anchor": "advisory-3",
           "title": "Leaf uses RSA with 2048 through 3071 bits",
@@ -87,7 +87,7 @@
             "keyAlgorithm": "RSA-2048",
             "verifiedWithSystemRoots": false
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.certificate.md#tlscertificatekey_rsa_2048"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.certificate.md#tlscertificatekey_rsa_2048_to_3071"
         }
       ],
       "observations": {

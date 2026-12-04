@@ -119,7 +119,7 @@ func Certificate(obs tlsprobe.Observation) []catalog.Finding {
 		if bits < 2048 {
 			code = "tls.certificate.key_rsa_below_2048"
 		} else if bits < 3072 {
-			code = "tls.certificate.key_rsa_2048"
+			code = "tls.certificate.key_rsa_2048_to_3071"
 		} else {
 			code = "tls.certificate.key_rsa_3072_or_more"
 		}

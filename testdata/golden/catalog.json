@@ -305,7 +305,7 @@
               }
             },
             {
-              "code": "tls.certificate.key_rsa_2048",
+              "code": "tls.certificate.key_rsa_2048_to_3071",
               "summary": "Leaf uses RSA with 2048 through 3071 bits",
               "outcomes": {
                 "cnsa": "fail",
