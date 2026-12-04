@@ -45,7 +45,7 @@ func TestReadOnlyCommands(t *testing.T) {
 }
 
 func TestHelpCommandsPrintUsageAndExitZero(t *testing.T) {
-	for _, args := range [][]string{{"--help"}, {"-h"}, {"help"}, {"help", "scan"}} {
+	for _, args := range [][]string{{"--help"}, {"-h"}, {"help"}} {
 		var out, errOut bytes.Buffer
 		if code := run(args, &out, &errOut); code != 0 || !strings.Contains(out.String(), "usage: pqgrade") || errOut.Len() != 0 {
 			t.Errorf("%v: code=%d stdout=%q stderr=%q", args, code, out.String(), errOut.String())
@@ -53,10 +53,45 @@ func TestHelpCommandsPrintUsageAndExitZero(t *testing.T) {
 	}
 }
 
+func TestCommandHelpPrintsFlagsAndExitsZero(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"help", "scan"}, "-profile"},
+		{[]string{"scan", "-h"}, "-timeout"},
+		{[]string{"scan", "--help"}, "-concurrency"},
+		{[]string{"help", "catalog"}, "-json"},
+		{[]string{"catalog", "-h"}, "-json"},
+		{[]string{"catalog", "--help"}, "-json"},
+		{[]string{"help", "version"}, "-json"},
+		{[]string{"version", "-h"}, "-json"},
+		{[]string{"version", "--help"}, "-json"},
+		{[]string{"help", "explain"}, "usage: pqgrade explain CHECK-ID|REASON"},
+		{[]string{"explain", "-h"}, "usage: pqgrade explain CHECK-ID|REASON"},
+		{[]string{"explain", "--help"}, "usage: pqgrade explain CHECK-ID|REASON"},
+	} {
+		var out, errOut bytes.Buffer
+		if code := run(tc.args, &out, &errOut); code != 0 || !strings.Contains(out.String(), tc.want) || errOut.Len() != 0 {
+			t.Errorf("%v: code=%d stdout=%q stderr=%q; want %q", tc.args, code, out.String(), errOut.String(), tc.want)
+		}
+	}
+}
+
 func TestUnknownCommandPrintsUsageToStderr(t *testing.T) {
-	var out, errOut bytes.Buffer
-	if code := run([]string{"bogus"}, &out, &errOut); code != 2 || !strings.Contains(errOut.String(), "unknown command") || !strings.Contains(errOut.String(), "usage: pqgrade") {
-		t.Fatalf("unknown command: code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
+	for _, args := range [][]string{{"bogus"}, {"help", "bogus"}} {
+		var out, errOut bytes.Buffer
+		if code := run(args, &out, &errOut); code != 2 || !strings.Contains(errOut.String(), "unknown command") || !strings.Contains(errOut.String(), "usage: pqgrade") {
+			t.Errorf("%v: code=%d stdout=%q stderr=%q", args, code, out.String(), errOut.String())
+		}
+	}
+}
+
+func TestGoldenVersionNormalizationIsFieldScoped(t *testing.T) {
+	input := []byte(`{"note":"release 0.1.1","scanner":{"version":"0.1.1"},"docUrl":"https://example.org/blob/v0.1.1/docs/check.md"}`)
+	want := []byte(`{"note":"release 0.1.1","scanner":{"version":"0.1.0"},"docUrl":"https://example.org/blob/v0.1.0/docs/check.md"}`)
+	if got := normalizeGolden(input); !bytes.Equal(got, want) {
+		t.Fatalf("scoped version normalization\n got: %s\nwant: %s", got, want)
 	}
 }
 
@@ -199,13 +234,16 @@ var generatedAtField = regexp.MustCompile(`("generatedAt"\s*:\s*)"[^"]*"`)
 var durationField = regexp.MustCompile(`("durationMs"\s*:\s*)[0-9]+`)
 var fingerprintField = regexp.MustCompile(`("sha256"\s*:\s*)"[^"]*"`)
 var certificateExpiryField = regexp.MustCompile(`("notAfter"\s*:\s*)"[^"]*"`)
+var scannerVersionField = regexp.MustCompile(`("scanner"\s*:\s*\{[^}]*"version"\s*:\s*)"[^"]*"`)
+var docURLVersionField = regexp.MustCompile(`("docUrl"\s*:\s*"[^"]*/blob/v)[^/]+(/docs/)`)
 var targetPortField = regexp.MustCompile(`("(?:id|address)"\s*:\s*"[^"\n]*):[0-9]+(")`)
 
 func normalizeGolden(data []byte) []byte {
-	data = bytes.ReplaceAll(data, []byte("0.1.1"), []byte("0.1.0"))
 	data = generatedAtField.ReplaceAll(data, []byte(`${1}"2026-12-04T10:00:00Z"`))
 	data = durationField.ReplaceAll(data, []byte(`${1}0`))
 	data = fingerprintField.ReplaceAll(data, []byte(`${1}"normalized"`))
 	data = certificateExpiryField.ReplaceAll(data, []byte(`${1}"2026-12-04T10:00:00Z"`))
+	data = scannerVersionField.ReplaceAll(data, []byte(`${1}"0.1.0"`))
+	data = docURLVersionField.ReplaceAll(data, []byte(`${1}0.1.0${2}`))
 	return targetPortField.ReplaceAll(data, []byte(`${1}:<port>${2}`))
 }

@@ -2,8 +2,10 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -52,9 +54,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return usage(stderr)
 	}
 	switch args[0] {
-	case "--help", "-h", "help":
+	case "--help", "-h":
 		printUsage(stdout)
 		return 0
+	case "help":
+		return helpCommand(args[1:], stdout, stderr)
 	case "scan":
 		return scan(args[1:], stdout, stderr)
 	case "catalog":
@@ -76,34 +80,129 @@ func usage(w io.Writer) int {
 func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "usage: pqgrade <scan|catalog|explain|version> [flags]")
 }
-func scan(args []string, out, errOut io.Writer) int {
-	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
-	fs.SetOutput(errOut)
-	profile := fs.String("profile", "pragmatic", "grading profile: pragmatic or cnsa")
-	format := fs.String("format", "", "output format: text or json")
-	outFile := fs.String("out", "", "write report to file")
-	sni := fs.String("sni", "", "TLS SNI name")
-	timeout := fs.Duration("timeout", 10*time.Second, "timeout per handshake")
-	interval := fs.Duration("min-interval", 250*time.Millisecond, "minimum delay between connections to a host")
-	concurrency := fs.Int("concurrency", 4, "maximum concurrent targets")
-	failOn := fs.String("fail-on", "fail", "exit 1 on fail or warn")
-	if e := fs.Parse(args); e != nil {
+
+func helpCommand(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		printUsage(stdout)
+		return 0
+	}
+	if len(args) != 1 {
+		printUsage(stderr)
 		return 2
 	}
-	if fs.NArg() == 0 || (*profile != "pragmatic" && *profile != "cnsa") || (*format != "" && *format != "text" && *format != "json") || (*failOn != "fail" && *failOn != "warn") || *timeout <= 0 || *interval < 0 || *concurrency < 1 {
+	if commandUsage(args[0], stdout) {
+		return 0
+	}
+	fmt.Fprintf(stderr, "unknown command %q\n", args[0])
+	printUsage(stderr)
+	return 2
+}
+
+func commandUsage(command string, out io.Writer) bool {
+	switch command {
+	case "scan":
+		fs, _ := newScanFlagSet()
+		fs.SetOutput(out)
+		fs.Usage()
+	case "catalog":
+		fs, _ := newCatalogFlagSet()
+		fs.SetOutput(out)
+		fs.Usage()
+	case "version":
+		fs, _ := newVersionFlagSet()
+		fs.SetOutput(out)
+		fs.Usage()
+	case "explain":
+		explainUsage(out)
+	default:
+		return false
+	}
+	return true
+}
+
+func flagSet(name, usage string) *flag.FlagSet {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.Usage = func() {
+		fmt.Fprintln(fs.Output(), usage)
+		fs.PrintDefaults()
+	}
+	return fs
+}
+
+func parseFlags(fs *flag.FlagSet, args []string, stdout, stderr io.Writer) error {
+	var output bytes.Buffer
+	fs.SetOutput(&output)
+	err := fs.Parse(args)
+	if err != nil {
+		destination := stderr
+		if errors.Is(err, flag.ErrHelp) {
+			destination = stdout
+		}
+		_, _ = io.Copy(destination, &output)
+	}
+	return err
+}
+
+type scanFlagOptions struct {
+	profile, format, out, sni *string
+	timeout, interval         *time.Duration
+	concurrency               *int
+	failOn                    *string
+}
+
+func newScanFlagSet() (*flag.FlagSet, scanFlagOptions) {
+	fs := flagSet("scan", "usage: pqgrade scan [flags] TARGET...")
+	options := scanFlagOptions{
+		profile:     fs.String("profile", "pragmatic", "grading profile: pragmatic or cnsa"),
+		format:      fs.String("format", "", "output format: text or json"),
+		out:         fs.String("out", "", "write report to file"),
+		sni:         fs.String("sni", "", "TLS SNI name"),
+		timeout:     fs.Duration("timeout", 10*time.Second, "timeout per handshake"),
+		interval:    fs.Duration("min-interval", 250*time.Millisecond, "minimum delay between connections to a host"),
+		concurrency: fs.Int("concurrency", 4, "maximum concurrent targets"),
+		failOn:      fs.String("fail-on", "fail", "exit 1 on fail or warn"),
+	}
+	return fs, options
+}
+
+func newCatalogFlagSet() (*flag.FlagSet, *bool) {
+	fs := flagSet("catalog", "usage: pqgrade catalog [flags]")
+	jsonOutput := fs.Bool("json", false, "export catalog JSON")
+	return fs, jsonOutput
+}
+
+func newVersionFlagSet() (*flag.FlagSet, *bool) {
+	fs := flagSet("version", "usage: pqgrade version [flags]")
+	jsonOutput := fs.Bool("json", false, "print version as JSON")
+	return fs, jsonOutput
+}
+
+func explainUsage(w io.Writer) {
+	fmt.Fprintln(w, "usage: pqgrade explain CHECK-ID|REASON")
+}
+
+func scan(args []string, out, errOut io.Writer) int {
+	fs, options := newScanFlagSet()
+	if e := parseFlags(fs, args, out, errOut); e != nil {
+		if errors.Is(e, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() == 0 || (*options.profile != "pragmatic" && *options.profile != "cnsa") || (*options.format != "" && *options.format != "text" && *options.format != "json") || (*options.failOn != "fail" && *options.failOn != "warn") || *options.timeout <= 0 || *options.interval < 0 || *options.concurrency < 1 {
 		fmt.Fprintln(errOut, "invalid scan options or missing target")
 		return 2
 	}
 	var ts []targetArg
 	for _, raw := range fs.Args() {
-		t, e := parseTarget(raw, *sni)
+		t, e := parseTarget(raw, *options.sni)
 		if e != nil {
 			fmt.Fprintln(errOut, e)
 			return 2
 		}
 		ts = append(ts, t)
 	}
-	fmtOut := *format
+	fmtOut := *options.format
 	if fmtOut == "" {
 		if f, ok := out.(*os.File); ok {
 			if st, e := f.Stat(); e == nil && st.Mode()&os.ModeCharDevice != 0 {
@@ -115,8 +214,8 @@ func scan(args []string, out, errOut io.Writer) int {
 		}
 	}
 	var reportFile *os.File
-	if *outFile != "" {
-		f, e := openReportFile(*outFile)
+	if *options.out != "" {
+		f, e := openReportFile(*options.out)
 		if e != nil {
 			fmt.Fprintf(errOut, "create report: %v\n", e)
 			return 4
@@ -124,8 +223,8 @@ func scan(args []string, out, errOut io.Writer) int {
 		reportFile = f
 		out = f
 	}
-	r := report.New(catalog.Profile(*profile), version, commit)
-	sem := make(chan struct{}, *concurrency)
+	r := report.New(catalog.Profile(*options.profile), version, commit)
+	sem := make(chan struct{}, *options.concurrency)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	gates := map[string]*hostGate{}
@@ -144,9 +243,9 @@ func scan(args []string, out, errOut io.Writer) int {
 				gates[t.host] = g
 			}
 			mu.Unlock()
-			targets[i] = g.run(*interval, func() report.Target {
+			targets[i] = g.run(*options.interval, func() report.Target {
 				return safeTargetScan(t, func() report.Target {
-					return scanTarget(context.Background(), t, catalog.Profile(*profile), *timeout, *interval)
+					return scanTarget(context.Background(), t, catalog.Profile(*options.profile), *options.timeout, *options.interval)
 				})
 			})
 		}()
@@ -169,7 +268,7 @@ func scan(args []string, out, errOut io.Writer) int {
 		fmt.Fprintf(errOut, "write report: %v\n", e)
 		return 4
 	}
-	return scanExitCode(r, *failOn)
+	return scanExitCode(r, *options.failOn)
 }
 func openReportFile(path string) (*os.File, error) {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
@@ -339,13 +438,17 @@ func severity(o catalog.Outcome) int {
 	}
 }
 func catalogCmd(args []string, out, errOut io.Writer) int {
-	fs := flag.NewFlagSet("catalog", flag.ContinueOnError)
-	fs.SetOutput(errOut)
-	j := fs.Bool("json", false, "export catalog JSON")
-	if e := fs.Parse(args); e != nil || fs.NArg() != 0 {
+	fs, jsonOutput := newCatalogFlagSet()
+	if e := parseFlags(fs, args, out, errOut); e != nil {
+		if errors.Is(e, flag.ErrHelp) {
+			return 0
+		}
 		return 2
 	}
-	if *j {
+	if fs.NArg() != 0 {
+		return 2
+	}
+	if *jsonOutput {
 		enc := json.NewEncoder(out)
 		enc.SetIndent("", "  ")
 		e := enc.Encode(catalog.Default)
@@ -364,8 +467,12 @@ func catalogCmd(args []string, out, errOut io.Writer) int {
 	return 0
 }
 func explain(args []string, out, errOut io.Writer) int {
+	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
+		explainUsage(out)
+		return 0
+	}
 	if len(args) != 1 {
-		fmt.Fprintln(errOut, "usage: pqgrade explain CHECK-ID|REASON")
+		explainUsage(errOut)
 		return 2
 	}
 	name := args[0]
@@ -412,13 +519,17 @@ func explain(args []string, out, errOut io.Writer) int {
 	return 0
 }
 func versionCmd(args []string, out, errOut io.Writer) int {
-	fs := flag.NewFlagSet("version", flag.ContinueOnError)
-	fs.SetOutput(errOut)
-	j := fs.Bool("json", false, "print version as JSON")
-	if e := fs.Parse(args); e != nil || fs.NArg() != 0 {
+	fs, jsonOutput := newVersionFlagSet()
+	if e := parseFlags(fs, args, out, errOut); e != nil {
+		if errors.Is(e, flag.ErrHelp) {
+			return 0
+		}
 		return 2
 	}
-	if *j {
+	if fs.NArg() != 0 {
+		return 2
+	}
+	if *jsonOutput {
 		return mapEncode(out, map[string]string{"name": "pqgrade", "version": version, "commit": commit, "catalogVersion": catalog.CatalogVersion})
 	}
 	fmt.Fprintf(out, "pqgrade %s (%s)\n", version, commit)
