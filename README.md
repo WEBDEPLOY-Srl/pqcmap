@@ -21,6 +21,8 @@ GOTOOLCHAIN=local CGO_ENABLED=0 go build -o pqgrade ./cmd/pqgrade
 ## Usage
 
 ```sh
+pqgrade --help
+pqgrade help scan
 pqgrade scan --profile pragmatic tls://example.org:443 ssh://example.org:22
 pqgrade scan --format json --out report.json tls://example.org
 pqgrade catalog --json

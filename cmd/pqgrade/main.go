@@ -24,7 +24,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqgrade/report"
 )
 
-var version = "0.1.0"
+var version = "0.1.1"
 var commit = "development"
 
 type targetArg struct{ raw, scheme, host, address, sni string }
@@ -52,6 +52,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return usage(stderr)
 	}
 	switch args[0] {
+	case "--help", "-h", "help":
+		printUsage(stdout)
+		return 0
 	case "scan":
 		return scan(args[1:], stdout, stderr)
 	case "catalog":
@@ -62,12 +65,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return versionCmd(args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n", args[0])
+		printUsage(stderr)
 		return 2
 	}
 }
 func usage(w io.Writer) int {
-	fmt.Fprintln(w, "usage: pqgrade <scan|catalog|explain|version> [flags]")
+	printUsage(w)
 	return 2
+}
+func printUsage(w io.Writer) {
+	fmt.Fprintln(w, "usage: pqgrade <scan|catalog|explain|version> [flags]")
 }
 func scan(args []string, out, errOut io.Writer) int {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)

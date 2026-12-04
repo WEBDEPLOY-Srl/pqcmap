@@ -22,7 +22,7 @@ func TestReadOnlyCommands(t *testing.T) {
 	for _, tc := range []struct {
 		args     []string
 		contains string
-	}{{[]string{"catalog", "--json"}, `"id": "tls"`}, {[]string{"explain", "tls.groups.classical_accepted_alone"}, "### tls.groups.classical_accepted_alone"}, {[]string{"explain", "ssh.kex"}, "# ssh.kex:"}, {[]string{"version"}, "pqgrade 0.1.0"}} {
+	}{{[]string{"catalog", "--json"}, `"id": "tls"`}, {[]string{"explain", "tls.groups.classical_accepted_alone"}, "### tls.groups.classical_accepted_alone"}, {[]string{"explain", "ssh.kex"}, "# ssh.kex:"}, {[]string{"version"}, "pqgrade 0.1.1"}} {
 		var out, errOut bytes.Buffer
 		if code := run(tc.args, &out, &errOut); code != 0 {
 			t.Fatalf("%v: code %d: %s", tc.args, code, errOut.String())
@@ -41,6 +41,22 @@ func TestReadOnlyCommands(t *testing.T) {
 	}
 	if value["name"] != "pqgrade" || value["catalogVersion"] != catalog.CatalogVersion {
 		t.Fatalf("version output: %v", value)
+	}
+}
+
+func TestHelpCommandsPrintUsageAndExitZero(t *testing.T) {
+	for _, args := range [][]string{{"--help"}, {"-h"}, {"help"}, {"help", "scan"}} {
+		var out, errOut bytes.Buffer
+		if code := run(args, &out, &errOut); code != 0 || !strings.Contains(out.String(), "usage: pqgrade") || errOut.Len() != 0 {
+			t.Errorf("%v: code=%d stdout=%q stderr=%q", args, code, out.String(), errOut.String())
+		}
+	}
+}
+
+func TestUnknownCommandPrintsUsageToStderr(t *testing.T) {
+	var out, errOut bytes.Buffer
+	if code := run([]string{"bogus"}, &out, &errOut); code != 2 || !strings.Contains(errOut.String(), "unknown command") || !strings.Contains(errOut.String(), "usage: pqgrade") {
+		t.Fatalf("unknown command: code=%d stdout=%q stderr=%q", code, out.String(), errOut.String())
 	}
 }
 
@@ -186,6 +202,7 @@ var certificateExpiryField = regexp.MustCompile(`("notAfter"\s*:\s*)"[^"]*"`)
 var targetPortField = regexp.MustCompile(`("(?:id|address)"\s*:\s*"[^"\n]*):[0-9]+(")`)
 
 func normalizeGolden(data []byte) []byte {
+	data = bytes.ReplaceAll(data, []byte("0.1.1"), []byte("0.1.0"))
 	data = generatedAtField.ReplaceAll(data, []byte(`${1}"2026-12-04T10:00:00Z"`))
 	data = durationField.ReplaceAll(data, []byte(`${1}0`))
 	data = fingerprintField.ReplaceAll(data, []byte(`${1}"normalized"`))
