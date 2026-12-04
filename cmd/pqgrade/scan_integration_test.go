@@ -105,20 +105,60 @@ func TestCaddyLikeTextReportFromInProcessFake(t *testing.T) {
 		},
 	})
 	defer stop()
-	_, got, _ := runFakeScan(t, "pragmatic", "tls://"+address, "")
-	var rendered strings.Builder
-	if err := got.Text(&rendered); err != nil {
-		t.Fatal(err)
-	}
-	text := rendered.String()
-	t.Logf("rendered text report:\n%s", text)
-	for _, want := range []string{
-		"tls.groups.classical_accepted_alone", "accepted alone: X25519, P-256",
-		"selected: X25519MLKEM768", "leaf: ECDSA P-256", "TLS 1.2: accepted",
-		"Run \"pqgrade explain <reason>\" for what it means and how to fix it.",
+	for _, tc := range []struct {
+		profile string
+		want    string
+	}{
+		{"pragmatic", `tls://caddy.example:443  WARN
+  warn  tls.certificate.key_p256  Leaf uses ECDSA P-256 [cnsa: fail]
+                                  issuer CN: example.org
+  warn  tls.groups.classical_accepted_alone  X25519 or P-256 accepted alone [cnsa: fail]
+                                             accepted alone: X25519, P-256
+  warn  tls.versions.tls12_accepted  TLS 1.2 accepted
+  pass  tls.groups.default_hybrid  Post-quantum hybrid selected
+                                   selected: X25519MLKEM768
+  info  tls.groups.no_interim_fallback  P-384 and P-521 both rejected alone
+                                        P-384: rejected, P-521: rejected
+Run "pqgrade explain <reason>" for what it means and how to fix it.
+Summary: 1 target, 0 pass, 1 warn, 0 fail, 0 error
+`},
+		{"cnsa", `tls://caddy.example:443  FAIL
+  fail  tls.certificate.key_p256  Leaf uses ECDSA P-256
+                                  issuer CN: example.org; advisory-1: PP-26-4956 flags P-256 as a
+                                  weak curve
+  fail  tls.groups.classical_accepted_alone  X25519 or P-256 accepted alone
+                                             accepted alone: X25519, P-256; advisory-2: CNSA 2.0
+                                             prohibits X25519 and P-256 alone
+  warn  tls.groups.default_hybrid  Post-quantum hybrid selected
+                                   selected: X25519MLKEM768; cnsa-2.0: CNSA 2.0 requires
+                                   ML-KEM-1024; X25519MLKEM768 uses ML-KEM-768
+  warn  tls.groups.no_interim_fallback  P-384 and P-521 both rejected alone
+                                        P-384: rejected, P-521: rejected; cnsa-1.0: CNSA 1.0 interim
+                                        path requires P-384 or P-521 support
+  warn  tls.versions.tls12_accepted  TLS 1.2 accepted
+Run "pqgrade explain <reason>" for what it means and how to fix it.
+Summary: 1 target, 0 pass, 0 warn, 1 fail, 0 error
+`},
 	} {
-		if !strings.Contains(text, want) {
-			t.Errorf("rendered report missing %q:\n%s", want, text)
+		_, got, _ := runFakeScan(t, tc.profile, "tls://"+address, "")
+		got.Targets[0].ID = "tls://caddy.example:443"
+		got.Targets[0].Address = "caddy.example:443"
+		got.Targets[0].Name = "caddy.example"
+		var rendered strings.Builder
+		if err := got.Text(&rendered); err != nil {
+			t.Fatal(err)
+		}
+		text := rendered.String()
+		if text != tc.want {
+			t.Errorf("%s Caddy-like report mismatch\n--- got ---\n%s--- want ---\n%s", tc.profile, text, tc.want)
+		}
+		for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
+			if len(line) > 100 {
+				t.Errorf("%s line width %d > 100: %s", tc.profile, len(line), line)
+			}
+		}
+		if strings.Contains(text, "Leaf uses ECDSA P-256; leaf key: ECDSA P-256") {
+			t.Errorf("%s repeats key_p256 summary in evidence: %s", tc.profile, text)
 		}
 	}
 }

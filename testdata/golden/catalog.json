@@ -38,8 +38,7 @@
                 "pragmatic": "valsorda"
               },
               "notes": {
-                "cnsa": "ML-KEM-768 is not the CNSA 2.0 parameter",
-                "pragmatic": "pragmatic target accepts ML-KEM-768 hybrids"
+                "cnsa": "CNSA 2.0 requires ML-KEM-1024; X25519MLKEM768 uses ML-KEM-768"
               }
             },
             {
@@ -54,8 +53,7 @@
                 "pragmatic": "advisory-5"
               },
               "notes": {
-                "cnsa": "CNSA 2.0 requires an approved hybrid selection",
-                "pragmatic": "pragmatic profile warns on classical preference"
+                "cnsa": "CNSA 2.0 requires an approved hybrid; the server selected a classical group"
               }
             },
             {
@@ -82,8 +80,7 @@
                 "pragmatic": "advisory-2"
               },
               "notes": {
-                "cnsa": "CNSA profile prohibits X25519 and P-256",
-                "pragmatic": "pragmatic profile warns on classical fallback"
+                "cnsa": "CNSA 2.0 prohibits X25519 and P-256 alone"
               }
             },
             {
@@ -110,8 +107,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "advisory flags P-521; CNSA 1.0 Table II names P-384 only",
-                "pragmatic": "pragmatic profile records P-521 as inventory"
+                "cnsa": "PP-26-4956 flags P-521; CNSA 1.0 Table II names P-384 only"
               }
             },
             {
@@ -126,8 +122,7 @@
                 "pragmatic": "local-policy"
               },
               "notes": {
-                "cnsa": "CNSA 1.0 interim path expects P-384 or P-521",
-                "pragmatic": "pragmatic profile has no interim-path warning"
+                "cnsa": "CNSA 1.0 interim path requires P-384 or P-521 support"
               }
             },
             {
@@ -240,8 +235,7 @@
                 "pragmatic": "valsorda"
               },
               "notes": {
-                "cnsa": "CNSA 2.0 target requires ML-DSA-87",
-                "pragmatic": "pragmatic target accepts ML-DSA-44 and ML-DSA-65"
+                "cnsa": "CNSA 2.0 requires ML-DSA-87"
               }
             },
             {
@@ -256,8 +250,7 @@
                 "pragmatic": "cnsa-1.0"
               },
               "notes": {
-                "cnsa": "RSA is CNSA 1.0 interim; CNSA 2.0 target is ML-DSA-87",
-                "pragmatic": "meets pragmatic certificate target"
+                "cnsa": "RSA-3072 is CNSA 1.0 interim; CNSA 2.0 requires ML-DSA-87"
               }
             },
             {
@@ -272,8 +265,7 @@
                 "pragmatic": "cnsa-1.0"
               },
               "notes": {
-                "cnsa": "P-384 is CNSA 1.0 interim; CNSA 2.0 target is ML-DSA-87",
-                "pragmatic": "meets pragmatic certificate target"
+                "cnsa": "P-384 is CNSA 1.0 interim; CNSA 2.0 requires ML-DSA-87"
               }
             },
             {
@@ -288,8 +280,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "advisory inventory exception; CNSA 1.0 Table II names P-384 only",
-                "pragmatic": "meets pragmatic certificate target"
+                "cnsa": "PP-26-4956 flags P-521; CNSA 1.0 Table II names P-384 only"
               }
             },
             {
@@ -304,8 +295,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "CNSA inventory flags P-256",
-                "pragmatic": "pragmatic profile warns on P-256"
+                "cnsa": "PP-26-4956 flags P-256 as a weak curve"
               }
             },
             {
@@ -332,8 +322,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "CNSA inventory flags Ed25519",
-                "pragmatic": "pragmatic profile warns on Ed25519"
+                "cnsa": "PP-26-4956 flags Ed25519"
               }
             },
             {
@@ -360,8 +349,7 @@
                 "pragmatic": "advisory-3"
               },
               "notes": {
-                "cnsa": "CNSA profile flags RSA below its 3072-bit interim minimum",
-                "pragmatic": "pragmatic profile warns on RSA below 3072 bits"
+                "cnsa": "RSA below 3072 bits misses the CNSA 1.0 interim minimum"
               }
             },
             {
@@ -439,8 +427,7 @@
                 "pragmatic": "valsorda"
               },
               "notes": {
-                "cnsa": "ML-KEM-768 is not the CNSA 2.0 parameter",
-                "pragmatic": "pragmatic target accepts ML-KEM-768 hybrids"
+                "cnsa": "CNSA 2.0 requires ML-KEM-1024; offered hybrid uses ML-KEM-768"
               }
             },
             {
@@ -467,8 +454,7 @@
                 "pragmatic": "local-policy"
               },
               "notes": {
-                "cnsa": "sntrup is not a CNSA 2.0 key exchange",
-                "pragmatic": "pragmatic profile accepts sntrup as interim PQ"
+                "cnsa": "sntrup is not a CNSA 2.0 key exchange"
               }
             },
             {
@@ -495,8 +481,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "CNSA profile prohibits X25519 and P-256",
-                "pragmatic": "pragmatic profile records classical curves as inventory"
+                "cnsa": "CNSA 2.0 prohibits X25519 and P-256 key exchange"
               }
             },
             {
@@ -511,8 +496,7 @@
                 "pragmatic": "cnsa-1.0"
               },
               "notes": {
-                "cnsa": "P-384 is CNSA 1.0 interim; CNSA 2.0 target requires hybrid",
-                "pragmatic": "pragmatic profile records classical interim evidence"
+                "cnsa": "P-384 is CNSA 1.0 interim; CNSA 2.0 requires hybrid key exchange"
               }
             },
             {
@@ -527,8 +511,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "advisory flags P-521; CNSA 1.0 Table II names P-384 only",
-                "pragmatic": "pragmatic profile records P-521 as inventory"
+                "cnsa": "PP-26-4956 flags P-521; CNSA 1.0 Table II names P-384 only"
               }
             },
             {
@@ -543,8 +526,7 @@
                 "pragmatic": "cnsa-1.0"
               },
               "notes": {
-                "cnsa": "CNSA 1.0 permits 3072-bit DH interim; CNSA 2.0 target requires hybrid",
-                "pragmatic": "pragmatic profile records classical interim evidence"
+                "cnsa": "3072-bit DH is CNSA 1.0 interim; CNSA 2.0 requires hybrid key exchange"
               }
             },
             {
@@ -559,8 +541,7 @@
                 "pragmatic": "local-policy"
               },
               "notes": {
-                "cnsa": "unobserved modulus fails closed under CNSA policy",
-                "pragmatic": "unobserved modulus warns under pragmatic policy"
+                "cnsa": "Modulus unobserved; CNSA cannot confirm its 3072-bit minimum"
               }
             },
             {
@@ -597,8 +578,7 @@
                 "pragmatic": "valsorda"
               },
               "notes": {
-                "cnsa": "CNSA 2.0 target requires ML-DSA-87",
-                "pragmatic": "pragmatic target accepts ML-DSA-44 hybrid host keys"
+                "cnsa": "CNSA 2.0 requires ML-DSA-87; offered hybrid uses ML-DSA-44"
               }
             },
             {
@@ -613,8 +593,7 @@
                 "pragmatic": "valsorda"
               },
               "notes": {
-                "cnsa": "CNSA 2.0 target requires a PQ host key",
-                "pragmatic": "pragmatic profile warns on missing PQ host key"
+                "cnsa": "CNSA 2.0 target requires a post-quantum host key"
               }
             },
             {
@@ -629,8 +608,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "CNSA inventory flags P-256",
-                "pragmatic": "pragmatic profile warns on P-256 host keys"
+                "cnsa": "PP-26-4956 flags P-256 host keys"
               }
             },
             {
@@ -645,8 +623,7 @@
                 "pragmatic": "cnsa-1.0"
               },
               "notes": {
-                "cnsa": "P-384 is CNSA 1.0 interim; CNSA 2.0 target requires PQ host key",
-                "pragmatic": "pragmatic profile records classical interim evidence"
+                "cnsa": "P-384 is CNSA 1.0 interim; CNSA 2.0 requires PQ host keys"
               }
             },
             {
@@ -661,8 +638,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "advisory flags P-521; CNSA 1.0 Table II names P-384 only",
-                "pragmatic": "pragmatic profile records P-521 as inventory"
+                "cnsa": "PP-26-4956 flags P-521; CNSA 1.0 Table II names P-384 only"
               }
             },
             {
@@ -677,8 +653,7 @@
                 "pragmatic": "advisory-1"
               },
               "notes": {
-                "cnsa": "CNSA inventory flags Ed25519",
-                "pragmatic": "pragmatic profile records Ed25519 as inventory"
+                "cnsa": "PP-26-4956 flags Ed25519 host keys"
               }
             },
             {

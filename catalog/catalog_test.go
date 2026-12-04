@@ -182,12 +182,38 @@ func TestDifferentProfileOutcomesHaveNotes(t *testing.T) {
 				if reason.Outcomes[catalog.Pragmatic] == reason.Outcomes[catalog.CNSA] {
 					continue
 				}
-				for _, profile := range []catalog.Profile{catalog.Pragmatic, catalog.CNSA} {
-					if reason.Notes[profile] == "" || reason.Anchors[profile] == "" {
-						t.Errorf("%s %s lacks %s profile note or anchor", check.ID, reason.Code, profile)
+				strictness := map[catalog.Profile]int{
+					catalog.Pragmatic: noteStrictness(reason.Outcomes[catalog.Pragmatic]),
+					catalog.CNSA:      noteStrictness(reason.Outcomes[catalog.CNSA]),
+				}
+				for profile, value := range strictness {
+					if value > 0 && value > strictness[otherProfile(profile)] {
+						if reason.Notes[profile] == "" || reason.Anchors[profile] == "" {
+							t.Errorf("%s %s lacks %s strict-profile note or anchor", check.ID, reason.Code, profile)
+						}
 					}
 				}
 			}
 		}
 	}
+}
+
+func noteStrictness(outcome catalog.Outcome) int {
+	switch outcome {
+	case catalog.Fail:
+		return 3
+	case catalog.Warn:
+		return 2
+	case catalog.Pass, catalog.Info, catalog.Skipped:
+		return 1
+	default:
+		return 0
+	}
+}
+
+func otherProfile(profile catalog.Profile) catalog.Profile {
+	if profile == catalog.Pragmatic {
+		return catalog.CNSA
+	}
+	return catalog.Pragmatic
 }
