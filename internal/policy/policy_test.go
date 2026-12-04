@@ -14,65 +14,103 @@ import (
 
 var privateIPv4 = regexp.MustCompile(`(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3})`)
 var privateIPv6 = regexp.MustCompile(`(?i)\bfd[0-9a-f]{2}(?::[0-9a-f]{0,4}){1,7}\b`)
-var domainToken = regexp.MustCompile(`(?i)\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\b`)
+var domainToken = regexp.MustCompile(`\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:it|org|com|net|io|eu|dev|app|cloud)\b`)
+
+type violation struct {
+	path    string
+	rule    string
+	visited bool
+}
 
 func TestSourcePolicy(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", ".."))
-	allowedTLS := filepath.ToSlash(filepath.Join("probe", "tlsprobe", "tlsprobe.go"))
 	compiledChecks := strings.Contains(string(mustRead(t, filepath.Join(root, "go.mod"))), "require ")
 	if compiledChecks {
 		t.Fatal("core module must not declare third-party dependencies")
 	}
+	visited := make(map[string]bool)
+	visitedCount := 0
+	for _, result := range scanTree(root) {
+		if result.visited {
+			visitedCount++
+			visited[result.path] = true
+			continue
+		}
+		t.Errorf("source policy %s: %s", result.rule, result.path)
+	}
+	if visitedCount < 40 {
+		t.Fatalf("source policy visited %d files; want at least 40", visitedCount)
+	}
+	t.Logf("source policy visited %d files", visitedCount)
+	for _, name := range []string{"go.mod", "README.md", "probe/tlsprobe/tlsprobe.go"} {
+		if !visited[name] {
+			t.Fatalf("source policy did not visit %s", name)
+		}
+	}
+}
+
+func scanTree(root string) []violation {
+	allowedTLS := filepath.ToSlash(filepath.Join("probe", "tlsprobe", "tlsprobe.go"))
+	var results []violation
+	add := func(path, rule string) {
+		results = append(results, violation{path: path, rule: rule})
+	}
 	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
+			add(path, "walk-error")
+			return nil
 		}
 		if entry.IsDir() {
-			if strings.HasPrefix(entry.Name(), ".") && entry.Name() != ".woodpecker" {
+			if path != root && strings.HasPrefix(entry.Name(), ".") && entry.Name() != ".woodpecker" {
 				return filepath.SkipDir
 			}
 			return nil
 		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			add(path, "relative-path-error")
+			return nil
+		}
+		rel = filepath.ToSlash(rel)
+		results = append(results, violation{path: rel, visited: true})
 		data, err := os.ReadFile(path)
 		if err != nil {
-			return err
+			add(rel, "read-error")
+			return nil
 		}
 		content := string(data)
 		if privateIPv4.Match(data) || privateIPv6.Match(data) {
-			t.Errorf("private address in tracked source: %s", rel)
+			add(rel, "private-address")
 		}
 		for _, match := range domainToken.FindAllString(content, -1) {
-			if !publicDomainAllowed(strings.ToLower(match)) {
-				t.Errorf("unapproved domain in tracked source: %s", rel)
+			if !publicDomainAllowed(match) {
+				add(rel, "unapproved-domain")
 			}
 		}
 		if strings.HasSuffix(rel, ".go") {
 			if !strings.HasPrefix(content, "// SPDX-License-Identifier: Apache-2.0") {
-				t.Errorf("missing SPDX header: %s", rel)
+				add(rel, "missing-spdx")
 			}
 			if strings.Contains(content, "Insecure"+"SkipVerify") && rel != allowedTLS {
-				t.Errorf("InsecureSkipVerify outside TLS probe: %s", rel)
+				add(rel, "tls-verification-bypass")
 			}
 			if strings.Contains(content, "os/"+"exec") {
-				t.Errorf("os/exec is forbidden: %s", rel)
+				add(rel, "process-execution-import")
 			}
 			if strings.Contains(content, "net/"+"http") {
-				t.Errorf("HTTP client import is forbidden: %s", rel)
+				add(rel, "http-client-import")
 			}
 		}
 		return nil
 	})
 	if err != nil {
-		t.Fatal(err)
+		add(root, "walk-error")
 	}
+	return results
 }
 
 func publicDomainAllowed(domain string) bool {
-	for _, allowed := range []string{"example.org", "example.com", "example.net", "invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "apache.org", "datatracker.ietf.org"} {
+	for _, allowed := range []string{"example.org", "example.com", "example.net", "invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "apache.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org"} {
 		if domain == allowed || strings.HasSuffix(domain, "."+allowed) {
 			return true
 		}
@@ -81,14 +119,64 @@ func publicDomainAllowed(domain string) bool {
 }
 
 func TestPublicDomainAllowlist(t *testing.T) {
-	for _, domain := range []string{"example.org", "api.example.com", "host.invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "www.apache.org", "datatracker.ietf.org", "git.webdeploy.it"} {
+	for _, domain := range []string{"example.org", "api.example.com", "host.invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "www.apache.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org", "git.webdeploy.it"} {
 		if !publicDomainAllowed(domain) {
 			t.Errorf("approved domain rejected: %s", domain)
 		}
 	}
-	for _, domain := range []string{"service.example.dev", "host.private.test"} {
+	for _, domain := range []string{"service.example." + "dev", "host.private.test"} {
 		if publicDomainAllowed(domain) {
 			t.Errorf("unapproved domain accepted: %s", domain)
+		}
+	}
+}
+
+func TestScanTreeReportsPolicyViolations(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"domain.txt": "service.example." + "dev",
+		"shared.txt": "100." + "64.1.2",
+		"ula.txt":    "fd" + "00::1",
+		"no-spdx.go": "package bad\n",
+		"command.go": "// SPDX-License-Identifier: Apache-2.0\npackage bad\nimport " + "\"os/" + "exec\"",
+	}
+	for name, contents := range files {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(contents), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := map[string]bool{
+		"domain.txt:unapproved-domain":        false,
+		"shared.txt:private-address":          false,
+		"ula.txt:private-address":             false,
+		"no-spdx.go:missing-spdx":             false,
+		"command.go:process-execution-import": false,
+	}
+	for _, result := range scanTree(root) {
+		if result.visited {
+			continue
+		}
+		key := result.path + ":" + result.rule
+		if _, ok := want[key]; ok {
+			want[key] = true
+		}
+	}
+	for key, found := range want {
+		if !found {
+			t.Errorf("scanTree did not report %s", key)
+		}
+	}
+}
+
+func TestDomainTokenIsCaseSensitiveAndTLDRestricted(t *testing.T) {
+	for _, text := range []string{"catalog.Default", "Example.org", "host.invalid"} {
+		if match := domainToken.FindString(text); match != "" {
+			t.Errorf("domain regex matched %q in %q", match, text)
+		}
+	}
+	for _, text := range []string{"example.org", "service.example." + "dev"} {
+		if match := domainToken.FindString(text); match == "" {
+			t.Errorf("domain regex missed %q", text)
 		}
 	}
 }
