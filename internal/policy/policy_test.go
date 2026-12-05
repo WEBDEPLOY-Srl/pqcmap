@@ -93,14 +93,16 @@ func scanTree(root string) []violation {
 			}
 		}
 		if strings.HasSuffix(rel, ".go") {
-			for _, rule := range checkExecPolicy(rel, data) {
-				add(rel, rule)
-			}
-			for _, rule := range checkOpenPolicy(rel, data) {
-				add(rel, rule)
-			}
-			for _, rule := range checkSyscallPolicy(rel, data) {
-				add(rel, rule)
+			if !strings.HasSuffix(rel, "_test.go") {
+				for _, rule := range checkExecPolicy(rel, data) {
+					add(rel, rule)
+				}
+				for _, rule := range checkOpenPolicy(rel, data) {
+					add(rel, rule)
+				}
+				for _, rule := range checkSyscallPolicy(rel, data) {
+					add(rel, rule)
+				}
 			}
 			if !strings.HasPrefix(content, "// SPDX-License-Identifier: Apache-2.0") {
 				add(rel, "missing-spdx")
@@ -120,13 +122,12 @@ func scanTree(root string) []violation {
 	return results
 }
 
-// Report output uses os.OpenFile with mode 0600; it is not an operator/config input.
-// /proc reads are the only discovery exceptions.
+// discover/privilege.go reads process metadata from /proc; the socket file reads
+// are also limited to /proc. Report output uses mode 0600 and is not an input.
 var allowedFileOpenPaths = map[string]bool{
-	"discover/paths.go":         true,
 	"discover/sockets_linux.go": true,
 	"discover/privilege.go":     true,
-	"cli/cli.go":                true,
+	"cli/reportfile.go":         true,
 }
 
 func checkExecPolicy(path string, source []byte) []string {
@@ -149,7 +150,17 @@ func checkExecPolicy(path string, source []byte) []string {
 	if len(aliases) > 0 && !strings.HasPrefix(filepath.ToSlash(path), "local/") {
 		violations = append(violations, "exec-import-outside-local")
 	}
+	literalCalls := map[*ast.SelectorExpr]bool{}
+	invalidCalls := map[*ast.SelectorExpr]bool{}
 	ast.Inspect(f, func(n ast.Node) bool {
+		if literal, ok := n.(*ast.CompositeLit); ok {
+			if selector, ok := literal.Type.(*ast.SelectorExpr); ok {
+				pkg, ok := selector.X.(*ast.Ident)
+				if ok && aliases[pkg.Name] == "os/exec" && selector.Sel.Name == "Cmd" {
+					violations = append(violations, "exec-command-composite")
+				}
+			}
+		}
 		call, ok := n.(*ast.CallExpr)
 		if !ok {
 			return true
@@ -162,21 +173,39 @@ func checkExecPolicy(path string, source []byte) []string {
 		if !ok || aliases[pkg.Name] != "os/exec" || (sel.Sel.Name != "Command" && sel.Sel.Name != "CommandContext") {
 			return true
 		}
-		if len(call.Args) == 0 {
-			violations = append(violations, "exec-program-not-literal")
+		programArg := 0
+		if sel.Sel.Name == "CommandContext" {
+			programArg = 1
+		}
+		if len(call.Args) > programArg {
+			lit, ok := call.Args[programArg].(*ast.BasicLit)
+			if ok && lit.Kind == token.STRING {
+				literalCalls[sel] = true
+				return true
+			}
+		}
+		invalidCalls[sel] = true
+		return true
+	})
+	ast.Inspect(f, func(n ast.Node) bool {
+		sel, ok := n.(*ast.SelectorExpr)
+		if !ok || (sel.Sel.Name != "Command" && sel.Sel.Name != "CommandContext") {
 			return true
 		}
-		lit, ok := call.Args[0].(*ast.BasicLit)
-		if !ok || lit.Kind != token.STRING {
-			violations = append(violations, "exec-program-not-literal")
+		pkg, ok := sel.X.(*ast.Ident)
+		if ok && aliases[pkg.Name] == "os/exec" && !literalCalls[sel] && !invalidCalls[sel] {
+			invalidCalls[sel] = true
 		}
 		return true
 	})
+	for range invalidCalls {
+		violations = append(violations, "exec-program-not-literal")
+	}
 	return violations
 }
 
-func checkOpenPolicy(path string, source []byte) []string {
-	f, err := parser.ParseFile(token.NewFileSet(), path, source, 0)
+func checkOpenPolicy(sourcePath string, source []byte) []string {
+	f, err := parser.ParseFile(token.NewFileSet(), sourcePath, source, 0)
 	if err != nil {
 		return []string{"parse-error"}
 	}
@@ -193,11 +222,7 @@ func checkOpenPolicy(path string, source []byte) []string {
 	}
 	var violations []string
 	ast.Inspect(f, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
+		sel, ok := n.(*ast.SelectorExpr)
 		if !ok {
 			return true
 		}
@@ -206,8 +231,8 @@ func checkOpenPolicy(path string, source []byte) []string {
 			return true
 		}
 		switch sel.Sel.Name {
-		case "OpenRoot", "Open", "OpenFile":
-			if !allowedFileOpenPaths[filepath.ToSlash(path)] && !isDiscoveryPathsFile(path) {
+		case "OpenRoot", "Open", "OpenFile", "ReadFile", "ReadDir", "Readlink", "DirFS":
+			if !allowedFileOpenPaths[filepath.ToSlash(sourcePath)] && !isDiscoveryPathsFile(sourcePath) {
 				violations = append(violations, "file-open-outside-approved-helper")
 			}
 		}
@@ -238,11 +263,7 @@ func checkSyscallPolicy(sourcePath string, source []byte) []string {
 	var violations []string
 	allowed := isDiscoveryPathsFile(sourcePath)
 	ast.Inspect(f, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok {
-			return true
-		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
+		sel, ok := n.(*ast.SelectorExpr)
 		if !ok {
 			return true
 		}
@@ -438,6 +459,42 @@ func TestSyscallPathPolicyRejectsPlantedViolations(t *testing.T) {
 	}
 	if got := checkOpenPolicy("discover/paths_linux.go", []byte("package discover\nimport \"os\"\nfunc f() { _, _ = os.Open(\"x\") }\n")); len(got) != 0 {
 		t.Fatalf("os open rule rejected paths implementation: %v", got)
+	}
+	visited := 0
+	for _, result := range scanTree(filepath.Clean(filepath.Join("..", ".."))) {
+		if result.visited {
+			visited++
+		}
+	}
+	if visited == 0 {
+		t.Fatal("policy scanner visited zero files")
+	}
+}
+
+func TestPolicyRejectsMethodValuesNewOpenAPIsAndExecCommandLiterals(t *testing.T) {
+	openSource := []byte("package bad\nimport o \"os\"\nfunc f() { _ = o.Open; _ = o.ReadFile; _ = o.ReadDir; _ = o.Readlink; _ = o.DirFS }\n")
+	if got := checkOpenPolicy("local/planted.go", openSource); len(got) != 5 {
+		t.Fatalf("os method and path APIs caught %d violations, want 5: %v", len(got), got)
+	}
+	syscallSource := []byte("package bad\nimport sc \"syscall\"\nfunc f() { _ = sc.Open; _ = sc.Openat; _ = sc.Readlinkat }\n")
+	if got := checkSyscallPolicy("discover/planted.go", syscallSource); len(got) != 3 {
+		t.Fatalf("syscall method values caught %d violations, want 3: %v", len(got), got)
+	}
+	execSource := []byte("package bad\nimport \"os/exec\"\nfunc f() { _ = exec.Cmd{Path: \"tool\"} }\n")
+	if got := checkExecPolicy("local/planted.go", execSource); len(got) != 1 || got[0] != "exec-command-composite" {
+		t.Fatalf("exec.Cmd literal violations: %v", got)
+	}
+	execMethod := []byte("package bad\nimport \"os/exec\"\nfunc f() { _ = exec.Command }\n")
+	if got := checkExecPolicy("local/planted.go", execMethod); len(got) != 1 || got[0] != "exec-program-not-literal" {
+		t.Fatalf("exec method value violations: %v", got)
+	}
+	execContext := []byte("package local\nimport (\"context\"; \"os/exec\")\nfunc f(ctx context.Context, program string) { _ = exec.CommandContext(ctx, program) }\n")
+	if got := checkExecPolicy("local/planted.go", execContext); len(got) != 1 || got[0] != "exec-program-not-literal" {
+		t.Fatalf("exec.CommandContext variable program violations: %v", got)
+	}
+	execContextLiteral := []byte("package local\nimport (\"context\"; \"os/exec\")\nfunc f(ctx context.Context) { _ = exec.CommandContext(ctx, \"/usr/bin/tool\") }\n")
+	if got := checkExecPolicy("local/planted.go", execContextLiteral); len(got) != 0 {
+		t.Fatalf("exec.CommandContext literal program rejected: %v", got)
 	}
 	visited := 0
 	for _, result := range scanTree(filepath.Clean(filepath.Join("..", ".."))) {

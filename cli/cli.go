@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -25,22 +26,23 @@ var commit = "development"
 type command struct {
 	summary string
 	run     func(string, []string, io.Writer, io.Writer) int
+	usage   func(string, io.Writer)
 }
 
 var commands = map[string]command{}
 
-func register(name, summary string, fn func(string, []string, io.Writer, io.Writer) int) {
+func register(name, summary string, fn func(string, []string, io.Writer, io.Writer) int, usage func(string, io.Writer)) {
 	if _, exists := commands[name]; exists {
 		panic("duplicate command: " + name)
 	}
-	commands[name] = command{summary: summary, run: fn}
+	commands[name] = command{summary: summary, run: fn, usage: usage}
 }
 func init() {
-	register("scan", "grade explicitly named TLS and SSH targets", scan)
-	register("catalog", "list tools and checks", catalogCmd)
-	register("explain", "show check or reason details", explain)
-	register("version", "print version information", versionCmd)
-	register("help", "show command help", helpCommand)
+	register("scan", "grade explicitly named TLS and SSH targets", scan, scanUsage)
+	register("catalog", "list tools and checks", catalogCmd, catalogUsage)
+	register("explain", "show check or reason details", explain, explainUsage)
+	register("version", "print version information", versionCmd, versionUsage)
+	register("help", "show command help", helpCommand, printUsage)
 }
 
 // Main runs pqgrade commands under prog and returns the command exit code.
@@ -73,7 +75,7 @@ func runWithProgram(prog string, args []string, stdout, stderr io.Writer) int {
 }
 func usage(prog string, w io.Writer) int { printUsage(prog, w); return 2 }
 func printUsage(prog string, w io.Writer) {
-	fmt.Fprintf(w, "usage: %s <scan|catalog|explain|version> [flags]\n", prog)
+	fmt.Fprintf(w, "usage: %s <command> [flags]\n", prog)
 	names := make([]string, 0, len(commands))
 	for name := range commands {
 		names = append(names, name)
@@ -92,33 +94,13 @@ func helpCommand(prog string, args []string, stdout, stderr io.Writer) int {
 		printUsage(prog, stderr)
 		return 2
 	}
-	if commandUsage(prog, args[0], stdout) {
+	if c, ok := commands[args[0]]; ok {
+		c.usage(prog, stdout)
 		return 0
 	}
 	fmt.Fprintf(stderr, "unknown command %q\n", args[0])
 	printUsage(prog, stderr)
 	return 2
-}
-func commandUsage(prog, name string, out io.Writer) bool {
-	switch name {
-	case "scan":
-		fs, _ := newScanFlagSet(prog)
-		fs.SetOutput(out)
-		fs.Usage()
-	case "catalog":
-		fs, _ := newCatalogFlagSet(prog)
-		fs.SetOutput(out)
-		fs.Usage()
-	case "version":
-		fs, _ := newVersionFlagSet(prog)
-		fs.SetOutput(out)
-		fs.Usage()
-	case "explain":
-		explainUsage(prog, out)
-	default:
-		return false
-	}
-	return true
 }
 
 func flagSet(name, usage string) *flag.FlagSet {
@@ -130,9 +112,18 @@ func flagSet(name, usage string) *flag.FlagSet {
 	return fs
 }
 
-func parseFlags(fs *flag.FlagSet, args []string, _ io.Writer, stderr io.Writer) error {
-	fs.SetOutput(stderr)
-	return fs.Parse(args)
+func parseFlags(fs *flag.FlagSet, args []string, stdout, stderr io.Writer) error {
+	var output bytes.Buffer
+	fs.SetOutput(&output)
+	err := fs.Parse(args)
+	if err != nil {
+		destination := stderr
+		if errors.Is(err, flag.ErrHelp) {
+			destination = stdout
+		}
+		_, _ = io.Copy(destination, &output)
+	}
+	return err
 }
 
 type scanFlagOptions struct {
@@ -172,6 +163,24 @@ func newVersionFlagSet(prog string) (*flag.FlagSet, *bool) {
 
 func explainUsage(prog string, w io.Writer) {
 	fmt.Fprintf(w, "usage: %s explain CHECK-ID|REASON\n", prog)
+}
+
+func scanUsage(prog string, w io.Writer) {
+	fs, _ := newScanFlagSet(prog)
+	fs.SetOutput(w)
+	fs.Usage()
+}
+
+func catalogUsage(prog string, w io.Writer) {
+	fs, _ := newCatalogFlagSet(prog)
+	fs.SetOutput(w)
+	fs.Usage()
+}
+
+func versionUsage(prog string, w io.Writer) {
+	fs, _ := newVersionFlagSet(prog)
+	fs.SetOutput(w)
+	fs.Usage()
 }
 
 func scan(prog string, args []string, out, errOut io.Writer) int {
@@ -222,7 +231,14 @@ func scan(prog string, args []string, out, errOut io.Writer) int {
 		out = f
 	}
 	r := report.New(catalog.Profile(*options.profile), version, commit)
-	targets := runTargets(context.Background(), ts, scanOpts)
+	targets, runErr := runTargets(context.Background(), ts, scanOpts)
+	if runErr != nil {
+		if reportFile != nil {
+			_ = reportFile.Close()
+		}
+		fmt.Fprintln(errOut, runErr)
+		return 2
+	}
 	r.Targets = targets
 	r.Recount()
 	var e error
@@ -242,21 +258,6 @@ func scan(prog string, args []string, out, errOut io.Writer) int {
 	}
 	return scanExitCode(r, *options.failOn)
 }
-func openReportFile(path string) (*os.File, error) {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
-	if err != nil {
-		return nil, err
-	}
-	if err := f.Chmod(0o600); err != nil {
-		closeErr := f.Close()
-		if closeErr != nil {
-			return nil, fmt.Errorf("chmod report: %w; close report: %v", err, closeErr)
-		}
-		return nil, err
-	}
-	return f, nil
-}
-
 func catalogCmd(prog string, args []string, out, errOut io.Writer) int {
 	fs, jsonOutput := newCatalogFlagSet(prog)
 	if e := parseFlags(fs, args, out, errOut); e != nil {

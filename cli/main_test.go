@@ -74,8 +74,24 @@ func TestCommandHelpPrintsFlagsAndExitsZero(t *testing.T) {
 		{[]string{"explain", "--help"}, "usage: pqgrade explain CHECK-ID|REASON"},
 	} {
 		var out, errOut bytes.Buffer
-		if code := run(tc.args, &out, &errOut); code != 0 || !strings.Contains(out.String()+errOut.String(), tc.want) {
+		if code := run(tc.args, &out, &errOut); code != 0 || !strings.Contains(out.String(), tc.want) || errOut.Len() != 0 {
 			t.Errorf("%v: code=%d stdout=%q stderr=%q; want %q", tc.args, code, out.String(), errOut.String(), tc.want)
+		}
+	}
+}
+
+func TestCommandHelpFlagsWriteUsageToStdout(t *testing.T) {
+	for _, command := range []string{"scan", "catalog", "explain", "version"} {
+		for _, helpFlag := range []string{"-h", "--help"} {
+			t.Run(command+"/"+helpFlag, func(t *testing.T) {
+				var out, errOut bytes.Buffer
+				if code := run([]string{command, helpFlag}, &out, &errOut); code != 0 {
+					t.Fatalf("exit=%d stderr=%q", code, errOut.String())
+				}
+				if !strings.Contains(out.String(), "usage: pqgrade "+command) || errOut.Len() != 0 {
+					t.Fatalf("stdout=%q stderr=%q", out.String(), errOut.String())
+				}
+			})
 		}
 	}
 }
@@ -252,8 +268,11 @@ func normalizeGolden(data []byte) []byte {
 
 func TestCommandRegistryIncludesPhaseTwoCommands(t *testing.T) {
 	for _, name := range []string{"scan", "catalog", "explain", "version", "help"} {
-		if _, ok := commands[name]; !ok {
+		c, ok := commands[name]
+		if !ok {
 			t.Errorf("command registry missing %q", name)
+		} else if c.usage == nil {
+			t.Errorf("command %q has no registry usage", name)
 		}
 	}
 	var out, errOut bytes.Buffer
@@ -270,6 +289,9 @@ func TestCommandRegistryIncludesPhaseTwoCommands(t *testing.T) {
 			last = name
 		}
 	}
+	if !strings.Contains(out.String(), "usage: pqgrade <command> [flags]") {
+		t.Fatalf("top-level header missing registry form: %q", out.String())
+	}
 }
 
 func TestScannerRegistryAndSharedTargetParser(t *testing.T) {
@@ -278,7 +300,19 @@ func TestScannerRegistryAndSharedTargetParser(t *testing.T) {
 			t.Fatal("duplicate scanner registration did not panic")
 		}
 	}()
-	registerScanner("tls", scanners["tls"])
+	registerScanner("tls", 443, scanners["tls"].fn)
+}
+
+func TestParseTargetUsesRegisteredSchemeDefaultPort(t *testing.T) {
+	registerScanner("test-scheme", 2525, func(context.Context, targetArg, scanOptions) report.Target { return report.Target{} })
+	defer delete(scanners, "test-scheme")
+	target, err := parseTarget("test-scheme://example.org", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if target.address != "example.org:2525" {
+		t.Fatalf("default address=%q, want example.org:2525", target.address)
+	}
 }
 
 func TestTargetParserErrorsAndLimit(t *testing.T) {
@@ -343,11 +377,28 @@ func TestRunTargetsMaxTargetsWithInjectedScanner(t *testing.T) {
 	fake := func(_ context.Context, target targetArg, _ scanOptions) report.Target {
 		return report.Target{ID: target.raw, Tool: "tls", Address: target.address, Name: target.name}
 	}
-	got := runTargetsWithScanners(context.Background(), targets, scanOptions{concurrency: 8, MaxTargets: 300}, map[string]scanner{"tls": fake})
-	if len(got) != 257 || got[0].ID == "" || got[256].ID == "" {
-		t.Fatalf("--max-targets 300 returned %d targets", len(got))
+	registry := map[string]scannerEntry{"tls": {defaultPort: 443, fn: fake}}
+	got, err := runTargetsWithScanners(context.Background(), targets, scanOptions{concurrency: 8, MaxTargets: 300}, registry)
+	if err != nil || len(got) != 257 || got[0].ID == "" || got[256].ID == "" {
+		t.Fatalf("--max-targets 300 returned %d targets, error %v", len(got), err)
 	}
-	if rejected := runTargetsWithScanners(context.Background(), targets, scanOptions{concurrency: 8, MaxTargets: 256}, map[string]scanner{"tls": fake}); rejected != nil {
-		t.Fatalf("cap did not reject 257 targets: %d", len(rejected))
+	if rejected, err := runTargetsWithScanners(context.Background(), targets, scanOptions{concurrency: 8, MaxTargets: 256}, registry); err == nil || rejected != nil {
+		t.Fatalf("cap error=%v, targets=%d; want explicit error and no targets", err, len(rejected))
+	}
+	if _, err := runTargetsWithScanners(context.Background(), targets[:1], scanOptions{}, map[string]scannerEntry{}); err == nil || !strings.Contains(err.Error(), "unknown target scheme") {
+		t.Fatalf("unregistered scheme error=%v", err)
+	}
+}
+
+func TestRunTargetsRejectsAddressOverridePort2019BeforeScanner(t *testing.T) {
+	calls := 0
+	fake := func(_ context.Context, target targetArg, _ scanOptions) report.Target {
+		calls++
+		return report.Target{ID: target.raw}
+	}
+	target := targetArg{raw: "tls://example.org:443", scheme: "tls", address: "example.org:443", addressOverride: "127.0.0.1:2019", name: "example.org"}
+	got, err := runTargetsWithScanners(context.Background(), []targetArg{target}, scanOptions{}, map[string]scannerEntry{"tls": {defaultPort: 443, fn: fake}})
+	if err == nil || err.Error() != "port 2019 (Caddy admin API) is never probed" || got != nil || calls != 0 {
+		t.Fatalf("targets=%v error=%v scanner calls=%d", got, err, calls)
 	}
 }

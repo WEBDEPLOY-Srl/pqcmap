@@ -19,8 +19,9 @@ import (
 )
 
 type targetArg struct {
-	raw, scheme, address, sni, name, addressOverride, source string
-	host                                                     *string
+	raw, scheme, address, sni, name, addressOverride string
+	host                                             *string
+	source                                           report.TargetSource
 }
 type scanOptions struct {
 	profile                 string
@@ -28,18 +29,22 @@ type scanOptions struct {
 	concurrency, MaxTargets int
 }
 type scanner func(ctx context.Context, t targetArg, o scanOptions) report.Target
+type scannerEntry struct {
+	defaultPort int
+	fn          scanner
+}
 
-var scanners = map[string]scanner{}
+var scanners = map[string]scannerEntry{}
 
-func registerScanner(scheme string, fn scanner) {
+func registerScanner(scheme string, defaultPort int, fn scanner) {
 	if _, exists := scanners[scheme]; exists {
 		panic("duplicate scanner scheme: " + scheme)
 	}
-	scanners[scheme] = fn
+	scanners[scheme] = scannerEntry{defaultPort: defaultPort, fn: fn}
 }
 func init() {
-	registerScanner("tls", func(ctx context.Context, t targetArg, o scanOptions) report.Target { return scanKnownTarget(ctx, t, o) })
-	registerScanner("ssh", func(ctx context.Context, t targetArg, o scanOptions) report.Target { return scanKnownTarget(ctx, t, o) })
+	registerScanner("tls", 443, func(ctx context.Context, t targetArg, o scanOptions) report.Target { return scanKnownTarget(ctx, t, o) })
+	registerScanner("ssh", 22, func(ctx context.Context, t targetArg, o scanOptions) report.Target { return scanKnownTarget(ctx, t, o) })
 }
 
 type hostGate struct {
@@ -68,16 +73,24 @@ func targetLimitError(count, cap int) error {
 	}
 	return nil
 }
-func runTargets(ctx context.Context, ts []targetArg, o scanOptions) []report.Target {
+func runTargets(ctx context.Context, ts []targetArg, o scanOptions) ([]report.Target, error) {
 	return runTargetsWithScanners(ctx, ts, o, scanners)
 }
 
-func runTargetsWithScanners(ctx context.Context, ts []targetArg, o scanOptions, registry map[string]scanner) []report.Target {
+func runTargetsWithScanners(ctx context.Context, ts []targetArg, o scanOptions, registry map[string]scannerEntry) ([]report.Target, error) {
 	if o.MaxTargets == 0 {
 		o.MaxTargets = 256
 	}
 	if err := targetLimitError(len(ts), o.MaxTargets); err != nil {
-		return nil
+		return nil, err
+	}
+	for _, t := range ts {
+		if _, ok := registry[t.scheme]; !ok {
+			return nil, fmt.Errorf("unknown target scheme %q", t.scheme)
+		}
+		if !strings.HasPrefix(t.scheme, "audit:") && isCaddyAdminAddress(effectiveAddress(t)) {
+			return nil, fmt.Errorf("port 2019 (Caddy admin API) is never probed")
+		}
 	}
 	if o.concurrency < 1 {
 		o.concurrency = 1
@@ -102,29 +115,43 @@ func runTargetsWithScanners(ctx context.Context, ts []targetArg, o scanOptions, 
 				gates[host] = g
 			}
 			mu.Unlock()
-			fn, ok := registry[t.scheme]
-			if !ok {
-				return
-			}
+			fn := registry[t.scheme].fn
 			targets[i] = g.run(o.interval, func() report.Target { return safeTargetScan(t, func() report.Target { return fn(ctx, t, o) }) })
 		}()
 	}
 	wg.Wait()
-	return targets
+	return targets, nil
 }
+
+func effectiveAddress(t targetArg) string {
+	if t.addressOverride != "" {
+		return t.addressOverride
+	}
+	return t.address
+}
+
+func isCaddyAdminAddress(address string) bool {
+	_, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return false
+	}
+	portNumber, err := strconv.Atoi(port)
+	return err == nil && portNumber == 2019
+}
+
 func parseTarget(raw, sni string) (targetArg, error) {
 	u, e := url.Parse(raw)
 	if e != nil || u.Host == "" || u.User != nil || u.Path != "" {
 		return targetArg{}, fmt.Errorf("invalid target %q; expected tls://host[:443] or ssh://host[:22]", raw)
 	}
+	entry, ok := scanners[u.Scheme]
+	if !ok {
+		return targetArg{}, fmt.Errorf("unknown target scheme %q", u.Scheme)
+	}
 	host := u.Hostname()
 	port := u.Port()
 	if port == "" {
-		if u.Scheme == "tls" {
-			port = "443"
-		} else {
-			port = "22"
-		}
+		port = strconv.Itoa(entry.defaultPort)
 	}
 	portNumber, err := strconv.Atoi(port)
 	if err != nil || portNumber < 1 || portNumber > 65535 {
@@ -132,9 +159,6 @@ func parseTarget(raw, sni string) (targetArg, error) {
 	}
 	if portNumber == 2019 {
 		return targetArg{}, fmt.Errorf("port 2019 (Caddy admin API) is never probed")
-	}
-	if _, ok := scanners[u.Scheme]; !ok {
-		return targetArg{}, fmt.Errorf("unknown target scheme %q", u.Scheme)
 	}
 	port = strconv.Itoa(portNumber)
 	addr := net.JoinHostPort(host, port)
@@ -149,7 +173,7 @@ func safeTargetScan(target targetArg, scan func() report.Target) (result report.
 	defer func() {
 		if recover() != nil {
 			result = report.Target{
-				ID: target.raw, Tool: catalog.ToolID(target.scheme), Address: target.address, Name: target.name, Host: target.host, Source: target.source,
+				ID: target.raw, Tool: catalog.ToolID(target.scheme), Address: effectiveAddress(target), Name: target.name, Host: target.host, Source: target.source,
 				Verdict: catalog.Error, Findings: []report.Finding{}, Observations: report.Observations{},
 				Errors: []report.Error{{Stage: "internal", Code: "protocol", Message: "target probe panicked"}},
 			}

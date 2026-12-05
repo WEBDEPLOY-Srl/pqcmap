@@ -8,10 +8,11 @@ type Detection struct {
 	TLS         bool       `json:"tls"`
 	STARTTLS    string     `json:"starttls"`
 	ConfigFiles []string   `json:"configFiles"`
-	RootOnly    []string   `json:"rootOnly"`
-	Roots       []string   `json:"roots"`
-	Packages    []string   `json:"packages"`
-	Binaries    []string   `json:"binaries"`
+	// RootOnly globs are attempted only when the effective uid is 0.
+	RootOnly []string `json:"rootOnly"`
+	Roots    []string `json:"roots"`
+	Packages []string `json:"packages"`
+	Binaries []string `json:"binaries"`
 }
 type PortHint struct {
 	Port  int    `json:"port"`

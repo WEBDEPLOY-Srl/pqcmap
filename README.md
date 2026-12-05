@@ -12,11 +12,15 @@ Requires Go 1.27.0 or later. Install the latest published version:
 go install github.com/WEBDEPLOY-Srl/pqgrade/cmd/pqgrade@latest
 ```
 
-Or build the current checkout:
+## Building
+
+Build the current checkout:
 
 ```sh
 GOTOOLCHAIN=local CGO_ENABLED=0 go build -o pqgrade ./cmd/pqgrade
 ```
+
+Set reported build metadata with linker flags, for example `-ldflags "-X github.com/WEBDEPLOY-Srl/pqgrade/cli.version=0.2.0 -X github.com/WEBDEPLOY-Srl/pqgrade/cli.commit=<commit>"`.
 
 ## Usage
 

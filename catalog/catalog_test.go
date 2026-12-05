@@ -268,3 +268,62 @@ func TestReasonForRestrictsLookupToTool(t *testing.T) {
 		t.Fatal("reason escaped its tool")
 	}
 }
+
+func TestCoverageRowsMatchReportSchemaEnums(t *testing.T) {
+	data, err := os.ReadFile("../docs/schema/report-v1.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema map[string]any
+	if err := json.Unmarshal(data, &schema); err != nil {
+		t.Fatal(err)
+	}
+	defs := schema["$defs"].(map[string]any)
+	coverageSource := enumSet(t, defs["coverageSource"])
+	coverage := defs["coverage"].(map[string]any)
+	props := coverage["properties"].(map[string]any)
+	unsupported := props["protocolsNotSupported"].(map[string]any)["items"].(map[string]any)
+	unsupportedProps := unsupported["properties"].(map[string]any)
+	protocols := enumSet(t, unsupportedProps["protocol"])
+	transports := enumSet(t, unsupportedProps["transport"])
+	reasons := enumSet(t, unsupportedProps["reason"])
+	for _, row := range catalog.CoverageRows {
+		for value, set := range map[string]map[string]bool{string(row.Protocol): protocols, string(row.Transport): transports, string(row.Reason): reasons} {
+			if !set[value] {
+				t.Errorf("catalog coverage value %q absent from schema enum", value)
+			}
+		}
+	}
+	for _, source := range catalog.CoverageSources {
+		if !coverageSource[string(source)] {
+			t.Errorf("coverage source %q absent from schema enum", source)
+		}
+	}
+	for _, source := range catalog.SkippedReasons {
+		if !enumSet(t, props["sourcesSkipped"].(map[string]any)["items"].(map[string]any)["properties"].(map[string]any)["reason"])[string(source)] {
+			t.Errorf("skipped reason %q absent from schema enum", source)
+		}
+	}
+	for _, proto := range catalog.SupportedProtocols {
+		if !enumSet(t, props["protocolsSupported"].(map[string]any)["items"])[string(proto)] {
+			t.Errorf("supported protocol %q absent from schema enum", proto)
+		}
+	}
+}
+
+func enumSet(t *testing.T, raw any) map[string]bool {
+	t.Helper()
+	obj, ok := raw.(map[string]any)
+	if !ok {
+		t.Fatalf("schema enum object has type %T", raw)
+	}
+	values, ok := obj["enum"].([]any)
+	if !ok {
+		t.Fatalf("schema enum values have type %T", obj["enum"])
+	}
+	set := make(map[string]bool, len(values))
+	for _, value := range values {
+		set[value.(string)] = true
+	}
+	return set
+}

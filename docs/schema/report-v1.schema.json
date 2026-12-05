@@ -276,51 +276,54 @@
               ]
             },
             "starttls": {
-              "type": [
-                "object",
-                "null"
-              ],
-              "additionalProperties": false,
-              "required": [
-                "greeting",
-                "starttlsOffered",
-                "tls"
-              ],
-              "properties": {
-                "greeting": {
-                  "type": "string",
-                  "maxLength": 1024
-                },
-                "ehloExtensions": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "maxLength": 128
-                  }
-                },
-                "capabilities": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "maxLength": 128
-                  }
-                },
-                "starttlsOffered": {
-                  "type": "boolean"
-                },
-                "tls": {
-                  "type": "object"
-                }
-              },
-              "oneOf": [
+              "anyOf": [
                 {
-                  "required": [
-                    "ehloExtensions"
-                  ]
+                  "type": "null"
                 },
                 {
+                  "additionalProperties": false,
                   "required": [
-                    "capabilities"
+                    "greeting",
+                    "starttlsOffered",
+                    "tls"
+                  ],
+                  "properties": {
+                    "greeting": {
+                      "type": "string",
+                      "maxLength": 1024
+                    },
+                    "ehloExtensions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 128
+                      }
+                    },
+                    "capabilities": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 128
+                      }
+                    },
+                    "starttlsOffered": {
+                      "type": "boolean"
+                    },
+                    "tls": {
+                      "type": "object"
+                    }
+                  },
+                  "oneOf": [
+                    {
+                      "required": [
+                        "ehloExtensions"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "capabilities"
+                      ]
+                    }
                   ]
                 }
               ]
@@ -330,7 +333,8 @@
                 "object",
                 "null"
               ],
-              "additionalProperties": false
+              "additionalProperties": false,
+              "$comment": "Local is closed until W2b audit shapes land; the integrator extends this schema before the 0.2.0 freeze."
             }
           }
         },

@@ -62,8 +62,9 @@ type Finding struct {
 	DocURL   string          `json:"docUrl"`
 }
 type Observations struct {
-	TLS      any `json:"tls"`
-	SSH      any `json:"ssh"`
+	TLS any `json:"tls"`
+	SSH any `json:"ssh"`
+	// STARTTLS observations must include ehloExtensions or capabilities, even when empty.
 	STARTTLS any `json:"starttls,omitempty"`
 	Local    any `json:"local,omitempty"`
 }
@@ -73,7 +74,7 @@ type Target struct {
 	Address      string          `json:"address"`
 	Name         string          `json:"name"`
 	Host         *string         `json:"host"`
-	Source       string          `json:"source,omitempty"`
+	Source       TargetSource    `json:"source,omitempty"`
 	Verdict      catalog.Outcome `json:"verdict"`
 	Findings     []Finding       `json:"findings"`
 	Observations Observations    `json:"observations"`
@@ -83,6 +84,13 @@ type Target struct {
 type Mode string
 type Privilege string
 type UncheckedReason string
+type TargetSource string
+type SocketProto string
+type SocketScope string
+type SocketIdentified string
+type UncheckedKind string
+type SoftwareSource string
+type NameSource string
 
 const (
 	ModeScan         Mode      = "scan"
@@ -90,6 +98,62 @@ const (
 	ModeDiscover     Mode      = "discover"
 	PrivilegeDefault Privilege = "default"
 	PrivilegeRoot    Privilege = "root"
+)
+
+const (
+	TargetSourceArgument    TargetSource = "argument"
+	TargetSourceTargetsFile TargetSource = "targets-file"
+	TargetSourceDiscovery   TargetSource = "discovery"
+	TargetSourceNmap        TargetSource = "nmap"
+)
+
+const (
+	SocketTCP SocketProto = "tcp"
+	SocketUDP SocketProto = "udp"
+)
+
+const (
+	ScopeLoopback  SocketScope = "loopback"
+	ScopeLinkLocal SocketScope = "link_local"
+	ScopePrivate   SocketScope = "private"
+	ScopeReserved  SocketScope = "reserved"
+	ScopePublic    SocketScope = "public"
+)
+
+const (
+	IdentifiedTLS      SocketIdentified = "tls"
+	IdentifiedSSH      SocketIdentified = "ssh"
+	IdentifiedSMTP     SocketIdentified = "smtp"
+	IdentifiedIMAP     SocketIdentified = "imap"
+	IdentifiedPOP3     SocketIdentified = "pop3"
+	IdentifiedUnknown  SocketIdentified = "unknown"
+	IdentifiedSkipped  SocketIdentified = "skipped"
+	IdentifiedExcluded SocketIdentified = "excluded"
+)
+
+const (
+	UncheckedKindSocket    UncheckedKind = "socket"
+	UncheckedKindFile      UncheckedKind = "file"
+	UncheckedKindName      UncheckedKind = "name"
+	UncheckedKindUDP       UncheckedKind = "udp"
+	UncheckedKindPlatform  UncheckedKind = "platform"
+	UncheckedKindPackage   UncheckedKind = "package"
+	UncheckedKindUnchecked UncheckedKind = "unchecked"
+)
+
+const (
+	SoftwareSourceDPKG   SoftwareSource = "dpkg"
+	SoftwareSourcePacman SoftwareSource = "pacman"
+)
+
+const (
+	NameSourceFlag            NameSource = "flag"
+	NameSourceCaddyfile       NameSource = "caddyfile"
+	NameSourceCaddyJSON       NameSource = "caddy-json"
+	NameSourceNginx           NameSource = "nginx"
+	NameSourcePostfix         NameSource = "postfix"
+	NameSourceCertificateSANs NameSource = "certificate-sans"
+	NameSourceHostname        NameSource = "hostname"
 )
 
 const (
@@ -119,21 +183,30 @@ type Inventory struct {
 	Software []Software `json:"software,omitempty"`
 }
 type Socket struct {
-	Proto        string   `json:"proto"`
-	Bind         string   `json:"bind"`
-	Port         int      `json:"port"`
-	Scope        string   `json:"scope"`
-	UID          int      `json:"uid"`
-	Process      *string  `json:"process"`
-	NetNS        string   `json:"netns"`
-	Identified   string   `json:"identified"`
-	Hint         *string  `json:"hint"`
-	BannerPrefix string   `json:"bannerPrefix,omitempty"`
-	Targets      []string `json:"targets,omitempty"`
+	Proto        SocketProto      `json:"proto"`
+	Bind         string           `json:"bind"`
+	Port         int              `json:"port"`
+	Scope        SocketScope      `json:"scope"`
+	UID          int              `json:"uid"`
+	Process      *string          `json:"process"`
+	NetNS        string           `json:"netns"`
+	Identified   SocketIdentified `json:"identified"`
+	Hint         *string          `json:"hint"`
+	BannerPrefix string           `json:"bannerPrefix,omitempty"`
+	Targets      []string         `json:"targets"`
 }
+
+func (s Socket) MarshalJSON() ([]byte, error) {
+	type socketJSON Socket
+	if s.Targets == nil {
+		s.Targets = []string{}
+	}
+	return json.Marshal(socketJSON(s))
+}
+
 type Names struct {
-	Sources []string `json:"sources,omitempty"`
-	Count   int      `json:"count,omitempty"`
+	Sources []NameSource `json:"sources,omitempty"`
+	Count   int          `json:"count,omitempty"`
 }
 type File struct {
 	Path     string `json:"path"`
@@ -142,33 +215,43 @@ type File struct {
 	Resolved string `json:"resolved,omitempty"`
 }
 type Software struct {
-	Package string `json:"package"`
-	Version string `json:"version"`
-	Source  string `json:"source"`
-	Hint    string `json:"hint"`
+	Package string         `json:"package"`
+	Version string         `json:"version"`
+	Source  SoftwareSource `json:"source"`
+	Hint    string         `json:"hint"`
 }
 type Unchecked struct {
-	Kind    string          `json:"kind"`
+	Kind    UncheckedKind   `json:"kind"`
 	Subject string          `json:"subject"`
 	Reason  UncheckedReason `json:"reason"`
 	Detail  string          `json:"detail"`
 }
 type Coverage struct {
-	SourcesExamined       []string           `json:"sourcesExamined"`
-	SourcesSkipped        []CoverageSkipped  `json:"sourcesSkipped"`
-	ProtocolsSupported    []string           `json:"protocolsSupported"`
-	ProtocolsNotSupported []CoverageProtocol `json:"protocolsNotSupported"`
-	Notes                 []string           `json:"notes"`
+	SourcesExamined       []catalog.CoverageSource    `json:"sourcesExamined"`
+	SourcesSkipped        []CoverageSkipped           `json:"sourcesSkipped"`
+	ProtocolsSupported    []catalog.SupportedProtocol `json:"protocolsSupported"`
+	ProtocolsNotSupported []CoverageProtocol          `json:"protocolsNotSupported"`
+	Notes                 []string                    `json:"notes"`
 }
 type CoverageSkipped struct {
-	Source string `json:"source"`
-	Reason string `json:"reason"`
+	Source catalog.CoverageSource `json:"source"`
+	Reason catalog.SkippedReason  `json:"reason"`
 }
 type CoverageProtocol struct {
-	Protocol  string `json:"protocol"`
-	Ports     []int  `json:"ports"`
-	Transport string `json:"transport"`
-	Reason    string `json:"reason"`
+	Protocol  catalog.CoverageProtocol  `json:"protocol"`
+	Ports     []int                     `json:"ports"`
+	Transport catalog.CoverageTransport `json:"transport"`
+	Reason    catalog.CoverageReason    `json:"reason"`
+}
+
+func NewCoverage() Coverage {
+	return Coverage{
+		SourcesExamined:       []catalog.CoverageSource{},
+		SourcesSkipped:        []CoverageSkipped{},
+		ProtocolsSupported:    []catalog.SupportedProtocol{},
+		ProtocolsNotSupported: []CoverageProtocol{},
+		Notes:                 []string{},
+	}
 }
 
 type Report struct {

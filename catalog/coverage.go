@@ -6,6 +6,7 @@ type CoverageTransport string
 type CoverageReason string
 type CoverageSource string
 type SkippedReason string
+type SupportedProtocol string
 
 const (
 	SourceProcNetTCP      CoverageSource = "proc-net-tcp"
@@ -30,6 +31,27 @@ const (
 	SourceSSLPrivate      CoverageSource = "ssl-private"
 	SourceCaddyData       CoverageSource = "caddy-data"
 )
+
+const (
+	SupportedTLS          SupportedProtocol = "tls"
+	SupportedSSH          SupportedProtocol = "ssh"
+	SupportedSMTPSTARTTLS SupportedProtocol = "smtp-starttls"
+	SupportedIMAPSTARTTLS SupportedProtocol = "imap-starttls"
+)
+
+var CoverageSources = []CoverageSource{
+	SourceProcNetTCP, SourceProcNetUDP, SourceSniffTCP, SourceProcessMap, SourceNetNS, SourceCaddyfile,
+	SourceCaddyJSON, SourceNginx, SourcePostfix, SourceCertificateSANs, SourceHostname, SourceDPKG,
+	SourcePacman, SourceSSHHostkeysPub, SourceSSHdConfig, SourceWireGuardConfig, SourceGnuPGKeyring,
+	SourceLetsEncrypt, SourceSSLPrivate, SourceCaddyData, SourceNmapXML,
+}
+
+var SkippedReasons = []SkippedReason{
+	CoverageRootRequired, CoverageUnsupportedPlatform, CoverageUnsupportedPackageManager,
+	CoverageNotPresent, CoverageDisabledByFlag, CoverageForeignKeyring,
+}
+
+var SupportedProtocols = []SupportedProtocol{SupportedTLS, SupportedSSH, SupportedSMTPSTARTTLS, SupportedIMAPSTARTTLS}
 
 const (
 	ProtocolLDAPS                     CoverageProtocol  = "ldaps"
