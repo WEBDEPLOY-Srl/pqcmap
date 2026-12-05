@@ -103,12 +103,18 @@ func scanTree(root string) []violation {
 			}
 		}
 		if strings.HasSuffix(rel, ".go") {
+			for _, rule := range checkDotImportPolicy(rel, data) {
+				add(rel, rule)
+			}
 			if !strings.HasSuffix(rel, "_test.go") && (strings.HasPrefix(rel, "report/") || strings.HasPrefix(rel, "catalog/")) {
 				for _, rule := range checkPlainStringFieldPolicy(rel, data) {
 					add(rel, rule)
 				}
 			}
 			if !strings.HasSuffix(rel, "_test.go") {
+				for _, rule := range checkGlobPolicy(rel, data) {
+					add(rel, rule)
+				}
 				for _, rule := range checkExecPolicy(rel, data) {
 					add(rel, rule)
 				}
@@ -135,6 +141,63 @@ func scanTree(root string) []violation {
 		add(root, "walk-error")
 	}
 	return results
+}
+
+func checkDotImportPolicy(sourcePath string, source []byte) []string {
+	f, err := parser.ParseFile(token.NewFileSet(), sourcePath, source, 0)
+	if err != nil {
+		return []string{"parse-error"}
+	}
+	var violations []string
+	for _, imp := range f.Imports {
+		value, _ := strconv.Unquote(imp.Path.Value)
+		if imp.Name != nil && imp.Name.Name == "." && (value == "os" || value == "syscall" || value == "os/exec") {
+			violations = append(violations, "dot-import-sensitive-package")
+		}
+	}
+	return violations
+}
+
+func checkGlobPolicy(sourcePath string, source []byte) []string {
+	rel := filepath.ToSlash(sourcePath)
+	if !strings.HasPrefix(rel, "discover/") && !strings.HasPrefix(rel, "local/") {
+		return nil
+	}
+	f, err := parser.ParseFile(token.NewFileSet(), sourcePath, source, 0)
+	if err != nil {
+		return []string{"parse-error"}
+	}
+	aliases := map[string]bool{}
+	dotImport := false
+	for _, imp := range f.Imports {
+		value, _ := strconv.Unquote(imp.Path.Value)
+		if value == "path/filepath" {
+			name := "filepath"
+			if imp.Name != nil {
+				name = imp.Name.Name
+			}
+			if name == "." {
+				dotImport = true
+			} else {
+				aliases[name] = true
+			}
+		}
+	}
+	var violations []string
+	ast.Inspect(f, func(n ast.Node) bool {
+		if selector, ok := n.(*ast.SelectorExpr); ok && selector.Sel.Name == "Glob" {
+			if pkg, ok := selector.X.(*ast.Ident); ok && aliases[pkg.Name] {
+				violations = append(violations, "filepath-glob-in-discovery")
+			}
+		}
+		if dotImport {
+			if ident, ok := n.(*ast.Ident); ok && ident.Name == "Glob" {
+				violations = append(violations, "filepath-glob-in-discovery")
+			}
+		}
+		return true
+	})
+	return violations
 }
 
 // discover/privilege.go reads process metadata from /proc; the socket file reads
@@ -777,5 +840,72 @@ func TestClosedSetLiteralCheckerRejectsPlantedValue(t *testing.T) {
 	got := scanClosedSetLiterals(planted, closed, consts)
 	if len(got) != 1 || got[0].rule != "raw-closed-set-literal:tls" {
 		t.Fatalf("planted enum literals: %v", got)
+	}
+}
+
+func TestPolicyRejectsDotImportsOfSensitivePackages(t *testing.T) {
+	for _, importPath := range []string{"os", "syscall", "os/exec"} {
+		t.Run(importPath, func(t *testing.T) {
+			source := []byte("package planted\nimport . \"" + importPath + "\"\nfunc f() {}\n")
+			if got := checkDotImportPolicy("cli/planted.go", source); len(got) != 1 {
+				t.Fatalf("dot import %s violations: %v", importPath, got)
+			}
+		})
+	}
+}
+
+func TestPolicyRejectsEachRawSyscallOutsidePaths(t *testing.T) {
+	calls := map[string]string{
+		"Syscall":     "syscall.Syscall(0, 0, 0, 0)",
+		"Syscall6":    "syscall.Syscall6(0, 0, 0, 0, 0, 0, 0)",
+		"RawSyscall":  "syscall.RawSyscall(0, 0, 0, 0)",
+		"RawSyscall6": "syscall.RawSyscall6(0, 0, 0, 0, 0, 0, 0)",
+	}
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			source := []byte("package bad\nimport \"syscall\"\nfunc f() { " + call + " }\n")
+			if got := checkSyscallPolicy("local/planted.go", source); len(got) != 1 {
+				t.Fatalf("%s violations: %v", name, got)
+			}
+		})
+	}
+}
+
+func TestPolicyRejectsFilepathGlobInDiscoveryAndLocal(t *testing.T) {
+	for _, tc := range []struct{ path, importDecl, receiver string }{
+		{"discover/names.go", `"path/filepath"`, "filepath"},
+		{"local/input.go", `fp "path/filepath"`, "fp"},
+	} {
+		source := []byte("package planted\nimport " + tc.importDecl + "\nfunc f() { _, _ = " + tc.receiver + ".Glob(\"*.conf\") }\n")
+		if got := checkGlobPolicy(tc.path, source); len(got) != 1 {
+			t.Fatalf("%s glob violations: %v", tc.path, got)
+		}
+	}
+}
+
+func TestEachRawSyscallIsRejectedOutsidePaths(t *testing.T) {
+	for _, tc := range []struct{ name, call string }{
+		{"Syscall", "syscall.Syscall(0, 0, 0, 0)"},
+		{"Syscall6", "syscall.Syscall6(0, 0, 0, 0, 0, 0, 0)"},
+		{"RawSyscall", "syscall.RawSyscall(0, 0, 0, 0)"},
+		{"RawSyscall6", "syscall.RawSyscall6(0, 0, 0, 0, 0, 0, 0)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := []byte(`package bad
+import "syscall"
+func f() { ` + tc.call + ` }`)
+			if got := checkSyscallPolicy("local/planted.go", source); len(got) != 1 {
+				t.Fatalf("raw syscall violations: %v", got)
+			}
+		})
+	}
+}
+
+func TestFilepathGlobDotImportIsRejectedInRestrictedTree(t *testing.T) {
+	source := []byte(`package discover
+import . "path/filepath"
+func f() { _, _ = Glob("*.conf") }`)
+	if got := checkGlobPolicy("discover/planted.go", source); len(got) != 1 {
+		t.Fatalf("filepath dot-import glob violations: %v", got)
 	}
 }

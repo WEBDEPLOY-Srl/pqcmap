@@ -545,6 +545,7 @@
             "unreachable",
             "symlink_escape",
             "path_outside_roots",
+            "changed_during_walk",
             "not_regular_file",
             "foreign_keyring",
             "truncated",

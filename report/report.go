@@ -205,6 +205,7 @@ const (
 	UncheckedUnreachable               UncheckedReason = "unreachable"
 	UncheckedSymlinkEscape             UncheckedReason = "symlink_escape"
 	UncheckedPathOutsideRoots          UncheckedReason = "path_outside_roots"
+	UncheckedChangedDuringWalk         UncheckedReason = "changed_during_walk"
 	UncheckedNotRegularFile            UncheckedReason = "not_regular_file"
 	UncheckedForeignKeyring            UncheckedReason = "foreign_keyring"
 	UncheckedTruncated                 UncheckedReason = "truncated"
