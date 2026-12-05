@@ -15,6 +15,8 @@ import (
 	"crypto/x509/pkix"
 	"encoding/binary"
 	"encoding/json"
+	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
 	"io"
 	"math/big"
 	"net"
@@ -41,7 +43,7 @@ func certificate(t *testing.T) tls.Certificate {
 }
 func server(t *testing.T, cfg *tls.Config) (string, func()) {
 	t.Helper()
-	ln, e := net.Listen("tcp", "127.0.0.1:0")
+	ln, e := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -74,12 +76,12 @@ func TestEachHybridAcceptedAlone(t *testing.T) {
 				h := connect(context.Background(), Options{Address: addr, SNI: "example.org", Timeout: 2 * time.Second}, tls.VersionTLS12, tls.VersionTLS13, Groups)
 				t.Fatalf("baseline: %+v, error=%v", o.Baseline, h.err)
 			}
-			if o.Baseline.Version != "1.3" {
+			if o.Baseline.Version != TLSVersion13 {
 				t.Fatalf("baseline version %q", o.Baseline.Version)
 			}
-			wantClass := "HYBRID_CONFIRMED"
+			wantClass := ClassificationHybridConfirmed
 			if g.Name == "MLKEM1024" {
-				wantClass = "PQC_ONLY"
+				wantClass = ClassificationPQCOnly
 			}
 			if o.Classification != wantClass {
 				t.Fatalf("classification %q, want %q", o.Classification, wantClass)
@@ -109,7 +111,7 @@ func TestClassicalOnlyAndTLS12(t *testing.T) {
 	if len(o.ClassicalAccepted) < 2 {
 		t.Fatalf("classical memberships missing: %v", o.ClassicalAccepted)
 	}
-	if o.Classification != "CLASSICAL_ONLY" {
+	if o.Classification != ClassificationClassicalOnly {
 		t.Fatalf("classification %q", o.Classification)
 	}
 	for _, g := range Groups[:4] {
@@ -154,7 +156,7 @@ func TestTLS12ProbeIncludesRSAKeyExchangeSuites(t *testing.T) {
 	addr, stop := server(t, root)
 	defer stop()
 	o := Scan(context.Background(), Options{Address: addr, SNI: "example.org", Timeout: 2 * time.Second})
-	if o.Baseline.Result != Accepted || o.Baseline.Version != "1.3" {
+	if o.Baseline.Result != Accepted || o.Baseline.Version != TLSVersion13 {
 		t.Fatalf("TLS 1.3 baseline: %+v", o.Baseline)
 	}
 	if o.TLS12.Result != Accepted {
@@ -240,7 +242,7 @@ func TestClassicalPreferredWhileHybridAccepted(t *testing.T) {
 	t.Fatal("hybrid-alone probe did not succeed")
 }
 func TestBaselineFailureStopsMembership(t *testing.T) {
-	ln, e := net.Listen("tcp", "127.0.0.1:0")
+	ln, e := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -255,7 +257,7 @@ func TestBaselineFailureStopsMembership(t *testing.T) {
 	if o.Baseline.Result != Inconclusive || len(o.Probes) != 0 {
 		t.Fatalf("baseline failure was interpreted: %+v", o)
 	}
-	if o.ErrorCode == "" {
+	if o.ErrorCode == codes.CodeUnset {
 		t.Fatal("missing stable error code")
 	}
 	encoded, err := json.Marshal(o)
@@ -266,7 +268,7 @@ func TestBaselineFailureStopsMembership(t *testing.T) {
 	if err := json.Unmarshal(encoded, &fields); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := fields["tls12"]; ok {
+	if _, ok := fields[string(catalog.EvidenceTLS12)]; ok {
 		t.Fatalf("baseline failure contains TLS 1.2 result: %s", encoded)
 	}
 	if _, ok := fields["classification"]; ok {
@@ -274,7 +276,7 @@ func TestBaselineFailureStopsMembership(t *testing.T) {
 	}
 }
 func TestHandshakeTimeoutIsInconclusive(t *testing.T) {
-	ln, e := net.Listen("tcp", "127.0.0.1:0")
+	ln, e := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -287,13 +289,13 @@ func TestHandshakeTimeoutIsInconclusive(t *testing.T) {
 		}
 	}()
 	o := Scan(context.Background(), Options{Address: ln.Addr().String(), SNI: "example.org", Timeout: 30 * time.Millisecond})
-	if o.Baseline.Result != Inconclusive || o.ErrorCode != "timeout" || len(o.Probes) != 0 {
+	if o.Baseline.Result != Inconclusive || o.ErrorCode != codes.CodeTimeout || len(o.Probes) != 0 {
 		t.Fatalf("timeout was misclassified: %+v", o)
 	}
 }
 
 func TestHelloRetryRequestForUnofferedGroupIsInconclusive(t *testing.T) {
-	ln, e := net.Listen("tcp", "127.0.0.1:0")
+	ln, e := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -339,7 +341,7 @@ func TestHelloRetryRequestForUnofferedGroupIsInconclusive(t *testing.T) {
 			if p.Result != Inconclusive {
 				t.Fatalf("unoffered HRR group was %s", p.Result)
 			}
-			if p.ErrorCode != "protocol" {
+			if p.ErrorCode != codes.CodeProtocol {
 				t.Fatalf("local HRR error code %q, want protocol", p.ErrorCode)
 			}
 			return
@@ -528,20 +530,20 @@ func TestDNSRefusedAndUnrecognizedSNIErrors(t *testing.T) {
 		return nil, &net.DNSError{Err: "no such host", Name: "pqgrade-host-does-not-exist.invalid"}
 	}}
 	dns := Scan(ctx, Options{Address: "pqgrade-host-does-not-exist.invalid:443", SNI: "pqgrade-host-does-not-exist.invalid", Timeout: time.Second, Resolver: resolver})
-	if dns.ErrorCode != "dns" {
+	if dns.ErrorCode != codes.CodeDNS {
 		t.Fatalf("DNS code %q", dns.ErrorCode)
 	}
-	ln, e := net.Listen("tcp", "127.0.0.1:0")
+	ln, e := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
 	if e != nil {
 		t.Fatal(e)
 	}
 	addr := ln.Addr().String()
 	_ = ln.Close()
 	refused := Scan(ctx, Options{Address: addr, SNI: "example.org", Timeout: time.Second})
-	if refused.ErrorCode != "connect_refused" {
+	if refused.ErrorCode != codes.CodeConnectRefused {
 		t.Fatalf("refused code %q", refused.ErrorCode)
 	}
-	sniListener, e := net.Listen("tcp", "127.0.0.1:0")
+	sniListener, e := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -565,7 +567,28 @@ func TestDNSRefusedAndUnrecognizedSNIErrors(t *testing.T) {
 		_, _ = c.Write([]byte{21, 3, 3, 0, 2, 2, 112})
 	}()
 	unknown := Scan(ctx, Options{Address: sniListener.Addr().String(), SNI: "unknown.example.org", Timeout: time.Second})
-	if unknown.ErrorCode != "sni_rejected" {
+	if unknown.ErrorCode != codes.CodeSNIRejected {
 		t.Fatalf("SNI code %q; baseline=%+v", unknown.ErrorCode, unknown.Baseline)
+	}
+}
+
+func TestTLSProbeEnumParsers(t *testing.T) {
+	if got, err := ParseResult(string(Accepted)); err != nil || got != Accepted {
+		t.Fatalf("result=%q err=%v", got, err)
+	}
+	if _, err := ParseResult("invalid-result"); err == nil {
+		t.Fatal("accepted invalid result")
+	}
+	if got, err := ParseTLSVersion(string(TLSVersion13)); err != nil || got != TLSVersion13 {
+		t.Fatalf("version=%q err=%v", got, err)
+	}
+	if _, err := ParseTLSVersion("invalid-version"); err == nil {
+		t.Fatal("accepted invalid TLS version")
+	}
+	if got, err := ParseClassification(string(ClassificationHybridConfirmed)); err != nil || got != ClassificationHybridConfirmed {
+		t.Fatalf("classification=%q err=%v", got, err)
+	}
+	if _, err := ParseClassification("invalid-classification"); err == nil {
+		t.Fatal("accepted invalid classification")
 	}
 }

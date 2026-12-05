@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
 	"github.com/WEBDEPLOY-Srl/pqgrade/probe/sshprobe"
 	"github.com/WEBDEPLOY-Srl/pqgrade/probe/tlsprobe"
@@ -19,12 +20,13 @@ import (
 )
 
 type targetArg struct {
-	raw, scheme, address, sni, name, addressOverride string
-	host                                             *string
-	source                                           report.TargetSource
+	raw, address, sni, name, addressOverride string
+	scheme                                   catalog.Scheme
+	host                                     *string
+	source                                   report.TargetSource
 }
 type scanOptions struct {
-	profile                 string
+	profile                 catalog.Profile
 	timeout, interval       time.Duration
 	concurrency, MaxTargets int
 }
@@ -34,17 +36,17 @@ type scannerEntry struct {
 	fn          scanner
 }
 
-var scanners = map[string]scannerEntry{}
+var scanners = map[catalog.Scheme]scannerEntry{}
 
-func registerScanner(scheme string, defaultPort int, fn scanner) {
+func registerScanner(scheme catalog.Scheme, defaultPort int, fn scanner) {
 	if _, exists := scanners[scheme]; exists {
 		panic("duplicate scanner scheme: " + scheme)
 	}
 	scanners[scheme] = scannerEntry{defaultPort: defaultPort, fn: fn}
 }
 func init() {
-	registerScanner("tls", 443, func(ctx context.Context, t targetArg, o scanOptions) report.Target { return scanKnownTarget(ctx, t, o) })
-	registerScanner("ssh", 22, func(ctx context.Context, t targetArg, o scanOptions) report.Target { return scanKnownTarget(ctx, t, o) })
+	registerScanner(catalog.SchemeTLS, 443, func(ctx context.Context, t targetArg, o scanOptions) report.Target { return scanKnownTarget(ctx, t, o) })
+	registerScanner(catalog.SchemeSSH, 22, func(ctx context.Context, t targetArg, o scanOptions) report.Target { return scanKnownTarget(ctx, t, o) })
 }
 
 type hostGate struct {
@@ -69,7 +71,7 @@ func targetLimitError(count, cap int) error {
 		cap = 256
 	}
 	if count > cap {
-		return fmt.Errorf("more than %d targets; raise --max-targets", cap)
+		return fmt.Errorf("more than %d targets; raise --%s", cap, FlagMaxTargets)
 	}
 	return nil
 }
@@ -77,7 +79,7 @@ func runTargets(ctx context.Context, ts []targetArg, o scanOptions) ([]report.Ta
 	return runTargetsWithScanners(ctx, ts, o, scanners)
 }
 
-func runTargetsWithScanners(ctx context.Context, ts []targetArg, o scanOptions, registry map[string]scannerEntry) ([]report.Target, error) {
+func runTargetsWithScanners(ctx context.Context, ts []targetArg, o scanOptions, registry map[catalog.Scheme]scannerEntry) ([]report.Target, error) {
 	if o.MaxTargets == 0 {
 		o.MaxTargets = 256
 	}
@@ -88,7 +90,7 @@ func runTargetsWithScanners(ctx context.Context, ts []targetArg, o scanOptions, 
 		if _, ok := registry[t.scheme]; !ok {
 			return nil, fmt.Errorf("unknown target scheme %q", t.scheme)
 		}
-		if !strings.HasPrefix(t.scheme, "audit:") && isCaddyAdminAddress(effectiveAddress(t)) {
+		if !strings.HasPrefix(string(t.scheme), string(catalog.SchemeAuditPrefix)) && isCaddyAdminAddress(effectiveAddress(t)) {
 			return nil, fmt.Errorf("port 2019 (Caddy admin API) is never probed")
 		}
 	}
@@ -142,12 +144,13 @@ func isCaddyAdminAddress(address string) bool {
 func parseTarget(raw, sni string) (targetArg, error) {
 	u, e := url.Parse(raw)
 	if e != nil || u.Host == "" || u.User != nil || u.Path != "" {
-		return targetArg{}, fmt.Errorf("invalid target %q; expected tls://host[:443] or ssh://host[:22]", raw)
+		return targetArg{}, fmt.Errorf("invalid target %q; expected %s://host[:443] or %s://host[:22]", raw, catalog.SchemeTLS, catalog.SchemeSSH)
 	}
-	entry, ok := scanners[u.Scheme]
-	if !ok {
-		return targetArg{}, fmt.Errorf("unknown target scheme %q", u.Scheme)
+	scheme, err := ParseTargetScheme(u.Scheme)
+	if err != nil {
+		return targetArg{}, err
 	}
+	entry := scanners[scheme]
 	host := u.Hostname()
 	port := u.Port()
 	if port == "" {
@@ -167,27 +170,27 @@ func parseTarget(raw, sni string) (targetArg, error) {
 		sn = host
 	}
 	name := host
-	return targetArg{raw: fmt.Sprintf("%s://%s", u.Scheme, net.JoinHostPort(host, port)), scheme: u.Scheme, name: name, address: addr, sni: sn}, nil
+	return targetArg{raw: fmt.Sprintf("%s://%s", scheme, net.JoinHostPort(host, port)), scheme: scheme, name: name, address: addr, sni: sn}, nil
 }
 func safeTargetScan(target targetArg, scan func() report.Target) (result report.Target) {
 	defer func() {
 		if recover() != nil {
 			result = report.Target{
-				ID: target.raw, Tool: catalog.ToolID(target.scheme), Address: effectiveAddress(target), Name: target.name, Host: target.host, Source: target.source,
+				ID: target.raw, Tool: catalog.ToolIDForScheme(target.scheme), Address: effectiveAddress(target), Name: target.name, Host: target.host, Source: target.source,
 				Verdict: catalog.Error, Findings: []report.Finding{}, Observations: report.Observations{},
-				Errors: []report.Error{{Stage: "internal", Code: "protocol", Message: "target probe panicked"}},
+				Errors: []report.Error{{Stage: codes.StageInternal, Code: codes.CodeProtocol, Message: "target probe panicked"}},
 			}
 		}
 	}()
 	return scan()
 }
-func scanExitCode(r report.Report, failOn string) int {
+func scanExitCode(r report.Report, failOn catalog.Outcome) int {
 	failed, hasError := false, false
 	for _, t := range r.Targets {
 		if len(t.Errors) > 0 {
 			hasError = true
 			for _, targetErr := range t.Errors {
-				if targetErr.Stage == "internal" {
+				if targetErr.Stage == codes.StageInternal {
 					return 4
 				}
 			}
@@ -196,10 +199,10 @@ func scanExitCode(r report.Report, failOn string) int {
 			if f.Outcome == catalog.Error {
 				hasError = true
 			}
-			if failOn == "warn" && (f.Outcome == catalog.Warn || f.Outcome == catalog.Fail) {
+			if failOn == catalog.Warn && (f.Outcome == catalog.Warn || f.Outcome == catalog.Fail) {
 				failed = true
 			}
-			if failOn == "fail" && f.Outcome == catalog.Fail {
+			if failOn == catalog.Fail && f.Outcome == catalog.Fail {
 				failed = true
 			}
 		}
@@ -218,41 +221,41 @@ func scanKnownTarget(ctx context.Context, t targetArg, o scanOptions) report.Tar
 	if t.addressOverride != "" {
 		address = t.addressOverride
 	}
-	target := report.Target{ID: t.raw, Tool: catalog.ToolID(t.scheme), Address: address, Name: t.name, Host: t.host, Source: t.source, Verdict: catalog.Pass, Findings: []report.Finding{}, Errors: []report.Error{}, Observations: report.Observations{}}
+	target := report.Target{ID: t.raw, Tool: catalog.ToolIDForScheme(t.scheme), Address: address, Name: t.name, Host: t.host, Source: t.source, Verdict: catalog.Pass, Findings: []report.Finding{}, Errors: []report.Error{}, Observations: report.Observations{}}
 	var findings []catalog.Finding
-	if t.scheme == "tls" {
+	if t.scheme == catalog.SchemeTLS {
 		o := tlsprobe.Scan(ctx, tlsprobe.Options{Address: address, SNI: t.sni, Timeout: o.timeout, MinInterval: o.interval})
 		target.Observations.TLS = o
 		if o.Baseline.Result != tlsprobe.Accepted {
-			target.Errors = append(target.Errors, report.Error{Stage: "baseline", Code: defaultCode(o.ErrorCode), Message: "TLS baseline handshake was inconclusive"})
+			target.Errors = append(target.Errors, report.Error{Stage: codes.StageBaseline, Code: defaultCode(o.ErrorCode), Message: "TLS baseline handshake was inconclusive"})
 			target.Verdict = catalog.Error
 		} else {
-			findings = runChecks(catalog.ToolID("tls"), catalog.Observations{"tls": o})
+			findings = runChecks(catalog.ToolTLS, catalog.Observations{catalog.ObservationTLS: o})
 			for _, probe := range o.Inconclusive {
-				target.Errors = append(target.Errors, report.Error{Stage: "tls_group", Code: defaultCode(probe.ErrorCode), Message: "TLS group probe was inconclusive"})
+				target.Errors = append(target.Errors, report.Error{Stage: codes.StageTLSGroup, Code: defaultCode(probe.ErrorCode), Message: "TLS group probe was inconclusive"})
 			}
 			if o.TLS12 != nil && o.TLS12.Result == tlsprobe.Inconclusive {
-				target.Errors = append(target.Errors, report.Error{Stage: "tls12", Code: defaultCode(o.TLS12.ErrorCode), Message: "TLS 1.2 probe was inconclusive"})
+				target.Errors = append(target.Errors, report.Error{Stage: codes.StageTLS12, Code: defaultCode(o.TLS12.ErrorCode), Message: "TLS 1.2 probe was inconclusive"})
 			}
 		}
 	} else {
 		o, e := sshprobe.ScanWithOptions(ctx, sshprobe.Options{Address: address, Timeout: o.timeout, ClientVersion: version})
 		target.Observations.SSH = o
 		if e != nil {
-			target.Errors = append(target.Errors, report.Error{Stage: "ssh", Code: defaultCode(o.ErrorCode), Message: sanitize.Remote([]byte(e.Error()), 256)})
+			target.Errors = append(target.Errors, report.Error{Stage: codes.StageSSH, Code: defaultCode(o.ErrorCode), Message: sanitize.Remote([]byte(e.Error()), 256)})
 			target.Verdict = catalog.Error
 		} else {
-			findings = runChecks(catalog.ToolID("ssh"), catalog.Observations{"ssh": o})
+			findings = runChecks(catalog.ToolSSH, catalog.Observations{catalog.ObservationSSH: o})
 		}
 	}
 	for _, f := range findings {
-		_, spec, ok := catalog.ReasonByCode(string(f.Reason))
+		_, spec, ok := catalog.ReasonByCode(f.Reason)
 		if !ok {
 			continue
 		}
 		anchor := strings.ReplaceAll(string(f.Reason), ".", "")
 		finding := report.Finding{
-			Check: f.Check, Reason: f.Reason, Outcome: spec.Outcomes[catalog.Profile(o.profile)], Anchor: spec.Anchors[catalog.Profile(o.profile)],
+			Check: f.Check, Reason: f.Reason, Outcome: spec.Outcomes[o.profile], Anchor: spec.Anchors[o.profile],
 			Title: spec.Summary, Observed: report.BoundObserved(f.Observed),
 			DocURL: fmt.Sprintf("https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v%s/docs/checks/%s.md#%s", version, f.Check, anchor),
 		}
@@ -279,9 +282,9 @@ func runChecks(id catalog.ToolID, observed catalog.Observations) []catalog.Findi
 	}
 	return out
 }
-func defaultCode(s string) string {
+func defaultCode(s codes.ErrorCode) codes.ErrorCode {
 	if s == "" {
-		return "protocol"
+		return codes.CodeProtocol
 	}
 	return s
 }

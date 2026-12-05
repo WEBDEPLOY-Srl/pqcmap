@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
 )
 
 var privateIPv4 = regexp.MustCompile(`(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3})`)
@@ -26,6 +28,10 @@ type violation struct {
 	rule    string
 	visited bool
 }
+
+type GoPackageName string
+
+const CatalogPackageName GoPackageName = "catalog"
 
 func TestSourcePolicy(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", ".."))
@@ -41,6 +47,10 @@ func TestSourcePolicy(t *testing.T) {
 			visited[result.path] = true
 			continue
 		}
+		t.Errorf("source policy %s: %s", result.rule, result.path)
+	}
+	closedValues, enumConstPositions := closedSetDefinitions(root)
+	for _, result := range scanClosedSetLiterals(root, closedValues, enumConstPositions) {
 		t.Errorf("source policy %s: %s", result.rule, result.path)
 	}
 	if visitedCount < 51 {
@@ -93,6 +103,11 @@ func scanTree(root string) []violation {
 			}
 		}
 		if strings.HasSuffix(rel, ".go") {
+			if !strings.HasSuffix(rel, "_test.go") && (strings.HasPrefix(rel, "report/") || strings.HasPrefix(rel, "catalog/")) {
+				for _, rule := range checkPlainStringFieldPolicy(rel, data) {
+					add(rel, rule)
+				}
+			}
 			if !strings.HasSuffix(rel, "_test.go") {
 				for _, rule := range checkExecPolicy(rel, data) {
 					add(rel, rule)
@@ -289,6 +304,111 @@ func isDiscoveryPathsFile(sourcePath string) bool {
 	return matched
 }
 
+// Each entry documents free-form output, wire data, or filesystem data that must remain string-valued.
+var plainStringFieldAllowlist = map[string]string{
+	"report.Scanner.Version":                    "build release version",
+	"report.Scanner.Commit":                     "build commit identifier",
+	"report.Scanner.CatalogVersion":             "catalog release version",
+	"report.Error.Message":                      "human-readable error detail",
+	"report.Finding.Title":                      "human-readable finding title",
+	"report.Finding.DocURL":                     "documentation URL",
+	"report.Finding.Observed":                   "open-ended check evidence fields",
+	"report.Target.ID":                          "dynamic target identifier",
+	"report.Target.Address":                     "host, port, or file path",
+	"report.Target.Name":                        "host or SNI name",
+	"report.Target.Host":                        "optional operator host label",
+	"report.StartTLSObservation.Greeting":       "server-supplied protocol greeting",
+	"report.StartTLSObservation.EHLOExtensions": "server-supplied SMTP extension names",
+	"report.StartTLSObservation.Capabilities":   "server-supplied IMAP capability names",
+	"report.Inventory.Hostname":                 "host name",
+	"report.Inventory.Platform":                 "runtime OS and architecture",
+	"report.Socket.Bind":                        "listening address",
+	"report.Socket.Process":                     "process name from the host",
+	"report.Socket.NetNS":                       "host namespace inode identifier",
+	"report.Socket.Hint":                        "human-readable detection hint",
+	"report.Socket.BannerPrefix":                "sanitized wire banner prefix",
+	"report.Socket.Targets":                     "dynamic target identifiers",
+	"report.File.Path":                          "operator or discovered filesystem path",
+	"report.File.Resolved":                      "resolved filesystem path",
+	"report.Software.Package":                   "package manager package name",
+	"report.Software.Version":                   "package version string",
+	"report.Software.Hint":                      "human-readable software hint",
+	"report.Unchecked.Subject":                  "dynamic host, path, or item identifier",
+	"report.Unchecked.Detail":                   "human-readable unchecked detail",
+	"report.Coverage.Notes":                     "human-readable coverage notes",
+	"catalog.Detection.Banners":                 "server-supplied or protocol banner prefixes",
+	"catalog.Detection.ConfigFiles":             "filesystem globs",
+	"catalog.Detection.RootOnly":                "filesystem globs",
+	"catalog.Detection.Roots":                   "filesystem roots",
+	"catalog.Detection.Packages":                "package manager names",
+	"catalog.Detection.Binaries":                "binary names",
+	"catalog.PortHint.Hint":                     "human-readable port hint",
+	"catalog.Tool.Name":                         "operator-facing tool label",
+	"catalog.Check.Title":                       "human-readable check title",
+	"catalog.ReasonSpec.Summary":                "human-readable reason summary",
+	"catalog.ReasonSpec.Notes":                  "human-readable profile-specific guidance",
+	"catalog.Finding.Observed":                  "open-ended check evidence fields",
+}
+
+func checkPlainStringFieldPolicy(sourcePath string, source []byte) []string {
+	f, err := parser.ParseFile(token.NewFileSet(), sourcePath, source, 0)
+	if err != nil {
+		return []string{"parse-error"}
+	}
+	pkg := f.Name.Name
+	selectedCatalog := map[string]bool{"Detection": true, "PortHint": true, "Tool": true, "Check": true, "ReasonSpec": true, "Finding": true}
+	var violations []string
+	for _, decl := range f.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.TYPE {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			typeSpec := spec.(*ast.TypeSpec)
+			if pkg == string(CatalogPackageName) && !selectedCatalog[typeSpec.Name.Name] {
+				continue
+			}
+			st, ok := typeSpec.Type.(*ast.StructType)
+			if !ok {
+				continue
+			}
+			for _, field := range st.Fields.List {
+				if !isPlainStringField(field.Type) {
+					continue
+				}
+				for _, name := range field.Names {
+					if !name.IsExported() {
+						continue
+					}
+					key := pkg + "." + typeSpec.Name.Name + "." + name.Name
+					if strings.TrimSpace(plainStringFieldAllowlist[key]) == "" {
+						violations = append(violations, "unallowlisted-string-field:"+key)
+					}
+				}
+			}
+		}
+	}
+	return violations
+}
+
+func isPlainStringField(expr ast.Expr) bool {
+	switch typ := expr.(type) {
+	case *ast.Ident:
+		return typ.Name == "string"
+	case *ast.StarExpr:
+		return isPlainStringField(typ.X)
+	case *ast.ArrayType:
+		ident, ok := typ.Elt.(*ast.Ident)
+		return ok && ident.Name == "string"
+	case *ast.MapType:
+		key, keyOK := typ.Key.(*ast.Ident)
+		value, valueOK := typ.Value.(*ast.Ident)
+		return (keyOK && key.Name == "string") || (valueOK && value.Name == "string")
+	default:
+		return false
+	}
+}
+
 func publicDomainAllowed(domain string) bool {
 	for _, allowed := range []string{"example.org", "example.com", "example.net", "invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "apache.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org"} {
 		if domain == allowed || strings.HasSuffix(domain, "."+allowed) {
@@ -399,7 +519,7 @@ func TestGoldenReportsContainNoSecrets(t *testing.T) {
 			continue
 		}
 		walkStrings(document, "", func(key, value string) {
-			if key != "sha256" && longBase64.MatchString(value) {
+			if key != string(catalog.EvidenceSHA256) && longBase64.MatchString(value) {
 				t.Errorf("long base64 value outside fingerprint in %s", name)
 			}
 		})
@@ -506,5 +626,156 @@ func TestPolicyRejectsMethodValuesNewOpenAPIsAndExecCommandLiterals(t *testing.T
 	}
 	if visited == 0 {
 		t.Fatal("policy scanner visited zero files")
+	}
+}
+
+func TestPlainStringFieldPolicyRejectsUnlistedFields(t *testing.T) {
+	reportSource := []byte("package report\ntype Planted struct { Label string }\n")
+	if got := checkPlainStringFieldPolicy("report/planted.go", reportSource); len(got) != 1 || got[0] != "unallowlisted-string-field:report.Planted.Label" {
+		t.Fatalf("report field violations: %v", got)
+	}
+	catalogSource := []byte("package catalog\ntype Tool struct { Label string }\n")
+	if got := checkPlainStringFieldPolicy("catalog/planted.go", catalogSource); len(got) != 1 || got[0] != "unallowlisted-string-field:catalog.Tool.Label" {
+		t.Fatalf("catalog field violations: %v", got)
+	}
+}
+
+func closedSetDefinitions(root string) (map[string]bool, map[string]map[int]bool) {
+	stringTypes := map[string]bool{}
+	closed := map[string]bool{}
+	constPositions := map[string]map[int]bool{}
+	set := token.NewFileSet()
+	_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") {
+			return nil
+		}
+		file, err := parser.ParseFile(set, path, nil, 0)
+		if err != nil {
+			return nil
+		}
+		pkg := file.Name.Name
+		for _, decl := range file.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok || gen.Tok != token.TYPE {
+				continue
+			}
+			for _, spec := range gen.Specs {
+				ts := spec.(*ast.TypeSpec)
+				base, ok := ts.Type.(*ast.Ident)
+				if ok && base.Name == "string" {
+					stringTypes[pkg+"."+ts.Name.Name] = true
+				}
+			}
+		}
+		return nil
+	})
+	_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") {
+			return nil
+		}
+		fileSet := token.NewFileSet()
+		file, err := parser.ParseFile(fileSet, path, nil, 0)
+		if err != nil {
+			return nil
+		}
+		pkg := file.Name.Name
+		for _, decl := range file.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok || gen.Tok != token.CONST {
+				continue
+			}
+			for _, raw := range gen.Specs {
+				spec := raw.(*ast.ValueSpec)
+				typ, ok := spec.Type.(*ast.Ident)
+				if !ok || !stringTypes[pkg+"."+typ.Name] {
+					continue
+				}
+				for _, expr := range spec.Values {
+					lit, ok := expr.(*ast.BasicLit)
+					if !ok || lit.Kind != token.STRING {
+						continue
+					}
+					value, err := strconv.Unquote(lit.Value)
+					if err != nil || value == "" {
+						continue
+					}
+					closed[value] = true
+					if constPositions[path] == nil {
+						constPositions[path] = map[int]bool{}
+					}
+					constPositions[path][fileSet.File(lit.Pos()).Offset(lit.Pos())] = true
+				}
+			}
+		}
+		return nil
+	})
+	return closed, constPositions
+}
+
+func scanClosedSetLiterals(root string, closed map[string]bool, enumConstPositions map[string]map[int]bool) []violation {
+	var violations []violation
+	_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") {
+			return nil
+		}
+		set := token.NewFileSet()
+		file, err := parser.ParseFile(set, path, nil, 0)
+		if err != nil {
+			return nil
+		}
+		parents := map[ast.Node]ast.Node{}
+		var stack []ast.Node
+		ast.Inspect(file, func(n ast.Node) bool {
+			if n == nil {
+				stack = stack[:len(stack)-1]
+				return false
+			}
+			if len(stack) > 0 {
+				parents[n] = stack[len(stack)-1]
+			}
+			stack = append(stack, n)
+			return true
+		})
+		ast.Inspect(file, func(n ast.Node) bool {
+			lit, ok := n.(*ast.BasicLit)
+			if !ok || lit.Kind != token.STRING {
+				return true
+			}
+			offset := set.File(lit.Pos()).Offset(lit.Pos())
+			if enumConstPositions[path][offset] {
+				return true
+			}
+			value, err := strconv.Unquote(lit.Value)
+			if err != nil || !closed[value] {
+				return true
+			}
+			parent := parents[lit]
+			if _, ok := parent.(*ast.ImportSpec); ok {
+				return true
+			}
+			if kv, ok := parent.(*ast.KeyValueExpr); ok && kv.Key == lit {
+				return true
+			}
+			if idx, ok := parent.(*ast.IndexExpr); ok && idx.Index == lit {
+				return true
+			}
+			violations = append(violations, violation{path: filepath.ToSlash(strings.TrimPrefix(path, root+string(os.PathSeparator))), rule: "raw-closed-set-literal:" + value})
+			return true
+		})
+		return nil
+	})
+	return violations
+}
+
+func TestClosedSetLiteralCheckerRejectsPlantedValue(t *testing.T) {
+	root := filepath.Clean(filepath.Join("..", ".."))
+	closed, consts := closedSetDefinitions(root)
+	planted := t.TempDir()
+	if err := os.WriteFile(filepath.Join(planted, "bad.go"), []byte("package bad\nfunc f() string { return \"tls\" }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := scanClosedSetLiterals(planted, closed, consts)
+	if len(got) != 1 || got[0].rule != "raw-closed-set-literal:tls" {
+		t.Fatalf("planted enum literals: %v", got)
 	}
 }

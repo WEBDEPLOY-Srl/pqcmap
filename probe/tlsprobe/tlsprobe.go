@@ -17,15 +17,33 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
 )
 
 type Result string
+type TLSVersion string
+type Classification string
 
 const (
 	Accepted     Result = "accepted"
 	Rejected     Result = "rejected"
 	Inconclusive Result = "inconclusive"
+)
+
+const (
+	TLSVersion10 TLSVersion = "1.0"
+	TLSVersion11 TLSVersion = "1.1"
+	TLSVersion12 TLSVersion = "1.2"
+	TLSVersion13 TLSVersion = "1.3"
+)
+
+const (
+	ClassificationHybridConfirmed Classification = "HYBRID_CONFIRMED"
+	ClassificationPQCOnly         Classification = "PQC_ONLY"
+	ClassificationClassicalOnly   Classification = "CLASSICAL_ONLY"
+	ClassificationUnknown         Classification = "UNKNOWN"
 )
 
 type Group struct {
@@ -41,18 +59,18 @@ var Groups = []Group{
 }
 
 type Probe struct {
-	Offered       string `json:"offered,omitempty"`
-	Result        Result `json:"result,omitempty"`
-	SelectedGroup string `json:"selectedGroup,omitempty"`
-	Alert         string `json:"alert,omitempty"`
-	ErrorCode     string `json:"errorCode,omitempty"`
+	Offered       string          `json:"offered,omitempty"`
+	Result        Result          `json:"result,omitempty"`
+	SelectedGroup string          `json:"selectedGroup,omitempty"`
+	Alert         string          `json:"alert,omitempty"`
+	ErrorCode     codes.ErrorCode `json:"errorCode,omitempty"`
 }
 type Baseline struct {
-	Result            Result `json:"result"`
-	Version           string `json:"version,omitempty"`
-	SelectedGroup     string `json:"selectedGroup,omitempty"`
-	CipherSuite       string `json:"cipherSuite,omitempty"`
-	HelloRetryRequest bool   `json:"helloRetryRequest"`
+	Result            Result     `json:"result"`
+	Version           TLSVersion `json:"version,omitempty"`
+	SelectedGroup     string     `json:"selectedGroup,omitempty"`
+	CipherSuite       string     `json:"cipherSuite,omitempty"`
+	HelloRetryRequest bool       `json:"helloRetryRequest"`
 }
 type Leaf struct {
 	Subject            string    `json:"subject"`
@@ -63,18 +81,18 @@ type Leaf struct {
 	SHA256             string    `json:"sha256"`
 }
 type Observation struct {
-	Baseline                Baseline `json:"baseline"`
-	Probes                  []Probe  `json:"probes"`
-	TLS12                   *Probe   `json:"tls12,omitempty"`
-	Classification          string   `json:"classification,omitempty"`
-	Leaf                    *Leaf    `json:"leaf,omitempty"`
-	ChainKeyAlgorithms      []string `json:"chainKeyAlgorithms,omitempty"`
-	VerifiedWithSystemRoots bool     `json:"verifiedWithSystemRoots"`
-	HybridAccepted          []string `json:"hybridsAcceptedAlone"`
-	ClassicalAccepted       []string `json:"classicalAcceptedAlone"`
-	Rejected                []string `json:"rejectedAlone"`
-	Inconclusive            []Probe  `json:"inconclusive,omitempty"`
-	ErrorCode               string   `json:"errorCode,omitempty"`
+	Baseline                Baseline        `json:"baseline"`
+	Probes                  []Probe         `json:"probes"`
+	TLS12                   *Probe          `json:"tls12,omitempty"`
+	Classification          Classification  `json:"classification,omitempty"`
+	Leaf                    *Leaf           `json:"leaf,omitempty"`
+	ChainKeyAlgorithms      []string        `json:"chainKeyAlgorithms,omitempty"`
+	VerifiedWithSystemRoots bool            `json:"verifiedWithSystemRoots"`
+	HybridAccepted          []string        `json:"hybridsAcceptedAlone"`
+	ClassicalAccepted       []string        `json:"classicalAcceptedAlone"`
+	Rejected                []string        `json:"rejectedAlone"`
+	Inconclusive            []Probe         `json:"inconclusive,omitempty"`
+	ErrorCode               codes.ErrorCode `json:"errorCode,omitempty"`
 }
 type Options struct {
 	Address, SNI         string
@@ -82,11 +100,12 @@ type Options struct {
 	Resolver             *net.Resolver
 }
 type handshake struct {
-	state            tls.ConnectionState
-	err              error
-	errorCode, alert string
-	verified         bool
-	chain            []string
+	state     tls.ConnectionState
+	err       error
+	errorCode codes.ErrorCode
+	alert     string
+	verified  bool
+	chain     []string
 }
 
 func Scan(ctx context.Context, opt Options) Observation {
@@ -107,7 +126,7 @@ func Scan(ctx context.Context, opt Options) Observation {
 				select {
 				case <-time.After(wait):
 				case <-ctx.Done():
-					return handshake{err: ctx.Err(), errorCode: "protocol"}
+					return handshake{err: ctx.Err(), errorCode: codes.CodeProtocol}
 				}
 			}
 		}
@@ -123,7 +142,7 @@ func Scan(ctx context.Context, opt Options) Observation {
 		out.ErrorCode = b.errorCode
 		return out
 	}
-	versionName := strings.TrimPrefix(tls.VersionName(b.state.Version), "TLS ")
+	versionName := tlsVersionFor(b.state.Version)
 	out.Baseline = Baseline{Result: Accepted, Version: versionName, SelectedGroup: groupName(b.state.CurveID), CipherSuite: tls.CipherSuiteName(b.state.CipherSuite), HelloRetryRequest: b.state.HelloRetryRequest}
 	out.VerifiedWithSystemRoots = b.verified
 	if len(b.state.PeerCertificates) > 0 {
@@ -136,13 +155,13 @@ func Scan(ctx context.Context, opt Options) Observation {
 	}
 	switch {
 	case out.Baseline.SelectedGroup == "X25519MLKEM768" || out.Baseline.SelectedGroup == "SecP256r1MLKEM768" || out.Baseline.SelectedGroup == "SecP384r1MLKEM1024":
-		out.Classification = "HYBRID_CONFIRMED"
+		out.Classification = ClassificationHybridConfirmed
 	case out.Baseline.SelectedGroup == "MLKEM1024":
-		out.Classification = "PQC_ONLY"
+		out.Classification = ClassificationPQCOnly
 	case isClassicalName(out.Baseline.SelectedGroup):
-		out.Classification = "CLASSICAL_ONLY"
+		out.Classification = ClassificationClassicalOnly
 	default:
-		out.Classification = "UNKNOWN"
+		out.Classification = ClassificationUnknown
 	}
 	for _, g := range Groups {
 		r := do(tls.VersionTLS12, tls.VersionTLS13, []Group{g})
@@ -162,8 +181,8 @@ func Scan(ctx context.Context, opt Options) Observation {
 		} else {
 			p.Result = Inconclusive
 			p.ErrorCode = r.errorCode
-			if p.ErrorCode == "" {
-				p.ErrorCode = "protocol"
+			if p.ErrorCode == codes.CodeUnset {
+				p.ErrorCode = codes.CodeProtocol
 			}
 			out.Inconclusive = append(out.Inconclusive, p)
 		}
@@ -171,13 +190,13 @@ func Scan(ctx context.Context, opt Options) Observation {
 	}
 	v := do(tls.VersionTLS12, tls.VersionTLS12, nil)
 	if v.err == nil {
-		out.TLS12 = &Probe{Offered: "TLS 1.2", Result: Accepted}
+		out.TLS12 = &Probe{Offered: "TLS " + string(TLSVersion12), Result: Accepted}
 	} else if isExplicitRejection(v.err, true) {
-		out.TLS12 = &Probe{Offered: "TLS 1.2", Result: Rejected, Alert: safe(v.alert, 128)}
+		out.TLS12 = &Probe{Offered: "TLS " + string(TLSVersion12), Result: Rejected, Alert: safe(v.alert, 128)}
 	} else {
-		out.TLS12 = &Probe{Offered: "TLS 1.2", Result: Inconclusive, ErrorCode: v.errorCode}
-		if out.TLS12.ErrorCode == "" {
-			out.TLS12.ErrorCode = "protocol"
+		out.TLS12 = &Probe{Offered: "TLS " + string(TLSVersion12), Result: Inconclusive, ErrorCode: v.errorCode}
+		if out.TLS12.ErrorCode == codes.CodeUnset {
+			out.TLS12.ErrorCode = codes.CodeProtocol
 		}
 	}
 	return out
@@ -187,7 +206,7 @@ func connect(ctx context.Context, opt Options, min, max uint16, groups []Group) 
 	dialCtx, cancel := context.WithTimeout(ctx, opt.Timeout)
 	defer cancel()
 	d := net.Dialer{Resolver: opt.Resolver}
-	raw, err := d.DialContext(dialCtx, "tcp", opt.Address)
+	raw, err := d.DialContext(dialCtx, string(catalog.NetworkTCP), opt.Address)
 	if err != nil {
 		return handshake{err: err, errorCode: classifyNetError(err)}
 	}
@@ -267,38 +286,38 @@ func tls12CipherSuites() []uint16 {
 	}
 	return ids
 }
-func classifyNetError(err error) string {
+func classifyNetError(err error) codes.ErrorCode {
 	var ne net.Error
 	if errors.As(err, &ne) && ne.Timeout() {
-		return "timeout"
+		return codes.CodeTimeout
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		return "timeout"
+		return codes.CodeTimeout
 	}
 	var dns *net.DNSError
 	if errors.As(err, &dns) {
-		return "dns"
+		return codes.CodeDNS
 	}
 	var op *net.OpError
 	if errors.As(err, &op) {
 		if strings.Contains(strings.ToLower(op.Err.Error()), "refused") {
-			return "connect_refused"
+			return codes.CodeConnectRefused
 		}
 	}
-	return "protocol"
+	return codes.CodeProtocol
 }
-func classifyTLSError(err error, alert string) string {
+func classifyTLSError(err error, alert string) codes.ErrorCode {
 	if alert != "" {
 		if strings.Contains(alert, "unrecognized name") {
-			return "sni_rejected"
+			return codes.CodeSNIRejected
 		}
-		return "tls_alert"
+		return codes.CodeTLSAlert
 	}
 	var ne net.Error
 	if errors.As(err, &ne) && ne.Timeout() {
-		return "timeout"
+		return codes.CodeTimeout
 	}
-	return "protocol"
+	return codes.CodeProtocol
 }
 func groupName(id tls.CurveID) string {
 	for _, g := range Groups {

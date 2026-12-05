@@ -12,7 +12,7 @@ import (
 func init() {
 	bindTLS := func(id catalog.CheckID, run func(tlsprobe.Observation) []catalog.Finding) {
 		catalog.BindRunner(id, func(obs catalog.Observations) []catalog.Finding {
-			value, ok := obs["tls"].(tlsprobe.Observation)
+			value, ok := obs[catalog.ObservationTLS].(tlsprobe.Observation)
 			if !ok {
 				return nil
 			}
@@ -21,17 +21,17 @@ func init() {
 	}
 	bindSSH := func(id catalog.CheckID, run func(sshprobe.Observation) []catalog.Finding) {
 		catalog.BindRunner(id, func(obs catalog.Observations) []catalog.Finding {
-			value, ok := obs["ssh"].(sshprobe.Observation)
+			value, ok := obs[catalog.ObservationSSH].(sshprobe.Observation)
 			if !ok {
 				return nil
 			}
 			return run(value)
 		})
 	}
-	bindTLS("tls.groups", tlschecks.Groups)
-	bindTLS("tls.versions", tlschecks.Versions)
-	bindTLS("tls.certificate", tlschecks.Certificate)
-	bindSSH("ssh.kex", sshchecks.KEX)
-	bindSSH("ssh.hostkeys", sshchecks.HostKeys)
-	bindSSH("ssh.version", sshchecks.Version)
+	bindTLS(catalog.CheckTLSGroups, tlschecks.Groups)
+	bindTLS(catalog.CheckTLSVersions, tlschecks.Versions)
+	bindTLS(catalog.CheckTLSCertificate, tlschecks.Certificate)
+	bindSSH(catalog.CheckSSHKEX, sshchecks.KEX)
+	bindSSH(catalog.CheckSSHHostkeys, sshchecks.HostKeys)
+	bindSSH(catalog.CheckSSHVersion, sshchecks.Version)
 }

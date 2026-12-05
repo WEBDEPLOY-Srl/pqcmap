@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqgrade/report"
 )
 
@@ -40,55 +41,56 @@ func TestScanCLIExactReasonsByProfile(t *testing.T) {
 		},
 	}
 	caddyReasons := map[catalog.Reason]catalog.Outcome{
-		"tls.groups.default_hybrid":           catalog.Pass,
-		"tls.groups.classical_accepted_alone": catalog.Warn,
-		"tls.groups.no_interim_fallback":      catalog.Info,
-		"tls.versions.tls12_accepted":         catalog.Warn,
-		"tls.certificate.key_p256":            catalog.Warn,
+		catalog.ReasonTLSGroupsDefaultHybrid:          catalog.Pass,
+		catalog.ReasonTLSGroupsClassicalAcceptedAlone: catalog.Warn,
+		catalog.ReasonTLSGroupsNoInterimFallback:      catalog.Info,
+		catalog.ReasonTLSVersionsTls12Accepted:        catalog.Warn,
+		catalog.ReasonTLSCertificateKeyP256:           catalog.Warn,
 	}
 	classicalReasons := map[catalog.Reason]catalog.Outcome{
-		"tls.groups.default_classical_pq_available": catalog.Warn,
-		"tls.groups.classical_accepted_alone":       catalog.Warn,
-		"tls.groups.p384_accepted_alone":            catalog.Info,
-		"tls.groups.p521_accepted_alone":            catalog.Info,
-		"tls.versions.tls12_accepted":               catalog.Warn,
-		"tls.certificate.key_p256":                  catalog.Warn,
+		catalog.ReasonTLSGroupsDefaultClassicalPQAvailable: catalog.Warn,
+		catalog.ReasonTLSGroupsClassicalAcceptedAlone:      catalog.Warn,
+		catalog.ReasonTLSGroupsP384AcceptedAlone:           catalog.Info,
+		catalog.ReasonTLSGroupsP521AcceptedAlone:           catalog.Info,
+		catalog.ReasonTLSVersionsTls12Accepted:             catalog.Warn,
+		catalog.ReasonTLSCertificateKeyP256:                catalog.Warn,
 	}
 	rsaReasons := map[catalog.Reason]catalog.Outcome{
-		"tls.groups.default_hybrid":            catalog.Pass,
-		"tls.groups.no_interim_fallback":       catalog.Info,
-		"tls.groups.pq_only":                   catalog.Pass,
-		"tls.versions.tls13_only":              catalog.Pass,
-		"tls.certificate.key_rsa_2048_to_3071": catalog.Warn,
+		catalog.ReasonTLSGroupsDefaultHybrid:         catalog.Pass,
+		catalog.ReasonTLSGroupsNoInterimFallback:     catalog.Info,
+		catalog.ReasonTLSGroupsPQOnly:                catalog.Pass,
+		catalog.ReasonTLSVersionsTls13Only:           catalog.Pass,
+		catalog.ReasonTLSCertificateKeyRSA2048To3071: catalog.Warn,
 	}
 	cases := []struct {
-		name, profile string
-		config        *tls.Config
-		reasons       map[catalog.Reason]catalog.Outcome
-		verdict       catalog.Outcome
-		exit          int
+		name    string
+		profile catalog.Profile
+		config  *tls.Config
+		reasons map[catalog.Reason]catalog.Outcome
+		verdict catalog.Outcome
+		exit    int
 	}{
-		{"caddy-pragmatic", "pragmatic", caddy, caddyReasons, catalog.Warn, 0},
-		{"caddy-cnsa", "cnsa", caddy, mapOutcomes(caddyReasons, map[catalog.Reason]catalog.Outcome{
-			"tls.groups.default_hybrid": catalog.Warn, "tls.groups.classical_accepted_alone": catalog.Fail,
-			"tls.groups.no_interim_fallback": catalog.Warn, "tls.certificate.key_p256": catalog.Fail,
+		{"caddy-pragmatic", catalog.Pragmatic, caddy, caddyReasons, catalog.Warn, 0},
+		{"caddy-cnsa", catalog.CNSA, caddy, mapOutcomes(caddyReasons, map[catalog.Reason]catalog.Outcome{
+			catalog.ReasonTLSGroupsDefaultHybrid: catalog.Warn, catalog.ReasonTLSGroupsClassicalAcceptedAlone: catalog.Fail,
+			catalog.ReasonTLSGroupsNoInterimFallback: catalog.Warn, catalog.ReasonTLSCertificateKeyP256: catalog.Fail,
 		}), catalog.Fail, 1},
-		{"classical-preferred-pragmatic", "pragmatic", classicalPreferredConfig(cert), classicalReasons, catalog.Warn, 0},
-		{"classical-preferred-cnsa", "cnsa", classicalPreferredConfig(cert), mapOutcomes(classicalReasons, map[catalog.Reason]catalog.Outcome{
-			"tls.groups.default_classical_pq_available": catalog.Fail, "tls.groups.classical_accepted_alone": catalog.Fail,
-			"tls.groups.p521_accepted_alone": catalog.Warn, "tls.certificate.key_p256": catalog.Fail,
+		{"classical-preferred-pragmatic", catalog.Pragmatic, classicalPreferredConfig(cert), classicalReasons, catalog.Warn, 0},
+		{"classical-preferred-cnsa", catalog.CNSA, classicalPreferredConfig(cert), mapOutcomes(classicalReasons, map[catalog.Reason]catalog.Outcome{
+			catalog.ReasonTLSGroupsDefaultClassicalPQAvailable: catalog.Fail, catalog.ReasonTLSGroupsClassicalAcceptedAlone: catalog.Fail,
+			catalog.ReasonTLSGroupsP521AcceptedAlone: catalog.Warn, catalog.ReasonTLSCertificateKeyP256: catalog.Fail,
 		}), catalog.Fail, 1},
-		{"tls13-rsa-pragmatic", "pragmatic", tls13RSAConfig(t), rsaReasons, catalog.Warn, 0},
-		{"tls13-rsa-cnsa", "cnsa", tls13RSAConfig(t), mapOutcomes(rsaReasons, map[catalog.Reason]catalog.Outcome{
-			"tls.groups.default_hybrid": catalog.Warn, "tls.groups.no_interim_fallback": catalog.Warn,
-			"tls.certificate.key_rsa_2048_to_3071": catalog.Fail,
+		{"tls13-rsa-pragmatic", catalog.Pragmatic, tls13RSAConfig(t), rsaReasons, catalog.Warn, 0},
+		{"tls13-rsa-cnsa", catalog.CNSA, tls13RSAConfig(t), mapOutcomes(rsaReasons, map[catalog.Reason]catalog.Outcome{
+			catalog.ReasonTLSGroupsDefaultHybrid: catalog.Warn, catalog.ReasonTLSGroupsNoInterimFallback: catalog.Warn,
+			catalog.ReasonTLSCertificateKeyRSA2048To3071: catalog.Fail,
 		}), catalog.Fail, 1},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			address, stop := tlsListener(t, tc.config)
 			defer stop()
-			code, got, output := runFakeScan(t, tc.profile, "tls://"+address, "example.org")
+			code, got, output := runFakeScan(t, tc.profile, string(catalog.SchemeTLS)+"://"+address, "example.org")
 			assertScan(t, got, tc.reasons, tc.verdict, tc.exit, code)
 			writeOrCompareIntegrationGolden(t, "integration-"+tc.name+".json", output)
 		})
@@ -106,46 +108,46 @@ func TestCaddyLikeTextReportFromInProcessFake(t *testing.T) {
 	})
 	defer stop()
 	for _, tc := range []struct {
-		profile string
+		profile catalog.Profile
 		want    string
 	}{
-		{"pragmatic", `tls://caddy.example:443  WARN
-  warn  tls.certificate.key_p256  Leaf uses ECDSA P-256 [cnsa: fail]
+		{catalog.Pragmatic, `{{scheme}}://caddy.example:443  WARN
+  {{outcome.warn}}  {{reason.tls.certificate.key_p256}}  Leaf uses ECDSA P-256 [{{profile.cnsa}}: {{outcome.fail}}]
                                   issuer CN: "example.org"
-  warn  tls.groups.classical_accepted_alone  X25519 or P-256 accepted alone [cnsa: fail]
+  {{outcome.warn}}  {{reason.tls.groups.classical_accepted_alone}}  X25519 or P-256 accepted alone [{{profile.cnsa}}: {{outcome.fail}}]
                                              accepted alone: X25519, P-256
-  warn  tls.versions.tls12_accepted  TLS 1.2 accepted
-  pass  tls.groups.default_hybrid  Post-quantum hybrid selected
+  {{outcome.warn}}  {{reason.tls.versions.tls12_accepted}}  TLS 1.2 accepted
+  {{outcome.pass}}  {{reason.tls.groups.default_hybrid}}  Post-quantum hybrid selected
                                    selected: X25519MLKEM768
-  info  tls.groups.no_interim_fallback  P-384 and P-521 both rejected alone
+  {{outcome.info}}  {{reason.tls.groups.no_interim_fallback}}  P-384 and P-521 both rejected alone
                                         P-384: rejected, P-521: rejected
 Run "pqgrade explain <reason>" for what it means and how to fix it.
 Summary: 1 target, 0 pass, 1 warn, 0 fail, 0 error
 `},
-		{"cnsa", `tls://caddy.example:443  FAIL
-  fail  tls.certificate.key_p256  Leaf uses ECDSA P-256
+		{catalog.CNSA, `{{scheme}}://caddy.example:443  FAIL
+  {{outcome.fail}}  {{reason.tls.certificate.key_p256}}  Leaf uses ECDSA P-256
                                   issuer CN: "example.org"
                                   PP-26-4956 action 1 flags curves other than P-384/P-521, including
                                   P-256
-  fail  tls.groups.classical_accepted_alone  X25519 or P-256 accepted alone
+  {{outcome.fail}}  {{reason.tls.groups.classical_accepted_alone}}  X25519 or P-256 accepted alone
                                              accepted alone: X25519, P-256
                                              PP-26-4956 action 2: remove weaker curves; X25519 and
                                              P-256 are not CNSA-approved
-  warn  tls.groups.default_hybrid  Post-quantum hybrid selected
+  {{outcome.warn}}  {{reason.tls.groups.default_hybrid}}  Post-quantum hybrid selected
                                    selected: X25519MLKEM768
                                    CNSA 2.0 specifies ML-KEM-1024; the selected hybrid uses
                                    ML-KEM-768
-  warn  tls.groups.no_interim_fallback  P-384 and P-521 both rejected alone
+  {{outcome.warn}}  {{reason.tls.groups.no_interim_fallback}}  P-384 and P-521 both rejected alone
                                         P-384: rejected, P-521: rejected
                                         CNSA 1.0 Table II specifies P-384; P-384 and P-521 both
                                         rejected alone
-  warn  tls.versions.tls12_accepted  TLS 1.2 accepted
+  {{outcome.warn}}  {{reason.tls.versions.tls12_accepted}}  TLS 1.2 accepted
 Run "pqgrade explain <reason>" for what it means and how to fix it.
 Summary: 1 target, 0 pass, 0 warn, 1 fail, 0 error
 `},
 	} {
-		_, got, _ := runFakeScan(t, tc.profile, "tls://"+address, "")
-		got.Targets[0].ID = "tls://caddy.example:443"
+		_, got, _ := runFakeScan(t, tc.profile, string(catalog.SchemeTLS)+"://"+address, "")
+		got.Targets[0].ID = string(catalog.SchemeTLS) + "://caddy.example:443"
 		got.Targets[0].Address = "caddy.example:443"
 		got.Targets[0].Name = "caddy.example"
 		var rendered strings.Builder
@@ -153,8 +155,9 @@ Summary: 1 target, 0 pass, 0 warn, 1 fail, 0 error
 			t.Fatal(err)
 		}
 		text := rendered.String()
-		if text != tc.want {
-			t.Errorf("%s Caddy-like report mismatch\n--- got ---\n%s--- want ---\n%s", tc.profile, text, tc.want)
+		want := renderClosedSetSnapshot(tc.want)
+		if text != want {
+			t.Errorf("%s Caddy-like report mismatch\n--- got ---\n%s--- want ---\n%s", tc.profile, text, want)
 		}
 		for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
 			if len(line) > 100 {
@@ -171,19 +174,19 @@ func TestScanCLIFleetSSHReasonSetByProfile(t *testing.T) {
 	kexNames := "curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,diffie-hellman-group-exchange-sha256"
 	hostNames := "rsa-sha2-512,rsa-sha2-256,ssh-ed25519"
 	packet := makeKEXINIT(kexNames, hostNames)
-	wantReasons := []string{
-		"ssh.kex.no_pq_kex_offered", "ssh.kex.weak_curve_kex_offered",
-		"ssh.kex.ffdh_3072_or_more_offered", "ssh.kex.dh_gex_offered",
-		"ssh.hostkeys.no_pq_hostkey_offered", "ssh.hostkeys.ed25519_offered",
-		"ssh.hostkeys.rsa_offered", "ssh.version.openssh_10_6_or_later",
+	wantReasons := []catalog.Reason{
+		catalog.ReasonSSHKEXNoPQKEXOffered, catalog.ReasonSSHKEXWeakCurveKEXOffered,
+		catalog.ReasonSSHKEXFFDH3072OrMoreOffered, catalog.ReasonSSHKEXDHGexOffered,
+		catalog.ReasonSSHHostkeysNoPQHostkeyOffered, catalog.ReasonSSHHostkeysEd25519Offered,
+		catalog.ReasonSSHHostkeysRSAOffered, catalog.ReasonSSHVersionOpenSSH106OrLater,
 	}
-	for _, profile := range []string{"pragmatic", "cnsa"} {
-		t.Run(profile, func(t *testing.T) {
+	for _, profile := range []catalog.Profile{catalog.Pragmatic, catalog.CNSA} {
+		t.Run(string(profile), func(t *testing.T) {
 			address, stop := sshListener(t, "SSH-2.0-OpenSSH_10.6p2", packet)
 			defer stop()
-			code, got, output := runFakeScan(t, profile, "ssh://"+address, "")
+			code, got, output := runFakeScan(t, profile, string(catalog.SchemeSSH)+"://"+address, "")
 			assertScanReasons(t, got, wantReasons, catalog.Fail, 1, code)
-			writeOrCompareIntegrationGolden(t, "integration-ssh-fleet-"+profile+".json", output)
+			writeOrCompareIntegrationGolden(t, "integration-ssh-fleet-"+string(profile)+".json", output)
 		})
 	}
 }
@@ -199,8 +202,8 @@ func TestHostileSSHTextPreservesFindings(t *testing.T) {
 	defer stopClean()
 	hostileAddress, stopHostile := sshListener(t, hostileBanner, hostilePacket)
 	defer stopHostile()
-	cleanCode, clean, cleanOutput := runFakeScan(t, "pragmatic", "ssh://"+cleanAddress, "")
-	hostileCode, hostile, output := runFakeScan(t, "pragmatic", "ssh://"+hostileAddress, "")
+	cleanCode, clean, cleanOutput := runFakeScan(t, catalog.Pragmatic, string(catalog.SchemeSSH)+"://"+cleanAddress, "")
+	hostileCode, hostile, output := runFakeScan(t, catalog.Pragmatic, string(catalog.SchemeSSH)+"://"+hostileAddress, "")
 	if cleanCode != hostileCode {
 		t.Fatalf("clean exit %d, hostile exit %d", cleanCode, hostileCode)
 	}
@@ -208,7 +211,7 @@ func TestHostileSSHTextPreservesFindings(t *testing.T) {
 		t.Fatalf("hostile findings changed: clean=%v hostile=%v", reasonOutcomes(clean.Targets[0]), reasonOutcomes(hostile.Targets[0]))
 	}
 	writeOrCompareIntegrationGolden(t, "integration-ssh-clean.json", cleanOutput)
-	if got := hostile.Targets[0].Observations.SSH.(map[string]any)["banner"].(string); len(got) > 255 || strings.ContainsAny(got, "\x1b\r\n") {
+	if got := hostile.Targets[0].Observations.SSH.(map[string]any)[string(catalog.EvidenceBanner)].(string); len(got) > 255 || strings.ContainsAny(got, "\x1b\r\n") {
 		t.Fatalf("hostile banner escaped sanitization: %q", got)
 	}
 	writeOrCompareIntegrationGolden(t, "integration-ssh-hostile.json", output)
@@ -217,33 +220,49 @@ func TestHostileSSHTextPreservesFindings(t *testing.T) {
 func TestBaselineFailureThroughScanCLI(t *testing.T) {
 	address, stop := closeTLSListener(t)
 	defer stop()
-	code, got, output := runFakeScan(t, "pragmatic", "tls://"+address, "example.org")
+	code, got, output := runFakeScan(t, catalog.Pragmatic, string(catalog.SchemeTLS)+"://"+address, "example.org")
 	if code != 3 || len(got.Targets) != 1 || got.Targets[0].Verdict != catalog.Error || len(got.Targets[0].Findings) != 0 || len(got.Targets[0].Errors) != 1 {
 		t.Fatalf("exit=%d report=%+v", code, got.Targets)
 	}
 	writeOrCompareIntegrationGolden(t, "integration-baseline-error.json", output)
 }
 
+func renderClosedSetSnapshot(value string) string {
+	return strings.NewReplacer(
+		"{{scheme}}", string(catalog.SchemeTLS),
+		"{{profile.cnsa}}", string(catalog.CNSA),
+		"{{outcome.pass}}", string(catalog.Pass),
+		"{{outcome.warn}}", string(catalog.Warn),
+		"{{outcome.fail}}", string(catalog.Fail),
+		"{{outcome.info}}", string(catalog.Info),
+		"{{reason.tls.certificate.key_p256}}", string(catalog.ReasonTLSCertificateKeyP256),
+		"{{reason.tls.groups.classical_accepted_alone}}", string(catalog.ReasonTLSGroupsClassicalAcceptedAlone),
+		"{{reason.tls.versions.tls12_accepted}}", string(catalog.ReasonTLSVersionsTls12Accepted),
+		"{{reason.tls.groups.default_hybrid}}", string(catalog.ReasonTLSGroupsDefaultHybrid),
+		"{{reason.tls.groups.no_interim_fallback}}", string(catalog.ReasonTLSGroupsNoInterimFallback),
+	).Replace(value)
+}
+
 func TestScanCLIPanicReturnsInternalExit(t *testing.T) {
 	address, stop := tlsListener(t, &tls.Config{Certificates: []tls.Certificate{integrationECDSACert(t)}, MinVersion: tls.VersionTLS12, MaxVersion: tls.VersionTLS13})
 	defer stop()
-	check, ok := catalog.CheckByID("tls.groups")
+	check, ok := catalog.CheckByID(catalog.CheckTLSGroups)
 	if !ok {
 		t.Fatal("TLS groups check missing")
 	}
-	catalog.BindRunner("tls.groups", func(catalog.Observations) []catalog.Finding { panic("synthetic check panic") })
-	defer catalog.BindRunner("tls.groups", check.Run)
-	code, got, _ := runFakeScan(t, "pragmatic", "tls://"+address, "example.org")
-	if code != 4 || len(got.Targets) != 1 || got.Targets[0].Verdict != catalog.Error || len(got.Targets[0].Errors) != 1 || got.Targets[0].Errors[0].Stage != "internal" || got.Targets[0].Errors[0].Code != "protocol" {
+	catalog.BindRunner(catalog.CheckTLSGroups, func(catalog.Observations) []catalog.Finding { panic("synthetic check panic") })
+	defer catalog.BindRunner(catalog.CheckTLSGroups, check.Run)
+	code, got, _ := runFakeScan(t, catalog.Pragmatic, string(catalog.SchemeTLS)+"://"+address, "example.org")
+	if code != 4 || len(got.Targets) != 1 || got.Targets[0].Verdict != catalog.Error || len(got.Targets[0].Errors) != 1 || got.Targets[0].Errors[0].Stage != codes.StageInternal || got.Targets[0].Errors[0].Code != codes.CodeProtocol {
 		t.Fatalf("panic exit=%d report=%+v", code, got.Targets)
 	}
 }
 
-func runFakeScan(t *testing.T, profile, target, sni string) (int, report.Report, []byte) {
+func runFakeScan(t *testing.T, profile catalog.Profile, target, sni string) (int, report.Report, []byte) {
 	t.Helper()
-	args := []string{"scan", "--format", "json", "--profile", profile, "--timeout=2s", "--min-interval=0"}
+	args := []string{string(CommandScan), "--" + string(FlagFormat), string(FormatJSON), "--" + string(FlagProfile), string(profile), "--" + string(FlagTimeout) + "=2s", "--" + string(FlagMinInterval) + "=0"}
 	if sni != "" {
-		args = append(args, "--sni", sni)
+		args = append(args, "--"+string(FlagSNI), sni)
 	}
 	args = append(args, target)
 	var out, errOut bytes.Buffer
@@ -278,7 +297,7 @@ func assertScan(t *testing.T, got report.Report, want map[catalog.Reason]catalog
 	}
 }
 
-func assertScanReasons(t *testing.T, got report.Report, want []string, verdict catalog.Outcome, wantCode, gotCode int) {
+func assertScanReasons(t *testing.T, got report.Report, want []catalog.Reason, verdict catalog.Outcome, wantCode, gotCode int) {
 	t.Helper()
 	if gotCode != wantCode {
 		t.Fatalf("exit code %d, want %d", gotCode, wantCode)
@@ -289,12 +308,12 @@ func assertScanReasons(t *testing.T, got report.Report, want []string, verdict c
 	if got.Targets[0].Verdict != verdict {
 		t.Fatalf("verdict %s, want %s", got.Targets[0].Verdict, verdict)
 	}
-	actual := make([]string, 0, len(got.Targets[0].Findings))
+	actual := make([]catalog.Reason, 0, len(got.Targets[0].Findings))
 	for _, finding := range got.Targets[0].Findings {
-		actual = append(actual, string(finding.Reason))
+		actual = append(actual, finding.Reason)
 	}
-	sort.Strings(actual)
-	sort.Strings(want)
+	sort.Slice(actual, func(i, j int) bool { return actual[i] < actual[j] })
+	sort.Slice(want, func(i, j int) bool { return want[i] < want[j] })
 	if !reflect.DeepEqual(actual, want) {
 		t.Fatalf("reason set = %v, want %v", actual, want)
 	}
@@ -341,7 +360,7 @@ func writeOrCompareIntegrationGolden(t *testing.T, name string, output []byte) {
 
 func tlsListener(t *testing.T, config *tls.Config) (string, func()) {
 	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -367,7 +386,7 @@ func tlsListener(t *testing.T, config *tls.Config) (string, func()) {
 
 func closeTLSListener(t *testing.T) (string, func()) {
 	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -442,7 +461,7 @@ func tls13RSAConfig(t *testing.T) *tls.Config {
 
 func sshListener(t *testing.T, banner string, kexPacket []byte) (string, func()) {
 	t.Helper()
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}

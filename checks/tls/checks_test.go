@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqgrade/probe/tlsprobe"
 )
 
@@ -17,13 +18,13 @@ func TestGroupsExactReasonSets(t *testing.T) {
 		observation tlsprobe.Observation
 		want        []catalog.Reason
 	}{
-		{"hybrid default", groupObservation("X25519MLKEM768", nil, nil, nil, nil), []catalog.Reason{"tls.groups.default_hybrid"}},
-		{"CNSA hybrid default", groupObservation("MLKEM1024", nil, nil, nil, nil), []catalog.Reason{"tls.groups.default_hybrid_cnsa"}},
-		{"classical default with hybrid", groupObservation("X25519", []string{"X25519MLKEM768"}, nil, nil, nil), []catalog.Reason{"tls.groups.default_classical_pq_available"}},
-		{"classical default without hybrid", groupObservation("X25519", nil, []string{"X25519"}, []string{"X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "MLKEM1024"}, nil), []catalog.Reason{"tls.groups.default_classical_no_pq", "tls.groups.classical_accepted_alone"}},
-		{"P-384 and P-521 accepted", groupObservation("X25519MLKEM768", nil, []string{"P-384", "P-521"}, nil, nil), []catalog.Reason{"tls.groups.default_hybrid", "tls.groups.p384_accepted_alone", "tls.groups.p521_accepted_alone"}},
-		{"classical groups rejected", groupObservation("X25519MLKEM768", nil, nil, []string{"X25519", "P-256", "P-384", "P-521"}, nil), []catalog.Reason{"tls.groups.default_hybrid", "tls.groups.no_interim_fallback", "tls.groups.pq_only"}},
-		{"inconclusive membership", groupObservation("X25519MLKEM768", nil, nil, nil, []string{"P-521"}), []catalog.Reason{"tls.groups.default_hybrid", "tls.groups.inconclusive"}},
+		{"hybrid default", groupObservation("X25519MLKEM768", nil, nil, nil, nil), []catalog.Reason{catalog.ReasonTLSGroupsDefaultHybrid}},
+		{"CNSA hybrid default", groupObservation("MLKEM1024", nil, nil, nil, nil), []catalog.Reason{catalog.ReasonTLSGroupsDefaultHybridCNSA}},
+		{"classical default with hybrid", groupObservation("X25519", []string{"X25519MLKEM768"}, nil, nil, nil), []catalog.Reason{catalog.ReasonTLSGroupsDefaultClassicalPQAvailable}},
+		{"classical default without hybrid", groupObservation("X25519", nil, []string{"X25519"}, []string{"X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "MLKEM1024"}, nil), []catalog.Reason{catalog.ReasonTLSGroupsDefaultClassicalNoPQ, catalog.ReasonTLSGroupsClassicalAcceptedAlone}},
+		{"P-384 and P-521 accepted", groupObservation("X25519MLKEM768", nil, []string{"P-384", "P-521"}, nil, nil), []catalog.Reason{catalog.ReasonTLSGroupsDefaultHybrid, catalog.ReasonTLSGroupsP384AcceptedAlone, catalog.ReasonTLSGroupsP521AcceptedAlone}},
+		{"classical groups rejected", groupObservation("X25519MLKEM768", nil, nil, []string{"X25519", "P-256", "P-384", "P-521"}, nil), []catalog.Reason{catalog.ReasonTLSGroupsDefaultHybrid, catalog.ReasonTLSGroupsNoInterimFallback, catalog.ReasonTLSGroupsPQOnly}},
+		{"inconclusive membership", groupObservation("X25519MLKEM768", nil, nil, nil, []string{"P-521"}), []catalog.Reason{catalog.ReasonTLSGroupsDefaultHybrid, catalog.ReasonTLSGroupsInconclusive}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -41,15 +42,15 @@ func TestVersionsExactReasonSets(t *testing.T) {
 		observation tlsprobe.Observation
 		want        []catalog.Reason
 	}{
-		{"TLS 1.3 only", tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: "1.3"}, TLS12: &tlsprobe.Probe{Result: tlsprobe.Rejected}}, []catalog.Reason{"tls.versions.tls13_only"}},
-		{"TLS 1.2 accepted", tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: "1.3"}, TLS12: &tlsprobe.Probe{Result: tlsprobe.Accepted}}, []catalog.Reason{"tls.versions.tls12_accepted"}},
-		{"TLS 1.3 unsupported with TLS 1.2 accepted", tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: "1.2"}, TLS12: &tlsprobe.Probe{Result: tlsprobe.Accepted}}, []catalog.Reason{"tls.versions.tls12_accepted", "tls.versions.tls13_unsupported"}},
+		{"TLS 1.3 only", tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: tlsprobe.TLSVersion13}, TLS12: &tlsprobe.Probe{Result: tlsprobe.Rejected}}, []catalog.Reason{catalog.ReasonTLSVersionsTls13Only}},
+		{"TLS 1.2 accepted", tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: tlsprobe.TLSVersion13}, TLS12: &tlsprobe.Probe{Result: tlsprobe.Accepted}}, []catalog.Reason{catalog.ReasonTLSVersionsTls12Accepted}},
+		{"TLS 1.3 unsupported with TLS 1.2 accepted", tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: tlsprobe.TLSVersion12}, TLS12: &tlsprobe.Probe{Result: tlsprobe.Accepted}}, []catalog.Reason{catalog.ReasonTLSVersionsTls12Accepted, catalog.ReasonTLSVersionsTls13Unsupported}},
 		{
 			"TLS 1.3 unsupported with TLS 1.2 inconclusive",
-			tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: "1.2"}, TLS12: &tlsprobe.Probe{Result: tlsprobe.Inconclusive, ErrorCode: "timeout"}},
-			[]catalog.Reason{"tls.versions.inconclusive", "tls.versions.tls13_unsupported"},
+			tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: tlsprobe.TLSVersion12}, TLS12: &tlsprobe.Probe{Result: tlsprobe.Inconclusive, ErrorCode: codes.CodeTimeout}},
+			[]catalog.Reason{catalog.ReasonTLSVersionsInconclusive, catalog.ReasonTLSVersionsTls13Unsupported},
 		},
-		{"baseline failure", tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Inconclusive}, ErrorCode: "dns"}, []catalog.Reason{"tls.versions.inconclusive"}},
+		{"baseline failure", tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Inconclusive}, ErrorCode: codes.CodeDNS}, []catalog.Reason{catalog.ReasonTLSVersionsInconclusive}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -68,20 +69,20 @@ func TestCertificateExactReasonSets(t *testing.T) {
 		chain []string
 		want  []catalog.Reason
 	}{
-		{"ML-DSA-87", &tlsprobe.Leaf{KeyAlgorithm: "ML-DSA-87"}, nil, []catalog.Reason{"tls.certificate.key_mldsa_87"}},
-		{"ML-DSA-65", &tlsprobe.Leaf{KeyAlgorithm: "ML-DSA-65"}, nil, []catalog.Reason{"tls.certificate.key_mldsa_44_or_65"}},
-		{"RSA-4096", &tlsprobe.Leaf{KeyAlgorithm: "RSA-4096"}, nil, []catalog.Reason{"tls.certificate.key_rsa_3072_or_more"}},
-		{"P-384", &tlsprobe.Leaf{KeyAlgorithm: "ECDSA P-384"}, nil, []catalog.Reason{"tls.certificate.key_p384"}},
-		{"P-521", &tlsprobe.Leaf{KeyAlgorithm: "ECDSA P-521"}, nil, []catalog.Reason{"tls.certificate.key_p521"}},
-		{"P-256", &tlsprobe.Leaf{KeyAlgorithm: "ECDSA P-256"}, nil, []catalog.Reason{"tls.certificate.key_p256"}},
-		{"other curve", &tlsprobe.Leaf{KeyAlgorithm: "ECDSA P-224"}, nil, []catalog.Reason{"tls.certificate.key_other_ecdsa"}},
-		{"Ed25519", &tlsprobe.Leaf{KeyAlgorithm: "Ed25519"}, nil, []catalog.Reason{"tls.certificate.key_ed25519"}},
-		{"DSA", &tlsprobe.Leaf{KeyAlgorithm: "DSA"}, nil, []catalog.Reason{"tls.certificate.key_dsa"}},
-		{"RSA-2048", &tlsprobe.Leaf{KeyAlgorithm: "RSA-2048"}, nil, []catalog.Reason{"tls.certificate.key_rsa_2048_to_3071"}},
-		{"RSA below 2048", &tlsprobe.Leaf{KeyAlgorithm: "RSA-1024"}, nil, []catalog.Reason{"tls.certificate.key_rsa_below_2048"}},
-		{"SHA-1", &tlsprobe.Leaf{KeyAlgorithm: "RSA-3072", SignatureAlgorithm: "SHA1-RSA"}, nil, []catalog.Reason{"tls.certificate.key_rsa_3072_or_more", "tls.certificate.signature_sha1"}},
-		{"MD5", &tlsprobe.Leaf{KeyAlgorithm: "RSA-3072", SignatureAlgorithm: "MD5-RSA"}, nil, []catalog.Reason{"tls.certificate.key_rsa_3072_or_more", "tls.certificate.signature_md5"}},
-		{"weaker intermediate", &tlsprobe.Leaf{KeyAlgorithm: "ML-DSA-65"}, []string{"RSA-2048"}, []catalog.Reason{"tls.certificate.key_mldsa_44_or_65", "tls.certificate.chain_below_leaf"}},
+		{"ML-DSA-87", &tlsprobe.Leaf{KeyAlgorithm: "ML-DSA-87"}, nil, []catalog.Reason{catalog.ReasonTLSCertificateKeyMLDSA87}},
+		{"ML-DSA-65", &tlsprobe.Leaf{KeyAlgorithm: "ML-DSA-65"}, nil, []catalog.Reason{catalog.ReasonTLSCertificateKeyMLDSA44Or65}},
+		{"RSA-4096", &tlsprobe.Leaf{KeyAlgorithm: "RSA-4096"}, nil, []catalog.Reason{catalog.ReasonTLSCertificateKeyRSA3072OrMore}},
+		{"P-384", &tlsprobe.Leaf{KeyAlgorithm: "ECDSA P-384"}, nil, []catalog.Reason{catalog.ReasonTLSCertificateKeyP384}},
+		{"P-521", &tlsprobe.Leaf{KeyAlgorithm: "ECDSA P-521"}, nil, []catalog.Reason{catalog.ReasonTLSCertificateKeyP521}},
+		{"P-256", &tlsprobe.Leaf{KeyAlgorithm: "ECDSA P-256"}, nil, []catalog.Reason{catalog.ReasonTLSCertificateKeyP256}},
+		{"other curve", &tlsprobe.Leaf{KeyAlgorithm: "ECDSA P-224"}, nil, []catalog.Reason{catalog.ReasonTLSCertificateKeyOtherEcdsa}},
+		{"Ed25519", &tlsprobe.Leaf{KeyAlgorithm: "Ed25519"}, nil, []catalog.Reason{catalog.ReasonTLSCertificateKeyEd25519}},
+		{"DSA", &tlsprobe.Leaf{KeyAlgorithm: "DSA"}, nil, []catalog.Reason{catalog.ReasonTLSCertificateKeyDsa}},
+		{"RSA-2048", &tlsprobe.Leaf{KeyAlgorithm: "RSA-2048"}, nil, []catalog.Reason{catalog.ReasonTLSCertificateKeyRSA2048To3071}},
+		{"RSA below 2048", &tlsprobe.Leaf{KeyAlgorithm: "RSA-1024"}, nil, []catalog.Reason{catalog.ReasonTLSCertificateKeyRSABelow2048}},
+		{"SHA-1", &tlsprobe.Leaf{KeyAlgorithm: "RSA-3072", SignatureAlgorithm: "SHA1-RSA"}, nil, []catalog.Reason{catalog.ReasonTLSCertificateKeyRSA3072OrMore, catalog.ReasonTLSCertificateSignatureSHA1}},
+		{"MD5", &tlsprobe.Leaf{KeyAlgorithm: "RSA-3072", SignatureAlgorithm: "MD5-RSA"}, nil, []catalog.Reason{catalog.ReasonTLSCertificateKeyRSA3072OrMore, catalog.ReasonTLSCertificateSignatureMD}},
+		{"weaker intermediate", &tlsprobe.Leaf{KeyAlgorithm: "ML-DSA-65"}, []string{"RSA-2048"}, []catalog.Reason{catalog.ReasonTLSCertificateKeyMLDSA44Or65, catalog.ReasonTLSCertificateChainBelowLeaf}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -95,9 +96,9 @@ func TestCertificateExactReasonSets(t *testing.T) {
 }
 
 func groupObservation(selected string, hybrids, classical, rejected, inconclusive []string) tlsprobe.Observation {
-	obs := tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: "1.3", SelectedGroup: selected}, HybridAccepted: hybrids, ClassicalAccepted: classical, Rejected: rejected}
+	obs := tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: tlsprobe.TLSVersion13, SelectedGroup: selected}, HybridAccepted: hybrids, ClassicalAccepted: classical, Rejected: rejected}
 	for _, name := range inconclusive {
-		obs.Inconclusive = append(obs.Inconclusive, tlsprobe.Probe{Offered: name, Result: tlsprobe.Inconclusive, ErrorCode: "timeout"})
+		obs.Inconclusive = append(obs.Inconclusive, tlsprobe.Probe{Offered: name, Result: tlsprobe.Inconclusive, ErrorCode: codes.CodeTimeout})
 	}
 	return obs
 }
@@ -119,7 +120,7 @@ func TestCertificateRSA2048BucketCoversTheFullRange(t *testing.T) {
 	for _, bits := range []int{2048, 2049, 3071} {
 		t.Run(fmt.Sprint(bits), func(t *testing.T) {
 			findings := Certificate(tlsprobe.Observation{Leaf: &tlsprobe.Leaf{KeyAlgorithm: fmt.Sprintf("RSA-%d", bits)}})
-			if len(findings) != 1 || findings[0].Reason != "tls.certificate.key_rsa_2048_to_3071" {
+			if len(findings) != 1 || findings[0].Reason != catalog.ReasonTLSCertificateKeyRSA2048To3071 {
 				t.Fatalf("RSA-%d findings: %+v", bits, findings)
 			}
 		})
@@ -129,7 +130,7 @@ func TestCertificateRSA2048BucketCoversTheFullRange(t *testing.T) {
 func TestCertificateRSA3072BucketStartsAt3072(t *testing.T) {
 	for _, bits := range []int{3072, 3584, 4096, 8192} {
 		findings := Certificate(tlsprobe.Observation{Leaf: &tlsprobe.Leaf{KeyAlgorithm: fmt.Sprintf("RSA-%d", bits)}})
-		if len(findings) != 1 || findings[0].Reason != "tls.certificate.key_rsa_3072_or_more" {
+		if len(findings) != 1 || findings[0].Reason != catalog.ReasonTLSCertificateKeyRSA3072OrMore {
 			t.Errorf("RSA-%d findings: %+v", bits, findings)
 		}
 	}
@@ -158,10 +159,10 @@ func TestWeakerChainUsesAlgorithmStrength(t *testing.T) {
 
 func TestTLS13UnsupportedSurvivesInconclusiveTLS12Probe(t *testing.T) {
 	findings := Versions(tlsprobe.Observation{
-		Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: "1.2"},
-		TLS12:    &tlsprobe.Probe{Result: tlsprobe.Inconclusive, ErrorCode: "timeout"},
+		Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: tlsprobe.TLSVersion12},
+		TLS12:    &tlsprobe.Probe{Result: tlsprobe.Inconclusive, ErrorCode: codes.CodeTimeout},
 	})
-	want := []catalog.Reason{"tls.versions.tls13_unsupported", "tls.versions.inconclusive"}
+	want := []catalog.Reason{catalog.ReasonTLSVersionsTls13Unsupported, catalog.ReasonTLSVersionsInconclusive}
 	if len(findings) != len(want) {
 		t.Fatalf("findings = %+v, want %v", findings, want)
 	}
@@ -173,18 +174,21 @@ func TestTLS13UnsupportedSurvivesInconclusiveTLS12Probe(t *testing.T) {
 }
 
 func TestUnsupportedECDSAAndDSAKeysAreGraded(t *testing.T) {
-	cases := []struct{ key, reason string }{
-		{"ECDSA P-224", "tls.certificate.key_other_ecdsa"},
-		{"DSA", "tls.certificate.key_dsa"},
+	cases := []struct {
+		key    string
+		reason catalog.Reason
+	}{
+		{"ECDSA P-224", catalog.ReasonTLSCertificateKeyOtherEcdsa},
+		{"DSA", catalog.ReasonTLSCertificateKeyDsa},
 	}
 	for _, tc := range cases {
 		findings := Certificate(tlsprobe.Observation{Leaf: &tlsprobe.Leaf{KeyAlgorithm: tc.key}})
-		if len(findings) != 1 || string(findings[0].Reason) != tc.reason {
+		if len(findings) != 1 || findings[0].Reason != tc.reason {
 			t.Errorf("%s findings = %+v, want %s", tc.key, findings, tc.reason)
 		}
 	}
 	findings := Certificate(tlsprobe.Observation{Leaf: &tlsprobe.Leaf{KeyAlgorithm: "RSA-2048", SignatureAlgorithm: "MD5-RSA"}})
-	if len(findings) != 2 || string(findings[1].Reason) != "tls.certificate.signature_md5" {
+	if len(findings) != 2 || findings[1].Reason != catalog.ReasonTLSCertificateSignatureMD {
 		t.Fatalf("MD5 signature findings = %+v", findings)
 	}
 }

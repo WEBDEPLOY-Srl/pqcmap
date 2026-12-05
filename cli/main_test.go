@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -15,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqgrade/report"
 )
 
@@ -24,7 +26,7 @@ func TestReadOnlyCommands(t *testing.T) {
 	for _, tc := range []struct {
 		args     []string
 		contains string
-	}{{[]string{"catalog", "--json"}, `"id": "tls"`}, {[]string{"explain", "tls.groups.classical_accepted_alone"}, "### tls.groups.classical_accepted_alone"}, {[]string{"explain", "ssh.kex"}, "# ssh.kex:"}, {[]string{"version"}, "pqgrade 0.1.1"}} {
+	}{{[]string{string(CommandCatalog), "-" + string(FlagJSON)}, fmt.Sprintf(`"id": "%s"`, catalog.ToolTLS)}, {[]string{string(CommandExplain), string(catalog.ReasonTLSGroupsClassicalAcceptedAlone)}, "### " + string(catalog.ReasonTLSGroupsClassicalAcceptedAlone)}, {[]string{string(CommandExplain), string(catalog.CheckSSHKEX)}, "# " + string(catalog.CheckSSHKEX) + ":"}, {[]string{string(CommandVersion)}, fmt.Sprintf("%s 0.1.1", ProgramPQGrade)}} {
 		var out, errOut bytes.Buffer
 		if code := run(tc.args, &out, &errOut); code != 0 {
 			t.Fatalf("%v: code %d: %s", tc.args, code, errOut.String())
@@ -34,20 +36,20 @@ func TestReadOnlyCommands(t *testing.T) {
 		}
 	}
 	var out, errOut bytes.Buffer
-	if code := run([]string{"version", "--json"}, &out, &errOut); code != 0 {
+	if code := run([]string{string(CommandVersion), "-" + string(FlagJSON)}, &out, &errOut); code != 0 {
 		t.Fatal(code)
 	}
 	var value map[string]string
 	if e := json.Unmarshal(out.Bytes(), &value); e != nil {
 		t.Fatal(e)
 	}
-	if value["name"] != "pqgrade" || value["catalogVersion"] != catalog.CatalogVersion {
+	if value["name"] != string(report.ScannerPQGrade) || value["catalogVersion"] != catalog.CatalogVersion {
 		t.Fatalf("version output: %v", value)
 	}
 }
 
 func TestHelpCommandsPrintUsageAndExitZero(t *testing.T) {
-	for _, args := range [][]string{{"--help"}, {"-h"}, {"help"}} {
+	for _, args := range [][]string{{string(FlagHelpLong)}, {string(FlagHelpShort)}, {string(CommandHelp)}} {
 		var out, errOut bytes.Buffer
 		if code := run(args, &out, &errOut); code != 0 || !strings.Contains(out.String(), "usage: pqgrade") || errOut.Len() != 0 {
 			t.Errorf("%v: code=%d stdout=%q stderr=%q", args, code, out.String(), errOut.String())
@@ -60,18 +62,18 @@ func TestCommandHelpPrintsFlagsAndExitsZero(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"help", "scan"}, "-profile"},
-		{[]string{"scan", "-h"}, "-timeout"},
-		{[]string{"scan", "--help"}, "-concurrency"},
-		{[]string{"help", "catalog"}, "-json"},
-		{[]string{"catalog", "-h"}, "-json"},
-		{[]string{"catalog", "--help"}, "-json"},
-		{[]string{"help", "version"}, "-json"},
-		{[]string{"version", "-h"}, "-json"},
-		{[]string{"version", "--help"}, "-json"},
-		{[]string{"help", "explain"}, "usage: pqgrade explain CHECK-ID|REASON"},
-		{[]string{"explain", "-h"}, "usage: pqgrade explain CHECK-ID|REASON"},
-		{[]string{"explain", "--help"}, "usage: pqgrade explain CHECK-ID|REASON"},
+		{[]string{string(CommandHelp), string(CommandScan)}, "-" + string(FlagProfile)},
+		{[]string{string(CommandScan), string(FlagHelpShort)}, "-" + string(FlagTimeout)},
+		{[]string{string(CommandScan), string(FlagHelpLong)}, "-" + string(FlagConcurrency)},
+		{[]string{string(CommandHelp), string(CommandCatalog)}, "-" + string(FlagJSON)},
+		{[]string{string(CommandCatalog), string(FlagHelpShort)}, "-" + string(FlagJSON)},
+		{[]string{string(CommandCatalog), string(FlagHelpLong)}, "-" + string(FlagJSON)},
+		{[]string{string(CommandHelp), string(CommandVersion)}, "-" + string(FlagJSON)},
+		{[]string{string(CommandVersion), string(FlagHelpShort)}, "-" + string(FlagJSON)},
+		{[]string{string(CommandVersion), string(FlagHelpLong)}, "-" + string(FlagJSON)},
+		{[]string{string(CommandHelp), string(CommandExplain)}, "usage: pqgrade explain CHECK-ID|REASON"},
+		{[]string{string(CommandExplain), string(FlagHelpShort)}, "usage: pqgrade explain CHECK-ID|REASON"},
+		{[]string{string(CommandExplain), string(FlagHelpLong)}, "usage: pqgrade explain CHECK-ID|REASON"},
 	} {
 		var out, errOut bytes.Buffer
 		if code := run(tc.args, &out, &errOut); code != 0 || !strings.Contains(out.String(), tc.want) || errOut.Len() != 0 {
@@ -81,14 +83,14 @@ func TestCommandHelpPrintsFlagsAndExitsZero(t *testing.T) {
 }
 
 func TestCommandHelpFlagsWriteUsageToStdout(t *testing.T) {
-	for _, command := range []string{"scan", "catalog", "explain", "version"} {
-		for _, helpFlag := range []string{"-h", "--help"} {
-			t.Run(command+"/"+helpFlag, func(t *testing.T) {
+	for _, command := range []CommandName{CommandScan, CommandCatalog, CommandExplain, CommandVersion} {
+		for _, helpFlag := range []FlagName{FlagHelpShort, FlagHelpLong} {
+			t.Run(string(command)+"/"+string(helpFlag), func(t *testing.T) {
 				var out, errOut bytes.Buffer
-				if code := run([]string{command, helpFlag}, &out, &errOut); code != 0 {
+				if code := run([]string{string(command), string(helpFlag)}, &out, &errOut); code != 0 {
 					t.Fatalf("exit=%d stderr=%q", code, errOut.String())
 				}
-				if !strings.Contains(out.String(), "usage: pqgrade "+command) || errOut.Len() != 0 {
+				if !strings.Contains(out.String(), "usage: pqgrade "+string(command)) || errOut.Len() != 0 {
 					t.Fatalf("stdout=%q stderr=%q", out.String(), errOut.String())
 				}
 			})
@@ -97,7 +99,7 @@ func TestCommandHelpFlagsWriteUsageToStdout(t *testing.T) {
 }
 
 func TestUnknownCommandPrintsUsageToStderr(t *testing.T) {
-	for _, args := range [][]string{{"bogus"}, {"help", "bogus"}} {
+	for _, args := range [][]string{{"bogus"}, {string(CommandHelp), "bogus"}} {
 		var out, errOut bytes.Buffer
 		if code := run(args, &out, &errOut); code != 2 || !strings.Contains(errOut.String(), "unknown command") || !strings.Contains(errOut.String(), "usage: pqgrade") {
 			t.Errorf("%v: code=%d stdout=%q stderr=%q", args, code, out.String(), errOut.String())
@@ -145,7 +147,7 @@ func TestScannerBinaryDependenciesAreProjectOnly(t *testing.T) {
 
 func TestCatalogJSONMatchesGolden(t *testing.T) {
 	var out, errOut bytes.Buffer
-	if code := run([]string{"catalog", "--json"}, &out, &errOut); code != 0 {
+	if code := run([]string{string(CommandCatalog), "-" + string(FlagJSON)}, &out, &errOut); code != 0 {
 		t.Fatalf("catalog exit = %d: %s", code, errOut.String())
 	}
 	path := filepath.Join("..", "testdata", "golden", "catalog.json")
@@ -160,16 +162,16 @@ func TestCatalogJSONMatchesGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(out.Bytes(), want) {
-		t.Fatal("catalog JSON differs; run go test -update")
+		t.Fatalf("%s JSON differs; run go test -update", CommandCatalog)
 	}
 }
 
 func TestExplainMatchesWholeReasonHeading(t *testing.T) {
 	var out, errOut bytes.Buffer
-	if code := run([]string{"explain", "tls.groups.default_hybrid"}, &out, &errOut); code != 0 {
+	if code := run([]string{string(CommandExplain), string(catalog.ReasonTLSGroupsDefaultHybrid)}, &out, &errOut); code != 0 {
 		t.Fatalf("explain returned %d: %s", code, errOut.String())
 	}
-	if strings.Contains(out.String(), "tls.groups.default_hybrid_cnsa") || !strings.HasPrefix(out.String(), "### tls.groups.default_hybrid\n") {
+	if strings.Contains(out.String(), string(catalog.ReasonTLSGroupsDefaultHybridCNSA)) || !strings.HasPrefix(out.String(), "### "+string(catalog.ReasonTLSGroupsDefaultHybrid)+"\n") {
 		t.Fatalf("wrong reason section: %s", out.String())
 	}
 }
@@ -178,14 +180,14 @@ func TestParseTarget(t *testing.T) {
 		raw, address string
 		wantErr      bool
 	}{
-		{"tls://example.org", "example.org:443", false},
-		{"ssh://example.org:2222", "example.org:2222", false},
-		{"tls://[2001:db8::1]", "[2001:db8::1]:443", false},
-		{"tls://example.org:99999", "", true},
-		{"ssh://example.org:0", "", true},
+		{string(catalog.SchemeTLS) + "://example.org", "example.org:443", false},
+		{string(catalog.SchemeSSH) + "://example.org:2222", "example.org:2222", false},
+		{string(catalog.SchemeTLS) + "://[2001:db8::1]", "[2001:db8::1]:443", false},
+		{string(catalog.SchemeTLS) + "://example.org:99999", "", true},
+		{string(catalog.SchemeSSH) + "://example.org:0", "", true},
 		{"https://example.org", "", true},
-		{"tls://user@example.org", "", true},
-		{"tls://example.org/path", "", true},
+		{string(catalog.SchemeTLS) + "://user@example.org", "", true},
+		{string(catalog.SchemeTLS) + "://example.org/path", "", true},
 	} {
 		got, e := parseTarget(tc.raw, "")
 		if tc.wantErr {
@@ -206,7 +208,7 @@ func TestParseTarget(t *testing.T) {
 
 func TestOutOfRangePortIsUsageError(t *testing.T) {
 	var out, errOut bytes.Buffer
-	if code := run([]string{"scan", "tls://example.org:99999"}, &out, &errOut); code != 2 {
+	if code := run([]string{string(CommandScan), string(catalog.SchemeTLS) + "://example.org:99999"}, &out, &errOut); code != 2 {
 		t.Fatalf("scan exit = %d, want usage code 2; stderr=%s", code, errOut.String())
 	}
 }
@@ -216,7 +218,7 @@ func TestEveryReasonExplainUsesItsExactHeading(t *testing.T) {
 		for _, check := range tool.Checks {
 			for _, reason := range check.Reasons {
 				var out, errOut bytes.Buffer
-				if code := run([]string{"explain", string(reason.Code)}, &out, &errOut); code != 0 {
+				if code := run([]string{string(CommandExplain), string(reason.Code)}, &out, &errOut); code != 0 {
 					t.Fatalf("%s: code %d: %s", reason.Code, code, errOut.String())
 				}
 				if !strings.HasPrefix(out.String(), "### "+string(reason.Code)+"\n") {
@@ -228,22 +230,22 @@ func TestEveryReasonExplainUsesItsExactHeading(t *testing.T) {
 }
 func TestScanExitCodePrecedence(t *testing.T) {
 	r := report.Report{Targets: []report.Target{{Findings: []report.Finding{{Outcome: catalog.Warn}}}}}
-	if got := scanExitCode(r, "fail"); got != 0 {
+	if got := scanExitCode(r, catalog.Fail); got != 0 {
 		t.Fatalf("below-threshold warning: %d", got)
 	}
-	if got := scanExitCode(r, "warn"); got != 1 {
+	if got := scanExitCode(r, catalog.Warn); got != 1 {
 		t.Fatalf("warning threshold: %d", got)
 	}
-	r.Targets = append(r.Targets, report.Target{Errors: []report.Error{{Code: "dns"}}})
-	if got := scanExitCode(r, "fail"); got != 3 {
+	r.Targets = append(r.Targets, report.Target{Errors: []report.Error{{Code: codes.CodeDNS}}})
+	if got := scanExitCode(r, catalog.Fail); got != 3 {
 		t.Fatalf("probe error: %d", got)
 	}
 	r.Targets[0].Findings[0].Outcome = catalog.Fail
-	if got := scanExitCode(r, "fail"); got != 1 {
+	if got := scanExitCode(r, catalog.Fail); got != 1 {
 		t.Fatalf("finding must beat probe error: %d", got)
 	}
-	r.Targets[0].Errors = []report.Error{{Stage: "internal", Code: "protocol"}}
-	if got := scanExitCode(r, "fail"); got != 4 {
+	r.Targets[0].Errors = []report.Error{{Stage: codes.StageInternal, Code: codes.CodeProtocol}}
+	if got := scanExitCode(r, catalog.Fail); got != 4 {
 		t.Fatalf("internal error precedence: %d", got)
 	}
 }
@@ -267,7 +269,7 @@ func normalizeGolden(data []byte) []byte {
 }
 
 func TestCommandRegistryIncludesPhaseTwoCommands(t *testing.T) {
-	for _, name := range []string{"scan", "catalog", "explain", "version", "help"} {
+	for _, name := range []CommandName{CommandScan, CommandCatalog, CommandExplain, CommandVersion, CommandHelp} {
 		c, ok := commands[name]
 		if !ok {
 			t.Errorf("command registry missing %q", name)
@@ -276,7 +278,7 @@ func TestCommandRegistryIncludesPhaseTwoCommands(t *testing.T) {
 		}
 	}
 	var out, errOut bytes.Buffer
-	if code := run([]string{"--help"}, &out, &errOut); code != 0 {
+	if code := run([]string{string(FlagHelpLong)}, &out, &errOut); code != 0 {
 		t.Fatalf("help exit %d: %s", code, errOut.String())
 	}
 	last := ""
@@ -300,13 +302,14 @@ func TestScannerRegistryAndSharedTargetParser(t *testing.T) {
 			t.Fatal("duplicate scanner registration did not panic")
 		}
 	}()
-	registerScanner("tls", 443, scanners["tls"].fn)
+	registerScanner(catalog.SchemeTLS, 443, scanners[catalog.SchemeTLS].fn)
 }
 
 func TestParseTargetUsesRegisteredSchemeDefaultPort(t *testing.T) {
-	registerScanner("test-scheme", 2525, func(context.Context, targetArg, scanOptions) report.Target { return report.Target{} })
-	defer delete(scanners, "test-scheme")
-	target, err := parseTarget("test-scheme://example.org", "")
+	const testScheme catalog.Scheme = "test-scheme"
+	registerScanner(testScheme, 2525, func(context.Context, targetArg, scanOptions) report.Target { return report.Target{} })
+	defer delete(scanners, testScheme)
+	target, err := parseTarget(string(testScheme)+"://example.org", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,19 +319,19 @@ func TestParseTargetUsesRegisteredSchemeDefaultPort(t *testing.T) {
 }
 
 func TestTargetParserErrorsAndLimit(t *testing.T) {
-	for _, raw := range []string{"tls://example.org:2019", "ssh://example.org:2019"} {
+	for _, raw := range []string{string(catalog.SchemeTLS) + "://example.org:2019", string(catalog.SchemeSSH) + "://example.org:2019"} {
 		var out, errOut bytes.Buffer
-		if code := run([]string{"scan", raw}, &out, &errOut); code != 2 || strings.TrimSpace(errOut.String()) != "port 2019 (Caddy admin API) is never probed" {
+		if code := run([]string{string(CommandScan), raw}, &out, &errOut); code != 2 || strings.TrimSpace(errOut.String()) != "port 2019 (Caddy admin API) is never probed" {
 			t.Errorf("%s: exit=%d error=%q", raw, code, errOut.String())
 		}
 	}
 	var out, errOut bytes.Buffer
-	if code := run([]string{"scan", "ftp://example.org"}, &out, &errOut); code != 2 || !strings.Contains(errOut.String(), "unknown target scheme") {
+	if code := run([]string{string(CommandScan), "ftp://example.org"}, &out, &errOut); code != 2 || !strings.Contains(errOut.String(), "unknown target scheme") {
 		t.Fatalf("unknown scheme exit=%d error=%q", code, errOut.String())
 	}
-	args := []string{"scan"}
+	args := []string{string(CommandScan)}
 	for i := 0; i < 257; i++ {
-		args = append(args, "tls://example.org")
+		args = append(args, string(catalog.SchemeTLS)+"://example.org")
 	}
 	out.Reset()
 	errOut.Reset()
@@ -337,7 +340,7 @@ func TestTargetParserErrorsAndLimit(t *testing.T) {
 	}
 	parsed := make([]targetArg, 257)
 	for i := range parsed {
-		parsed[i], _ = parseTarget("tls://example.org", "")
+		parsed[i], _ = parseTarget(string(catalog.SchemeTLS)+"://example.org", "")
 	}
 	if err := targetLimitError(len(parsed), 300); err != nil {
 		t.Fatalf("--max-targets 300 rejected 257 parsed targets: %v", err)
@@ -346,7 +349,7 @@ func TestTargetParserErrorsAndLimit(t *testing.T) {
 
 func TestCatalogDetectionAndCoverageJSONRoundTrip(t *testing.T) {
 	var output, errOut bytes.Buffer
-	if code := run([]string{"catalog", "--json"}, &output, &errOut); code != 0 {
+	if code := run([]string{string(CommandCatalog), "-" + string(FlagJSON)}, &output, &errOut); code != 0 {
 		t.Fatalf("catalog exit=%d: %s", code, errOut.String())
 	}
 	var decoded catalog.Registry
@@ -372,12 +375,12 @@ func TestCatalogDetectionAndCoverageJSONRoundTrip(t *testing.T) {
 func TestRunTargetsMaxTargetsWithInjectedScanner(t *testing.T) {
 	targets := make([]targetArg, 257)
 	for i := range targets {
-		targets[i], _ = parseTarget("tls://example.org", "")
+		targets[i], _ = parseTarget(string(catalog.SchemeTLS)+"://example.org", "")
 	}
 	fake := func(_ context.Context, target targetArg, _ scanOptions) report.Target {
-		return report.Target{ID: target.raw, Tool: "tls", Address: target.address, Name: target.name}
+		return report.Target{ID: target.raw, Tool: catalog.ToolTLS, Address: target.address, Name: target.name}
 	}
-	registry := map[string]scannerEntry{"tls": {defaultPort: 443, fn: fake}}
+	registry := map[catalog.Scheme]scannerEntry{catalog.SchemeTLS: {defaultPort: 443, fn: fake}}
 	got, err := runTargetsWithScanners(context.Background(), targets, scanOptions{concurrency: 8, MaxTargets: 300}, registry)
 	if err != nil || len(got) != 257 || got[0].ID == "" || got[256].ID == "" {
 		t.Fatalf("--max-targets 300 returned %d targets, error %v", len(got), err)
@@ -385,7 +388,7 @@ func TestRunTargetsMaxTargetsWithInjectedScanner(t *testing.T) {
 	if rejected, err := runTargetsWithScanners(context.Background(), targets, scanOptions{concurrency: 8, MaxTargets: 256}, registry); err == nil || rejected != nil {
 		t.Fatalf("cap error=%v, targets=%d; want explicit error and no targets", err, len(rejected))
 	}
-	if _, err := runTargetsWithScanners(context.Background(), targets[:1], scanOptions{}, map[string]scannerEntry{}); err == nil || !strings.Contains(err.Error(), "unknown target scheme") {
+	if _, err := runTargetsWithScanners(context.Background(), targets[:1], scanOptions{}, map[catalog.Scheme]scannerEntry{}); err == nil || !strings.Contains(err.Error(), "unknown target scheme") {
 		t.Fatalf("unregistered scheme error=%v", err)
 	}
 }
@@ -396,9 +399,36 @@ func TestRunTargetsRejectsAddressOverridePort2019BeforeScanner(t *testing.T) {
 		calls++
 		return report.Target{ID: target.raw}
 	}
-	target := targetArg{raw: "tls://example.org:443", scheme: "tls", address: "example.org:443", addressOverride: "127.0.0.1:2019", name: "example.org"}
-	got, err := runTargetsWithScanners(context.Background(), []targetArg{target}, scanOptions{}, map[string]scannerEntry{"tls": {defaultPort: 443, fn: fake}})
+	target := targetArg{raw: string(catalog.SchemeTLS) + "://example.org:443", scheme: catalog.SchemeTLS, address: "example.org:443", addressOverride: "127.0.0.1:2019", name: "example.org"}
+	got, err := runTargetsWithScanners(context.Background(), []targetArg{target}, scanOptions{}, map[catalog.Scheme]scannerEntry{catalog.SchemeTLS: {defaultPort: 443, fn: fake}})
 	if err == nil || err.Error() != "port 2019 (Caddy admin API) is never probed" || got != nil || calls != 0 {
 		t.Fatalf("targets=%v error=%v scanner calls=%d", got, err, calls)
+	}
+}
+
+func TestCLIEnumParsers(t *testing.T) {
+	if got, err := ParseCommandName(string(CommandScan)); err != nil || got != CommandScan {
+		t.Fatalf("command=%q err=%v", got, err)
+	}
+	if _, err := ParseCommandName("unknown-command"); err == nil {
+		t.Fatal("accepted unknown command")
+	}
+	if got, err := ParseFlagName(string(FlagMaxTargets)); err != nil || got != FlagMaxTargets {
+		t.Fatalf("flag=%q err=%v", got, err)
+	}
+	if _, err := ParseFlagName("unknown-flag"); err == nil {
+		t.Fatal("accepted unknown flag")
+	}
+	if got, err := ParseOutputFormat(string(FormatJSON)); err != nil || got != FormatJSON {
+		t.Fatalf("format=%q err=%v", got, err)
+	}
+	if _, err := ParseOutputFormat("unknown-format"); err == nil {
+		t.Fatal("accepted unknown output format")
+	}
+	if got, err := ParseTargetScheme(string(catalog.SchemeTLS)); err != nil || got != catalog.SchemeTLS {
+		t.Fatalf("scheme=%q err=%v", got, err)
+	}
+	if _, err := ParseTargetScheme("unknown-scheme"); err == nil {
+		t.Fatal("accepted unknown target scheme")
 	}
 }

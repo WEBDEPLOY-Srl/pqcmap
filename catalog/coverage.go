@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package catalog
 
+import "fmt"
+
 type CoverageProtocol string
 type CoverageTransport string
 type CoverageReason string
@@ -104,4 +106,79 @@ var CoverageRows = []Coverage{
 	{ProtocolDNSSEC, []int{}, TransportDNS, CoveragePhase3},
 	{ProtocolDKIM, []int{}, TransportDNS, CoveragePhase3},
 	{ProtocolHAProxyConfig, []int{}, TransportFile, CoverageNoTool},
+}
+
+func parseCoverageEnum[T ~string](raw string, values []T) (T, error) {
+	for _, value := range values {
+		if raw == string(value) {
+			return value, nil
+		}
+	}
+	var zero T
+	return zero, fmt.Errorf("unknown coverage value %q", raw)
+}
+
+func ParseCoverageSource(raw string) (CoverageSource, error) {
+	return parseCoverageEnum(raw, CoverageSources)
+}
+func (v *CoverageSource) UnmarshalText(data []byte) error {
+	parsed, err := ParseCoverageSource(string(data))
+	if err == nil {
+		*v = parsed
+	}
+	return err
+}
+func ParseSkippedReason(raw string) (SkippedReason, error) {
+	return parseCoverageEnum(raw, SkippedReasons)
+}
+func (v *SkippedReason) UnmarshalText(data []byte) error {
+	parsed, err := ParseSkippedReason(string(data))
+	if err == nil {
+		*v = parsed
+	}
+	return err
+}
+func ParseSupportedProtocol(raw string) (SupportedProtocol, error) {
+	return parseCoverageEnum(raw, SupportedProtocols)
+}
+func (v *SupportedProtocol) UnmarshalText(data []byte) error {
+	parsed, err := ParseSupportedProtocol(string(data))
+	if err == nil {
+		*v = parsed
+	}
+	return err
+}
+func ParseCoverageProtocol(raw string) (CoverageProtocol, error) {
+	values := make([]CoverageProtocol, 0, len(CoverageRows))
+	for _, row := range CoverageRows {
+		values = append(values, row.Protocol)
+	}
+	return parseCoverageEnum(raw, values)
+}
+func (v *CoverageProtocol) UnmarshalText(data []byte) error {
+	parsed, err := ParseCoverageProtocol(string(data))
+	if err == nil {
+		*v = parsed
+	}
+	return err
+}
+func ParseCoverageTransport(raw string) (CoverageTransport, error) {
+	return parseCoverageEnum(raw, []CoverageTransport{TransportTCP, TransportUDP, TransportTCPUDP, TransportDNS, TransportFile})
+}
+func (v *CoverageTransport) UnmarshalText(data []byte) error {
+	parsed, err := ParseCoverageTransport(string(data))
+	if err == nil {
+		*v = parsed
+	}
+	return err
+}
+func ParseCoverageReason(raw string) (CoverageReason, error) {
+	return parseCoverageEnum(raw, []CoverageReason{CoverageNoTool, CoveragePhase3})
+}
+func (v *CoverageReason) UnmarshalText(data []byte) error {
+	parsed, err := ParseCoverageReason(string(data))
+	if err == nil {
+		*v = parsed
+	}
+	return err
 }

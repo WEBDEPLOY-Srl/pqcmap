@@ -8,5 +8,5 @@ import (
 )
 
 func main() {
-	os.Exit(cli.Main("pqgrade", os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(cli.Main(string(cli.ProgramPQGrade), os.Args[1:], os.Stdout, os.Stderr))
 }

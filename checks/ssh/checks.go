@@ -7,11 +7,12 @@ import (
 	"strings"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqgrade/probe/sshprobe"
 )
 
-func f(check, reason string, observed map[string]any) catalog.Finding {
-	return catalog.Finding{Check: catalog.CheckID(check), Reason: catalog.Reason(reason), Observed: observed}
+func f(check catalog.CheckID, reason catalog.Reason, observed map[string]any) catalog.Finding {
+	return catalog.Finding{Check: check, Reason: reason, Observed: observed}
 }
 func anyMatch(xs []string, match func(string) bool) bool {
 	for _, s := range xs {
@@ -31,25 +32,25 @@ func isPQKEX(name string) bool { return mlkem[name] || sntrup[name] || name == m
 
 func KEXMatches(reason catalog.Reason, name string) bool {
 	switch reason {
-	case "ssh.kex.mlkem_hybrid_offered":
+	case catalog.ReasonSSHKEXMlkemHybridOffered:
 		return mlkem[name]
-	case "ssh.kex.mlkem1024_p384_offered":
+	case catalog.ReasonSSHKEXMlkem1024P384Offered:
 		return name == mlkem1024P384
-	case "ssh.kex.sntrup_only_pq_offered":
+	case catalog.ReasonSSHKEXSntrupOnlyPQOffered:
 		return sntrup[name]
-	case "ssh.kex.no_pq_kex_offered":
+	case catalog.ReasonSSHKEXNoPQKEXOffered:
 		return !isPQKEX(name)
-	case "ssh.kex.weak_curve_kex_offered":
+	case catalog.ReasonSSHKEXWeakCurveKEXOffered:
 		return name == "curve25519-sha256" || name == "curve25519-sha256@libssh.org" || name == "ecdh-sha2-nistp256"
-	case "ssh.kex.ecdh_p384_offered":
+	case catalog.ReasonSSHKEXECDHP384Offered:
 		return name == "ecdh-sha2-nistp384"
-	case "ssh.kex.ecdh_p521_offered":
+	case catalog.ReasonSSHKEXECDHP521Offered:
 		return name == "ecdh-sha2-nistp521"
-	case "ssh.kex.ffdh_3072_or_more_offered":
+	case catalog.ReasonSSHKEXFFDH3072OrMoreOffered:
 		return name == "diffie-hellman-group15-sha512" || name == "diffie-hellman-group16-sha512" || name == "diffie-hellman-group17-sha512" || name == "diffie-hellman-group18-sha512"
-	case "ssh.kex.dh_gex_offered":
+	case catalog.ReasonSSHKEXDHGexOffered:
 		return name == "diffie-hellman-group-exchange-sha256"
-	case "ssh.kex.weak_kex_offered":
+	case catalog.ReasonSSHKEXWeakKEXOffered:
 		return strings.Contains(name, "-sha1") || name == "diffie-hellman-group14-sha256"
 	default:
 		return false
@@ -59,21 +60,21 @@ func KEXMatches(reason catalog.Reason, name string) bool {
 func HostKeyMatches(reason catalog.Reason, name string) bool {
 	base := HostKeyBase(name)
 	switch reason {
-	case "ssh.hostkeys.mldsa_hybrid_offered":
+	case catalog.ReasonSSHHostkeysMLDSAHybridOffered:
 		return base == "ssh-mldsa44-ed25519"
-	case "ssh.hostkeys.no_pq_hostkey_offered":
+	case catalog.ReasonSSHHostkeysNoPQHostkeyOffered:
 		return true
-	case "ssh.hostkeys.ecdsa_p256_offered":
+	case catalog.ReasonSSHHostkeysEcdsaP256Offered:
 		return base == "ecdsa-sha2-nistp256"
-	case "ssh.hostkeys.ecdsa_p384_offered":
+	case catalog.ReasonSSHHostkeysEcdsaP384Offered:
 		return base == "ecdsa-sha2-nistp384"
-	case "ssh.hostkeys.ecdsa_p521_offered":
+	case catalog.ReasonSSHHostkeysEcdsaP521Offered:
 		return base == "ecdsa-sha2-nistp521"
-	case "ssh.hostkeys.ed25519_offered":
+	case catalog.ReasonSSHHostkeysEd25519Offered:
 		return base == "ssh-ed25519"
-	case "ssh.hostkeys.rsa_offered":
+	case catalog.ReasonSSHHostkeysRSAOffered:
 		return base == "ssh-rsa" || base == "rsa-sha2-256" || base == "rsa-sha2-512"
-	case "ssh.hostkeys.dsa_offered":
+	case catalog.ReasonSSHHostkeysDsaOffered:
 		return base == "ssh-dss"
 	default:
 		return false
@@ -81,65 +82,65 @@ func HostKeyMatches(reason catalog.Reason, name string) bool {
 }
 
 func KEX(o sshprobe.Observation) []catalog.Finding {
-	if o.ErrorCode != "" {
+	if o.ErrorCode != codes.CodeUnset {
 		return nil
 	}
 	xs := o.KEXOffered
 	var out []catalog.Finding
-	if anyMatch(xs, func(s string) bool { return KEXMatches("ssh.kex.mlkem_hybrid_offered", s) }) {
-		out = append(out, f("ssh.kex", "ssh.kex.mlkem_hybrid_offered", map[string]any{"kexOffered": xs, "serverOrder": xs, "selectionNote": "server order; selection follows the client's list (RFC 4253 section 7.1)"}))
+	if anyMatch(xs, func(s string) bool { return KEXMatches(catalog.ReasonSSHKEXMlkemHybridOffered, s) }) {
+		out = append(out, f(catalog.CheckSSHKEX, catalog.ReasonSSHKEXMlkemHybridOffered, map[string]any{string(catalog.EvidenceKEXOffered): xs, string(catalog.EvidenceServerOrder): xs, string(catalog.EvidenceSelectionNote): "server order; selection follows the client's list (RFC 4253 section 7.1)"}))
 	}
-	if anyMatch(xs, func(s string) bool { return KEXMatches("ssh.kex.mlkem1024_p384_offered", s) }) {
-		out = append(out, f("ssh.kex", "ssh.kex.mlkem1024_p384_offered", map[string]any{"kexOffered": xs, "serverOrder": xs, "selectionNote": "server order; selection follows the client's list (RFC 4253 section 7.1)"}))
+	if anyMatch(xs, func(s string) bool { return KEXMatches(catalog.ReasonSSHKEXMlkem1024P384Offered, s) }) {
+		out = append(out, f(catalog.CheckSSHKEX, catalog.ReasonSSHKEXMlkem1024P384Offered, map[string]any{string(catalog.EvidenceKEXOffered): xs, string(catalog.EvidenceServerOrder): xs, string(catalog.EvidenceSelectionNote): "server order; selection follows the client's list (RFC 4253 section 7.1)"}))
 	}
 	pq := anyMatch(xs, isPQKEX)
 	if !pq {
-		out = append(out, f("ssh.kex", "ssh.kex.no_pq_kex_offered", map[string]any{"kexOffered": xs}))
+		out = append(out, f(catalog.CheckSSHKEX, catalog.ReasonSSHKEXNoPQKEXOffered, map[string]any{string(catalog.EvidenceKEXOffered): xs}))
 	} else if !anyMatch(xs, func(s string) bool {
-		return KEXMatches("ssh.kex.mlkem_hybrid_offered", s) || KEXMatches("ssh.kex.mlkem1024_p384_offered", s)
+		return KEXMatches(catalog.ReasonSSHKEXMlkemHybridOffered, s) || KEXMatches(catalog.ReasonSSHKEXMlkem1024P384Offered, s)
 	}) {
-		out = append(out, f("ssh.kex", "ssh.kex.sntrup_only_pq_offered", map[string]any{"kexOffered": xs}))
+		out = append(out, f(catalog.CheckSSHKEX, catalog.ReasonSSHKEXSntrupOnlyPQOffered, map[string]any{string(catalog.EvidenceKEXOffered): xs}))
 	}
-	if anyMatch(xs, func(s string) bool { return KEXMatches("ssh.kex.weak_curve_kex_offered", s) }) {
-		out = append(out, f("ssh.kex", "ssh.kex.weak_curve_kex_offered", map[string]any{"kexOffered": xs}))
+	if anyMatch(xs, func(s string) bool { return KEXMatches(catalog.ReasonSSHKEXWeakCurveKEXOffered, s) }) {
+		out = append(out, f(catalog.CheckSSHKEX, catalog.ReasonSSHKEXWeakCurveKEXOffered, map[string]any{string(catalog.EvidenceKEXOffered): xs}))
 	}
-	if anyMatch(xs, func(s string) bool { return KEXMatches("ssh.kex.ecdh_p384_offered", s) }) {
-		out = append(out, f("ssh.kex", "ssh.kex.ecdh_p384_offered", map[string]any{"kexOffered": xs}))
+	if anyMatch(xs, func(s string) bool { return KEXMatches(catalog.ReasonSSHKEXECDHP384Offered, s) }) {
+		out = append(out, f(catalog.CheckSSHKEX, catalog.ReasonSSHKEXECDHP384Offered, map[string]any{string(catalog.EvidenceKEXOffered): xs}))
 	}
-	if anyMatch(xs, func(s string) bool { return KEXMatches("ssh.kex.ecdh_p521_offered", s) }) {
-		out = append(out, f("ssh.kex", "ssh.kex.ecdh_p521_offered", map[string]any{"kexOffered": xs}))
+	if anyMatch(xs, func(s string) bool { return KEXMatches(catalog.ReasonSSHKEXECDHP521Offered, s) }) {
+		out = append(out, f(catalog.CheckSSHKEX, catalog.ReasonSSHKEXECDHP521Offered, map[string]any{string(catalog.EvidenceKEXOffered): xs}))
 	}
-	if anyMatch(xs, func(s string) bool { return KEXMatches("ssh.kex.ffdh_3072_or_more_offered", s) }) {
-		out = append(out, f("ssh.kex", "ssh.kex.ffdh_3072_or_more_offered", map[string]any{"kexOffered": xs, "modulusObserved": false}))
+	if anyMatch(xs, func(s string) bool { return KEXMatches(catalog.ReasonSSHKEXFFDH3072OrMoreOffered, s) }) {
+		out = append(out, f(catalog.CheckSSHKEX, catalog.ReasonSSHKEXFFDH3072OrMoreOffered, map[string]any{string(catalog.EvidenceKEXOffered): xs, string(catalog.EvidenceModulusObserved): false}))
 	}
-	if anyMatch(xs, func(s string) bool { return KEXMatches("ssh.kex.dh_gex_offered", s) }) {
-		out = append(out, f("ssh.kex", "ssh.kex.dh_gex_offered", map[string]any{"kexOffered": xs, "modulusObserved": false}))
+	if anyMatch(xs, func(s string) bool { return KEXMatches(catalog.ReasonSSHKEXDHGexOffered, s) }) {
+		out = append(out, f(catalog.CheckSSHKEX, catalog.ReasonSSHKEXDHGexOffered, map[string]any{string(catalog.EvidenceKEXOffered): xs, string(catalog.EvidenceModulusObserved): false}))
 	}
-	if anyMatch(xs, func(s string) bool { return KEXMatches("ssh.kex.weak_kex_offered", s) }) {
-		out = append(out, f("ssh.kex", "ssh.kex.weak_kex_offered", map[string]any{"kexOffered": xs}))
+	if anyMatch(xs, func(s string) bool { return KEXMatches(catalog.ReasonSSHKEXWeakKEXOffered, s) }) {
+		out = append(out, f(catalog.CheckSSHKEX, catalog.ReasonSSHKEXWeakKEXOffered, map[string]any{string(catalog.EvidenceKEXOffered): xs}))
 	}
 	return out
 }
 func HostKeys(o sshprobe.Observation) []catalog.Finding {
-	if o.ErrorCode != "" {
+	if o.ErrorCode != codes.CodeUnset {
 		return nil
 	}
 	var out []catalog.Finding
-	if anyMatch(o.HostKeysOffered, func(s string) bool { return HostKeyMatches("ssh.hostkeys.mldsa_hybrid_offered", s) }) {
-		out = append(out, f("ssh.hostkeys", "ssh.hostkeys.mldsa_hybrid_offered", map[string]any{"hostKeysOffered": o.HostKeysOffered}))
+	if anyMatch(o.HostKeysOffered, func(s string) bool { return HostKeyMatches(catalog.ReasonSSHHostkeysMLDSAHybridOffered, s) }) {
+		out = append(out, f(catalog.CheckSSHHostkeys, catalog.ReasonSSHHostkeysMLDSAHybridOffered, map[string]any{string(catalog.EvidenceHostKeysOffered): o.HostKeysOffered}))
 	} else {
-		out = append(out, f("ssh.hostkeys", "ssh.hostkeys.no_pq_hostkey_offered", map[string]any{"hostKeysOffered": o.HostKeysOffered}))
+		out = append(out, f(catalog.CheckSSHHostkeys, catalog.ReasonSSHHostkeysNoPQHostkeyOffered, map[string]any{string(catalog.EvidenceHostKeysOffered): o.HostKeysOffered}))
 	}
 	for _, reason := range []catalog.Reason{
-		"ssh.hostkeys.ecdsa_p256_offered", "ssh.hostkeys.ecdsa_p384_offered",
-		"ssh.hostkeys.ecdsa_p521_offered", "ssh.hostkeys.ed25519_offered", "ssh.hostkeys.dsa_offered",
+		catalog.ReasonSSHHostkeysEcdsaP256Offered, catalog.ReasonSSHHostkeysEcdsaP384Offered,
+		catalog.ReasonSSHHostkeysEcdsaP521Offered, catalog.ReasonSSHHostkeysEd25519Offered, catalog.ReasonSSHHostkeysDsaOffered,
 	} {
 		if anyMatch(o.HostKeysOffered, func(s string) bool { return HostKeyMatches(reason, s) }) {
-			out = append(out, f("ssh.hostkeys", string(reason), map[string]any{"hostKeysOffered": o.HostKeysOffered}))
+			out = append(out, f(catalog.CheckSSHHostkeys, reason, map[string]any{string(catalog.EvidenceHostKeysOffered): o.HostKeysOffered}))
 		}
 	}
-	if anyMatch(o.HostKeysOffered, func(s string) bool { return HostKeyMatches("ssh.hostkeys.rsa_offered", s) }) {
-		out = append(out, f("ssh.hostkeys", "ssh.hostkeys.rsa_offered", map[string]any{"hostKeysOffered": o.HostKeysOffered, "rsaSizeObserved": false}))
+	if anyMatch(o.HostKeysOffered, func(s string) bool { return HostKeyMatches(catalog.ReasonSSHHostkeysRSAOffered, s) }) {
+		out = append(out, f(catalog.CheckSSHHostkeys, catalog.ReasonSSHHostkeysRSAOffered, map[string]any{string(catalog.EvidenceHostKeysOffered): o.HostKeysOffered, string(catalog.EvidenceRSASizeObserved): false}))
 	}
 	return out
 }
@@ -158,21 +159,21 @@ func HostKeyBase(name string) string {
 var versionRE = regexp.MustCompile(`OpenSSH_([0-9]+)\.([0-9]+)`)
 
 func Version(o sshprobe.Observation) []catalog.Finding {
-	if o.ErrorCode != "" {
+	if o.ErrorCode != codes.CodeUnset {
 		return nil
 	}
 	m := versionRE.FindStringSubmatch(o.Banner)
-	code := "ssh.version.not_openssh_or_hidden"
+	code := catalog.ReasonSSHVersionNotOpenSSHOrHidden
 	if len(m) == 3 {
 		major, _ := strconv.Atoi(m[1])
 		minor, _ := strconv.Atoi(m[2])
 		if major > 10 || (major == 10 && minor >= 6) {
-			code = "ssh.version.openssh_10_6_or_later"
+			code = catalog.ReasonSSHVersionOpenSSH106OrLater
 		} else if major > 9 || (major == 9 && minor >= 9) {
-			code = "ssh.version.openssh_9_9_to_10_5"
+			code = catalog.ReasonSSHVersionOpenSSH99To105
 		} else {
-			code = "ssh.version.openssh_below_9_9"
+			code = catalog.ReasonSSHVersionOpenSSHBelow99
 		}
 	}
-	return []catalog.Finding{f("ssh.version", code, map[string]any{"banner": o.Banner, "informational": true})}
+	return []catalog.Finding{f(catalog.CheckSSHVersion, code, map[string]any{string(catalog.EvidenceBanner): o.Banner, string(catalog.EvidenceInformational): true})}
 }

@@ -12,6 +12,7 @@ import (
 	sshchecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/ssh"
 	tlschecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/tls"
 	"github.com/WEBDEPLOY-Srl/pqgrade/docs"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqgrade/probe/sshprobe"
 	"github.com/WEBDEPLOY-Srl/pqgrade/probe/tlsprobe"
 )
@@ -56,9 +57,9 @@ func TestCatalogDocsConsistent(t *testing.T) {
 func TestEveryDeclaredReasonIsEmitted(t *testing.T) {
 	got := map[catalog.Reason]bool{}
 	group := func(selected string, hybrids, classical, rejected, inconclusive []string) {
-		o := tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: "1.3", SelectedGroup: selected}, HybridAccepted: hybrids, ClassicalAccepted: classical, Rejected: rejected}
+		o := tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: tlsprobe.TLSVersion13, SelectedGroup: selected}, HybridAccepted: hybrids, ClassicalAccepted: classical, Rejected: rejected}
 		for _, s := range inconclusive {
-			o.Inconclusive = append(o.Inconclusive, tlsprobe.Probe{Offered: s, Result: tlsprobe.Inconclusive, ErrorCode: "timeout"})
+			o.Inconclusive = append(o.Inconclusive, tlsprobe.Probe{Offered: s, Result: tlsprobe.Inconclusive, ErrorCode: codes.CodeTimeout})
 		}
 		for _, f := range tlschecks.Groups(o) {
 			got[f.Reason] = true
@@ -71,9 +72,9 @@ func TestEveryDeclaredReasonIsEmitted(t *testing.T) {
 	group("X25519MLKEM768", nil, []string{"X25519", "P-256", "P-384", "P-521"}, nil, nil)
 	group("X25519MLKEM768", nil, nil, []string{"X25519", "P-256", "P-384", "P-521"}, nil)
 	group("X25519MLKEM768", nil, nil, nil, []string{"MLKEM1024"})
-	for _, version := range []string{"1.3", "1.2"} {
+	for _, version := range []tlsprobe.TLSVersion{tlsprobe.TLSVersion13, tlsprobe.TLSVersion12} {
 		for _, res := range []tlsprobe.Result{tlsprobe.Accepted, tlsprobe.Rejected, tlsprobe.Inconclusive} {
-			o := tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: version}, TLS12: &tlsprobe.Probe{Result: res, ErrorCode: "timeout"}}
+			o := tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: version}, TLS12: &tlsprobe.Probe{Result: res, ErrorCode: codes.CodeTimeout}}
 			for _, f := range tlschecks.Versions(o) {
 				got[f.Reason] = true
 			}
@@ -124,7 +125,7 @@ func TestEveryDeclaredReasonIsEmitted(t *testing.T) {
 		}
 	}
 	for r := range got {
-		if _, _, ok := catalog.ReasonByCode(string(r)); !ok {
+		if _, _, ok := catalog.ReasonByCode(r); !ok {
 			t.Errorf("undeclared reason emitted: %s", r)
 		}
 	}
@@ -156,7 +157,7 @@ func TestCatalogIsJSONSerializable(t *testing.T) {
 
 func TestCatalogOutcomesAndAnchorsAreClosed(t *testing.T) {
 	validOutcomes := map[catalog.Outcome]bool{catalog.Pass: true, catalog.Warn: true, catalog.Fail: true, catalog.Info: true, catalog.Skipped: true, catalog.Error: true}
-	validAnchors := map[catalog.Anchor]bool{"": true, "cnsa-2.0": true, "cnsa-1.0": true, "valsorda": true, "local-policy": true, "advisory-1": true, "advisory-2": true, "advisory-3": true, "advisory-4": true, "advisory-5": true, "advisory-6": true}
+	validAnchors := map[catalog.Anchor]bool{catalog.AnchorUnset: true, catalog.AnchorCNSA20: true, catalog.AnchorCNSA10: true, catalog.AnchorValsorda: true, catalog.AnchorLocalPolicy: true, catalog.AnchorAdvisory1: true, catalog.AnchorAdvisory2: true, catalog.AnchorAdvisory3: true, catalog.AnchorAdvisory4: true, catalog.AnchorAdvisory5: true, catalog.AnchorAdvisory6: true}
 	for _, tool := range catalog.Default.Tools {
 		for _, check := range tool.Checks {
 			for _, reason := range check.Reasons {
@@ -207,17 +208,17 @@ func TestProfileNotesUseAccurateAnchorAttribution(t *testing.T) {
 					if strings.Contains(lower, "prohibits") || strings.Contains(lower, "requires hybrid") {
 						t.Errorf("%s %s has unsupported note %q", check.ID, reason.Code, note)
 					}
-					anchor := string(reason.Anchors[profile])
+					anchor := reason.Anchors[profile]
 					var valid bool
 					switch {
-					case strings.HasPrefix(anchor, "advisory-"):
-						number := strings.TrimPrefix(anchor, "advisory-")
+					case strings.HasPrefix(string(anchor), string(catalog.AnchorPrefixAdvisory)):
+						number := strings.TrimPrefix(string(anchor), string(catalog.AnchorPrefixAdvisory))
 						valid = strings.HasPrefix(note, "PP-26-4956 action "+number)
-					case anchor == "cnsa-2.0":
+					case anchor == catalog.AnchorCNSA20:
 						valid = strings.HasPrefix(note, "CNSA 2.0")
-					case anchor == "cnsa-1.0":
+					case anchor == catalog.AnchorCNSA10:
 						valid = strings.HasPrefix(note, "CNSA 1.0")
-					case anchor == "local-policy":
+					case anchor == catalog.AnchorLocalPolicy:
 						valid = strings.HasPrefix(note, "Local policy")
 					default:
 						t.Errorf("%s %s note has unhandled anchor %q", check.ID, reason.Code, anchor)
@@ -257,17 +258,21 @@ func TestRegisterDuplicateToolIDPanics(t *testing.T) {
 			t.Fatal("Register accepted duplicate tool id")
 		}
 	}()
-	catalog.Register(catalog.Tool{ID: "tls"})
+	catalog.Register(catalog.Tool{ID: catalog.ToolTLS})
 }
 
 func TestReasonForRestrictsLookupToTool(t *testing.T) {
-	if _, ok := catalog.ReasonFor("tls", "tls.groups.default_hybrid"); !ok {
+	if _, ok := catalog.ReasonFor(catalog.ToolTLS, catalog.ReasonTLSGroupsDefaultHybrid); !ok {
 		t.Fatal("tool reason missing")
 	}
-	if _, ok := catalog.ReasonFor("ssh", "tls.groups.default_hybrid"); ok {
+	if _, ok := catalog.ReasonFor(catalog.ToolSSH, catalog.ReasonTLSGroupsDefaultHybrid); ok {
 		t.Fatal("reason escaped its tool")
 	}
 }
+
+type schemaProperty string
+
+const coverageProtocolField schemaProperty = "protocol"
 
 func TestCoverageRowsMatchReportSchemaEnums(t *testing.T) {
 	data, err := os.ReadFile("../docs/schema/report-v1.schema.json")
@@ -284,7 +289,7 @@ func TestCoverageRowsMatchReportSchemaEnums(t *testing.T) {
 	props := coverage["properties"].(map[string]any)
 	unsupported := props["protocolsNotSupported"].(map[string]any)["items"].(map[string]any)
 	unsupportedProps := unsupported["properties"].(map[string]any)
-	protocols := enumSet(t, unsupportedProps["protocol"])
+	protocols := enumSet(t, unsupportedProps[string(coverageProtocolField)])
 	transports := enumSet(t, unsupportedProps["transport"])
 	reasons := enumSet(t, unsupportedProps["reason"])
 	for _, row := range catalog.CoverageRows {
@@ -326,4 +331,42 @@ func enumSet(t *testing.T, raw any) map[string]bool {
 		set[value.(string)] = true
 	}
 	return set
+}
+
+func TestCatalogEnumParsers(t *testing.T) {
+	checks := []struct {
+		name  string
+		parse func(string) error
+		value string
+	}{
+		{"scheme", func(s string) error { _, err := catalog.ParseScheme(s); return err }, string(catalog.SchemeTLS)},
+		{"tool", func(s string) error { _, err := catalog.ParseToolID(s); return err }, string(catalog.ToolTLS)},
+		{"check-parser", func(s string) error { _, err := catalog.ParseCheckID(s); return err }, string(catalog.CheckTLSGroups)},
+		{"reason", func(s string) error { _, err := catalog.ParseReason(s); return err }, string(catalog.ReasonTLSGroupsDefaultHybrid)},
+		{"profile-parser", func(s string) error { _, err := catalog.ParseProfile(s); return err }, string(catalog.Pragmatic)},
+		{"outcome", func(s string) error { _, err := catalog.ParseOutcome(s); return err }, string(catalog.Warn)},
+		{"anchor", func(s string) error { _, err := catalog.ParseAnchor(s); return err }, string(catalog.AnchorCNSA20)},
+		{"kind", func(s string) error { _, err := catalog.ParseKind(s); return err }, string(catalog.KindTLS)},
+		{"observation key", func(s string) error { _, err := catalog.ParseObservationKey(s); return err }, string(catalog.ObservationTLS)},
+		{"network protocol", func(s string) error { _, err := catalog.ParseNetworkProtocol(s); return err }, string(catalog.NetworkTCP)},
+		{"upgrade protocol", func(s string) error { _, err := catalog.ParseUpgradeProtocol(s); return err }, string(catalog.UpgradeSMTP)},
+		{"coverage source", func(s string) error { _, err := catalog.ParseCoverageSource(s); return err }, string(catalog.SourceNmapXML)},
+		{"supported protocol", func(s string) error { _, err := catalog.ParseSupportedProtocol(s); return err }, string(catalog.SupportedTLS)},
+		{"coverage protocol", func(s string) error { _, err := catalog.ParseCoverageProtocol(s); return err }, string(catalog.ProtocolLDAPS)},
+		{"coverage transport", func(s string) error { _, err := catalog.ParseCoverageTransport(s); return err }, string(catalog.TransportTCP)},
+		{"coverage reason", func(s string) error { _, err := catalog.ParseCoverageReason(s); return err }, string(catalog.CoverageNoTool)},
+		{"skipped reason", func(s string) error { _, err := catalog.ParseSkippedReason(s); return err }, string(catalog.CoverageRootRequired)},
+		{"evidence key", func(s string) error { _, err := catalog.ParseEvidenceKey(s); return err }, string(catalog.EvidenceBanner)},
+		{"reason group", func(s string) error { _, err := catalog.ParseReasonGroup(s); return err }, string(catalog.ReasonGroupSSHKEX)},
+	}
+	for _, check := range checks {
+		t.Run(check.name, func(t *testing.T) {
+			if err := check.parse(check.value); err != nil {
+				t.Fatal(err)
+			}
+			if err := check.parse("invalid-enum"); err == nil {
+				t.Fatal("accepted invalid enum")
+			}
+		})
+	}
 }

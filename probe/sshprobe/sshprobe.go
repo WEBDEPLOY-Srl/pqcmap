@@ -13,19 +13,21 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
 )
 
 type Observation struct {
-	Banner             string            `json:"banner"`
-	KEXOffered         []string          `json:"kexOffered"`
-	HostKeysOffered    []string          `json:"hostKeysOffered"`
-	CiphersOffered     []string          `json:"ciphersOffered"`
-	MACsOffered        []string          `json:"macsOffered"`
-	ServerOrder        []string          `json:"serverOrder"`
-	PredictedSelection map[string]string `json:"predictedSelection,omitempty"`
-	Unknown            []string          `json:"unknown,omitempty"`
-	ErrorCode          string            `json:"errorCode,omitempty"`
+	Banner             string                  `json:"banner"`
+	KEXOffered         []string                `json:"kexOffered"`
+	HostKeysOffered    []string                `json:"hostKeysOffered"`
+	CiphersOffered     []string                `json:"ciphersOffered"`
+	MACsOffered        []string                `json:"macsOffered"`
+	ServerOrder        []string                `json:"serverOrder"`
+	PredictedSelection map[SelectionKey]string `json:"predictedSelection,omitempty"`
+	Unknown            []string                `json:"unknown,omitempty"`
+	ErrorCode          codes.ErrorCode         `json:"errorCode,omitempty"`
 }
 
 type Options struct {
@@ -46,7 +48,7 @@ func ScanWithOptions(ctx context.Context, opt Options) (Observation, error) {
 	cctx, cancel := context.WithTimeout(ctx, opt.Timeout)
 	defer cancel()
 	d := net.Dialer{Resolver: opt.Resolver}
-	c, err := d.DialContext(cctx, "tcp", opt.Address)
+	c, err := d.DialContext(cctx, string(catalog.NetworkTCP), opt.Address)
 	if err != nil {
 		return Observation{ErrorCode: classify(err)}, err
 	}
@@ -57,7 +59,7 @@ func ScanWithOptions(ctx context.Context, opt Options) (Observation, error) {
 		clientVersion = "dev"
 	}
 	if _, err = io.WriteString(c, "SSH-2.0-pqgrade_"+clientVersion+"\r\n"); err != nil {
-		return Observation{ErrorCode: "protocol"}, err
+		return Observation{ErrorCode: codes.CodeProtocol}, err
 	}
 	reader := bufio.NewReaderSize(c, 4096)
 	var banner string
@@ -73,7 +75,7 @@ func ScanWithOptions(ctx context.Context, opt Options) (Observation, error) {
 		}
 	}
 	if banner == "" {
-		return Observation{ErrorCode: "banner_invalid"}, errors.New("SSH identification banner not found")
+		return Observation{ErrorCode: codes.CodeBannerInvalid}, errors.New("SSH identification banner not found")
 	}
 	packet, consumed, e := readPacketProgress(reader)
 	if e != nil {
@@ -81,7 +83,7 @@ func ScanWithOptions(ctx context.Context, opt Options) (Observation, error) {
 		if errors.As(e, &ne) && ne.Timeout() && consumed == 0 {
 			_ = c.SetDeadline(time.Now().Add(opt.Timeout))
 			if _, we := c.Write(clientKEXINIT()); we != nil {
-				return Observation{Banner: banner, ErrorCode: "protocol"}, we
+				return Observation{Banner: banner, ErrorCode: codes.CodeProtocol}, we
 			}
 			packet, _, e = readPacketProgress(reader)
 		}
@@ -91,13 +93,13 @@ func ScanWithOptions(ctx context.Context, opt Options) (Observation, error) {
 	}
 	fields, e := parseKEXINIT(packet)
 	if e != nil {
-		return Observation{Banner: banner, ErrorCode: "kexinit_invalid"}, e
+		return Observation{Banner: banner, ErrorCode: codes.CodeKEXINITInvalid}, e
 	}
 	out := Observation{Banner: banner, KEXOffered: fields[0], HostKeysOffered: fields[1], CiphersOffered: mergeUnique(fields[2], fields[3]), MACsOffered: mergeUnique(fields[4], fields[5])}
 	out.ServerOrder = append([]string(nil), out.KEXOffered...)
 	out.Unknown = unknownNames(fields)
 	if selected := predict(out.KEXOffered); selected != "" {
-		out.PredictedSelection = map[string]string{"clientProfile": "openssh-10.6-defaults", "kex": selected}
+		out.PredictedSelection = map[SelectionKey]string{SelectionClientProfile: string(ClientProfileOpenSSH106Defaults), SelectionKEX: selected}
 	}
 	return out, nil
 }
@@ -210,12 +212,12 @@ func readPacketProgress(r io.Reader) ([]byte, int, error) {
 	return b[1 : len(b)-pad], 4 + bodyRead, nil
 }
 
-func packetErrorCode(err error) string {
+func packetErrorCode(err error) codes.ErrorCode {
 	var ne net.Error
 	if errors.As(err, &ne) && ne.Timeout() {
-		return "timeout"
+		return codes.CodeTimeout
 	}
-	return "kexinit_invalid"
+	return codes.CodeKEXINITInvalid
 }
 func parseKEXINIT(p []byte) ([][]string, error) {
 	if len(p) < 17 || p[0] != 20 {
@@ -312,17 +314,17 @@ func predict(server []string) string {
 	}
 	return ""
 }
-func classify(err error) string {
+func classify(err error) codes.ErrorCode {
 	var ne net.Error
 	if errors.As(err, &ne) && ne.Timeout() {
-		return "timeout"
+		return codes.CodeTimeout
 	}
 	var dns *net.DNSError
 	if errors.As(err, &dns) {
-		return "dns"
+		return codes.CodeDNS
 	}
 	if strings.Contains(strings.ToLower(err.Error()), "refused") {
-		return "connect_refused"
+		return codes.CodeConnectRefused
 	}
-	return "protocol"
+	return codes.CodeProtocol
 }

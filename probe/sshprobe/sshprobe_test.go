@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
 )
 
@@ -91,7 +93,7 @@ func kex(kex, host string) []byte {
 }
 func fake(t *testing.T, banner string, response []byte, wait, closeEarly bool) string {
 	t.Helper()
-	ln, e := net.Listen("tcp", "127.0.0.1:0")
+	ln, e := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -140,8 +142,8 @@ func TestReadsCommonServerProfiles(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			if o.PredictedSelection["kex"] != tc.want {
-				t.Fatalf("prediction %q, want %q", o.PredictedSelection["kex"], tc.want)
+			if o.PredictedSelection[SelectionKEX] != tc.want {
+				t.Fatalf("prediction %q, want %q", o.PredictedSelection[SelectionKEX], tc.want)
 			}
 			if o.Banner != tc.banner {
 				t.Fatalf("banner %q", o.Banner)
@@ -175,7 +177,7 @@ func TestWaitsForClientKEXINIT(t *testing.T) {
 }
 
 func TestClientIdentificationUsesConfiguredVersion(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +205,7 @@ func TestClientIdentificationUsesConfiguredVersion(t *testing.T) {
 }
 
 func TestFallbackReplyTimeoutKeepsTimeoutCode(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +225,7 @@ func TestFallbackReplyTimeoutKeepsTimeoutCode(t *testing.T) {
 		_, _ = conn.Read(one[:])
 	}()
 	obs, err := Scan(t.Context(), listener.Addr().String(), 50*time.Millisecond)
-	if err == nil || obs.ErrorCode != "timeout" {
+	if err == nil || obs.ErrorCode != codes.CodeTimeout {
 		t.Fatalf("error=%v, observation=%+v", err, obs)
 	}
 }
@@ -283,8 +285,8 @@ func TestMalformedKEXAndEarlyClose(t *testing.T) {
 		name  string
 		body  []byte
 		early bool
-		want  string
-	}{{"malformed", packet([]byte{21}), false, "kexinit_invalid"}, {"early close", nil, true, "kexinit_invalid"}} {
+		want  codes.ErrorCode
+	}{{"malformed", packet([]byte{21}), false, codes.CodeKEXINITInvalid}, {"early close", nil, true, codes.CodeKEXINITInvalid}} {
 		t.Run(tc.name, func(t *testing.T) {
 			addr := fake(t, "SSH-2.0-OpenSSH_10.6", tc.body, false, tc.early)
 			o, e := Scan(t.Context(), addr, time.Second)
@@ -310,7 +312,7 @@ func TestClientKEXINITUsesAnAlignedPacket(t *testing.T) {
 }
 
 func TestPartialKEXINITTimeoutDoesNotSendClientFallback(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -333,7 +335,7 @@ func TestPartialKEXINITTimeoutDoesNotSendClientFallback(t *testing.T) {
 		fallbackSeen <- n != 0
 	}()
 	obs, err := Scan(t.Context(), listener.Addr().String(), 50*time.Millisecond)
-	if err == nil || obs.ErrorCode != "timeout" {
+	if err == nil || obs.ErrorCode != codes.CodeTimeout {
 		t.Fatalf("partial KEXINIT error = %v, observation = %+v", err, obs)
 	}
 	if <-fallbackSeen {

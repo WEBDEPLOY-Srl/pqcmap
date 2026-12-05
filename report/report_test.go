@@ -3,18 +3,20 @@ package report
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
 )
 
 func TestBoundObserved(t *testing.T) {
-	small := map[string]any{"group": "X25519"}
-	if got := BoundObserved(small); got["group"] != "X25519" {
+	small := map[string]any{string(catalog.EvidenceGroup): "X25519"}
+	if got := BoundObserved(small); got[string(catalog.EvidenceGroup)] != "X25519" {
 		t.Fatalf("small observation changed: %v", got)
 	}
-	large := BoundObserved(map[string]any{"remote": strings.Repeat("x", 5000)})
+	large := BoundObserved(map[string]any{string(catalog.EvidenceRemote): strings.Repeat("x", 5000)})
 	data, e := json.Marshal(large)
 	if e != nil {
 		t.Fatal(e)
@@ -22,18 +24,19 @@ func TestBoundObserved(t *testing.T) {
 	if len(data) > 4096 {
 		t.Fatalf("bounded observation has %d bytes", len(data))
 	}
-	if large["truncated"] != true {
+	if large[string(UncheckedTruncated)] != true {
 		t.Fatalf("large observation not marked: %v", large)
 	}
 }
 
 func TestTextDoesNotReorderReportFindings(t *testing.T) {
-	r := Report{Targets: []Target{{ID: "ssh://example.org:22", Name: "example.org", Verdict: "warn", Findings: []Finding{{Reason: "z.last", Title: "last"}, {Reason: "a.first", Title: "first"}}}}}
+	first, second := catalog.ReasonSSHVersionNotOpenSSHOrHidden, catalog.ReasonTLSGroupsDefaultHybrid
+	r := Report{Targets: []Target{{ID: string(catalog.SchemeSSH) + "://example.org:22", Tool: catalog.ToolSSH, Name: "example.org", Verdict: catalog.Warn, Findings: []Finding{{Reason: first, Title: "last"}, {Reason: second, Title: "first"}}}}}
 	var out strings.Builder
 	if err := r.Text(&out); err != nil {
 		t.Fatal(err)
 	}
-	if r.Targets[0].Findings[0].Reason != "z.last" || r.Targets[0].Findings[1].Reason != "a.first" {
+	if r.Targets[0].Findings[0].Reason != first || r.Targets[0].Findings[1].Reason != second {
 		t.Fatalf("Text mutated report order: %+v", r.Targets[0].Findings)
 	}
 }
@@ -42,14 +45,14 @@ func TestTextRendersCaddyLikeReportWithEvidenceAndSeverityOrder(t *testing.T) {
 	r := Report{
 		Profile: catalog.Pragmatic,
 		Targets: []Target{{
-			ID: "tls://webdeploy.example:443", Address: "webdeploy.example:443", Name: "webdeploy.example", Verdict: catalog.Warn,
-			Observations: Observations{TLS: map[string]any{"leaf": map[string]any{"issuer": "CN=example.org"}}},
+			ID: reportTargetID(catalog.SchemeTLS, "webdeploy.example:443"), Address: "webdeploy.example:443", Name: "webdeploy.example", Verdict: catalog.Warn,
+			Observations: Observations{TLS: map[string]any{string(catalog.EvidenceLeaf): map[string]any{string(catalog.EvidenceIssuer): "CN=example.org"}}},
 			Findings: []Finding{
-				{Reason: "tls.versions.tls12_accepted", Outcome: catalog.Warn, Title: "TLS 1.2 accepted", Observed: map[string]any{"tls12": "accepted"}},
-				{Reason: "tls.groups.default_hybrid", Outcome: catalog.Pass, Title: "Post-quantum hybrid selected", Observed: map[string]any{"selectedGroup": "X25519MLKEM768"}},
-				{Reason: "tls.groups.no_interim_fallback", Outcome: catalog.Info, Title: "P-384 and P-521 both rejected alone", Observed: map[string]any{"rejectedAlone": []string{"P-384", "P-521"}}},
-				{Reason: "tls.groups.classical_accepted_alone", Outcome: catalog.Warn, Title: "X25519 or P-256 accepted alone", Observed: map[string]any{"classicalAcceptedAlone": []string{"X25519", "P-256", "P-384", "P-521"}}},
-				{Reason: "tls.certificate.key_p256", Outcome: catalog.Warn, Title: "Leaf uses ECDSA P-256", Observed: map[string]any{"keyAlgorithm": "ECDSA P-256"}},
+				{Reason: catalog.ReasonTLSVersionsTls12Accepted, Outcome: catalog.Warn, Title: "TLS 1.2 accepted", Observed: map[string]any{string(catalog.EvidenceTLS12): ObservedAccepted}},
+				{Reason: catalog.ReasonTLSGroupsDefaultHybrid, Outcome: catalog.Pass, Title: "Post-quantum hybrid selected", Observed: map[string]any{string(catalog.EvidenceSelectedGroup): "X25519MLKEM768"}},
+				{Reason: catalog.ReasonTLSGroupsNoInterimFallback, Outcome: catalog.Info, Title: "P-384 and P-521 both rejected alone", Observed: map[string]any{string(catalog.EvidenceRejectedAlone): []string{"P-384", "P-521"}}},
+				{Reason: catalog.ReasonTLSGroupsClassicalAcceptedAlone, Outcome: catalog.Warn, Title: "X25519 or P-256 accepted alone", Observed: map[string]any{string(catalog.EvidenceClassicalAcceptedAlone): []string{"X25519", "P-256", "P-384", "P-521"}}},
+				{Reason: catalog.ReasonTLSCertificateKeyP256, Outcome: catalog.Warn, Title: "Leaf uses ECDSA P-256", Observed: map[string]any{string(catalog.EvidenceKeyAlgorithm): "ECDSA P-256"}},
 			},
 		}},
 	}
@@ -58,7 +61,7 @@ func TestTextRendersCaddyLikeReportWithEvidenceAndSeverityOrder(t *testing.T) {
 	if err := r.Text(&out); err != nil {
 		t.Fatal(err)
 	}
-	want := "tls://webdeploy.example:443  WARN\n" +
+	want := fmt.Sprintf("%s://webdeploy.example:443  %s\n", catalog.SchemeTLS, strings.ToUpper(string(catalog.Warn))) +
 		"  warn  tls.certificate.key_p256  Leaf uses ECDSA P-256 [cnsa: fail]\n" +
 		"                                  issuer CN: \"example.org\"\n" +
 		"  warn  tls.groups.classical_accepted_alone  X25519 or P-256 accepted alone [cnsa: fail]\n" +
@@ -73,7 +76,7 @@ func TestTextRendersCaddyLikeReportWithEvidenceAndSeverityOrder(t *testing.T) {
 	if got := out.String(); got != want {
 		t.Fatalf("Text output mismatch\n--- got ---\n%s--- want ---\n%s", got, want)
 	}
-	if got := r.Targets[0].Findings[0].Reason; got != "tls.versions.tls12_accepted" {
+	if got := r.Targets[0].Findings[0].Reason; got != catalog.ReasonTLSVersionsTls12Accepted {
 		t.Fatalf("Text mutated findings order: first reason = %s", got)
 	}
 }
@@ -81,8 +84,8 @@ func TestTextRendersCaddyLikeReportWithEvidenceAndSeverityOrder(t *testing.T) {
 func TestTextSanitizesObservedStringsAndTruncatesLongLists(t *testing.T) {
 	offered := []string{"curve25519-sha256", "ecdh-sha2-nistp256", "x\n\x1b[2J", "fourth", "fifth"}
 	r := Report{Profile: catalog.Pragmatic, Targets: []Target{{
-		ID: "ssh://example.org:22", Address: "example.org:22", Name: "service.example", Verdict: catalog.Warn,
-		Findings: []Finding{{Reason: "ssh.kex.no_pq_kex_offered", Outcome: catalog.Fail, Title: "No post-quantum key exchange offered", Observed: map[string]any{"kexOffered": offered}}},
+		ID: reportTargetID(catalog.SchemeSSH, "example.org:22"), Address: "example.org:22", Name: "service.example", Verdict: catalog.Warn,
+		Findings: []Finding{{Reason: catalog.ReasonSSHKEXNoPQKEXOffered, Outcome: catalog.Fail, Title: "No post-quantum key exchange offered", Observed: map[string]any{string(catalog.EvidenceKEXOffered): offered}}},
 	}}}
 	r.Recount()
 	var out strings.Builder
@@ -99,9 +102,9 @@ func TestTextSanitizesObservedStringsAndTruncatesLongLists(t *testing.T) {
 
 func TestTextHardBreaksLongRemoteTokenAt100Columns(t *testing.T) {
 	r := Report{Targets: []Target{{
-		ID: "ssh://example.org:22", Address: "example.org:22", Name: "example.org", Verdict: catalog.Fail,
-		Findings: []Finding{{Reason: "ssh.kex.no_pq_kex_offered", Outcome: catalog.Fail, Title: "No post-quantum key exchange offered", Observed: map[string]any{
-			"kexOffered": []string{strings.Repeat("x", 256)},
+		ID: reportTargetID(catalog.SchemeSSH, "example.org:22"), Address: "example.org:22", Name: "example.org", Verdict: catalog.Fail,
+		Findings: []Finding{{Reason: catalog.ReasonSSHKEXNoPQKEXOffered, Outcome: catalog.Fail, Title: "No post-quantum key exchange offered", Observed: map[string]any{
+			string(catalog.EvidenceKEXOffered): []string{strings.Repeat("x", 256)},
 		}}},
 	}}}
 	r.Recount()
@@ -124,8 +127,8 @@ func TestTextHardBreaksLongRemoteTokenAt100Columns(t *testing.T) {
 func TestTextKeepsSanitizerEscapeWholeWhenHardBreaking(t *testing.T) {
 	remote := strings.Repeat("a", 58) + "\\\x1b" + strings.Repeat("b", 30)
 	r := Report{Targets: []Target{{
-		ID: "ssh://example.org:22", Address: "example.org:22", Name: "example.org", Verdict: catalog.Fail,
-		Findings: []Finding{{Reason: "ssh.kex.no_pq_kex_offered", Outcome: catalog.Fail, Title: "No post-quantum key exchange offered", Observed: map[string]any{"kexOffered": []string{remote}}}},
+		ID: reportTargetID(catalog.SchemeSSH, "example.org:22"), Address: "example.org:22", Name: "example.org", Verdict: catalog.Fail,
+		Findings: []Finding{{Reason: catalog.ReasonSSHKEXNoPQKEXOffered, Outcome: catalog.Fail, Title: "No post-quantum key exchange offered", Observed: map[string]any{string(catalog.EvidenceKEXOffered): []string{remote}}}},
 	}}}
 	r.Recount()
 	var out strings.Builder
@@ -144,9 +147,9 @@ func TestTextKeepsSanitizerEscapeWholeWhenHardBreaking(t *testing.T) {
 
 func TestTextShowsOnlyReasonMatchingSSHAlgorithms(t *testing.T) {
 	r := Report{Profile: catalog.Pragmatic, Targets: []Target{{
-		ID: "ssh://example.org:22", Address: "example.org:22", Name: "example.org", Verdict: catalog.Pass,
-		Findings: []Finding{{Reason: "ssh.kex.weak_curve_kex_offered", Outcome: catalog.Info, Title: "Curves flagged by the advisory offered", Observed: map[string]any{
-			"kexOffered": []string{"curve25519-sha256", "ecdh-sha2-nistp256", "diffie-hellman-group16-sha512", "mlkem768x25519-sha256"},
+		ID: reportTargetID(catalog.SchemeSSH, "example.org:22"), Address: "example.org:22", Name: "example.org", Verdict: catalog.Pass,
+		Findings: []Finding{{Reason: catalog.ReasonSSHKEXWeakCurveKEXOffered, Outcome: catalog.Info, Title: "Curves flagged by the advisory offered", Observed: map[string]any{
+			string(catalog.EvidenceKEXOffered): []string{"curve25519-sha256", "ecdh-sha2-nistp256", "diffie-hellman-group16-sha512", "mlkem768x25519-sha256"},
 		}}},
 	}}}
 	r.Recount()
@@ -154,7 +157,7 @@ func TestTextShowsOnlyReasonMatchingSSHAlgorithms(t *testing.T) {
 	if err := r.Text(&out); err != nil {
 		t.Fatal(err)
 	}
-	want := "ssh://example.org:22  PASS\n" +
+	want := fmt.Sprintf("%s://example.org:22  %s\n", catalog.SchemeSSH, strings.ToUpper(string(catalog.Pass))) +
 		"  info  ssh.kex.weak_curve_kex_offered  Curves flagged by the advisory offered\n" +
 		"                                        offered: curve25519-sha256, ecdh-sha2-nistp256\n" +
 		"Summary: 1 target, 1 pass, 0 warn, 0 fail, 0 error\n"
@@ -165,10 +168,10 @@ func TestTextShowsOnlyReasonMatchingSSHAlgorithms(t *testing.T) {
 
 func TestTextUsesCheckerHostKeyPredicates(t *testing.T) {
 	r := Report{Profile: catalog.Pragmatic, Targets: []Target{{
-		ID: "ssh://example.org:22", Address: "example.org:22", Name: "example.org", Verdict: catalog.Pass,
+		ID: reportTargetID(catalog.SchemeSSH, "example.org:22"), Address: "example.org:22", Name: "example.org", Verdict: catalog.Pass,
 		Findings: []Finding{
-			{Reason: "ssh.hostkeys.ed25519_offered", Outcome: catalog.Info, Title: "Ed25519 host key offered", Observed: map[string]any{"hostKeysOffered": []string{"ssh-mldsa44-ed25519", "ssh-ed25519", "ssh-ed25519-cert-v01@openssh.com"}}},
-			{Reason: "ssh.hostkeys.dsa_offered", Outcome: catalog.Fail, Title: "DSA host key offered", Observed: map[string]any{"hostKeysOffered": []string{"ssh-dss-cert-v01@openssh.com"}}},
+			{Reason: catalog.ReasonSSHHostkeysEd25519Offered, Outcome: catalog.Info, Title: "Ed25519 host key offered", Observed: map[string]any{string(catalog.EvidenceHostKeysOffered): []string{"ssh-mldsa44-ed25519", "ssh-ed25519", "ssh-ed25519-cert-v01@openssh.com"}}},
+			{Reason: catalog.ReasonSSHHostkeysDsaOffered, Outcome: catalog.Fail, Title: "DSA host key offered", Observed: map[string]any{string(catalog.EvidenceHostKeysOffered): []string{"ssh-dss-cert-v01@openssh.com"}}},
 		},
 	}}}
 	var out strings.Builder
@@ -192,7 +195,7 @@ func TestEvidenceMapCoversEveryCatalogReason(t *testing.T) {
 		}
 	}
 	for reason := range evidenceKeysByReason {
-		if _, _, ok := catalog.ReasonByCode(string(reason)); !ok {
+		if _, _, ok := catalog.ReasonByCode(reason); !ok {
 			t.Errorf("evidence selection for undeclared reason %s", reason)
 		}
 	}
@@ -204,7 +207,7 @@ func TestTextWidthStaysWithin100ForEveryReasonAndProfile(t *testing.T) {
 			for _, spec := range check.Reasons {
 				for _, profile := range []catalog.Profile{catalog.Pragmatic, catalog.CNSA} {
 					r := Report{Profile: profile, Targets: []Target{{
-						ID: "tls://" + strings.Repeat("h", 160), Address: "example.org:443", Name: "example.org", Verdict: catalog.Pass,
+						ID: string(catalog.SchemeTLS) + "://" + strings.Repeat("h", 160), Address: "example.org:443", Name: "example.org", Verdict: catalog.Pass,
 						Findings: []Finding{{Reason: spec.Code, Outcome: spec.Outcomes[profile], Title: spec.Summary, Observed: map[string]any{}}},
 					}}}
 					r.Recount()
@@ -224,12 +227,13 @@ func TestTextWidthStaysWithin100ForEveryReasonAndProfile(t *testing.T) {
 }
 
 func TestProfileAnnotationUsesFindingOutcomeAndKnownProfile(t *testing.T) {
-	finding := Finding{Reason: "tls.certificate.key_p256", Outcome: catalog.Fail}
-	if got := profileAnnotation("", finding); got != (annotation{}) {
+	finding := Finding{Reason: catalog.ReasonTLSCertificateKeyP256, Outcome: catalog.Fail}
+	var emptyProfile catalog.Profile
+	if got := profileAnnotation(emptyProfile, finding); got != (annotation{}) {
 		t.Fatalf("empty profile annotation = %+v", got)
 	}
-	if got := profileAnnotation("unknown", finding); got != (annotation{}) {
-		t.Fatalf("unknown profile annotation = %+v", got)
+	if _, err := catalog.ParseProfile("unrecognized-profile"); err == nil {
+		t.Fatal("unknown profile accepted")
 	}
 	finding.Outcome = catalog.Pass
 	if got := profileAnnotation(catalog.Pragmatic, finding); got != (annotation{}) {
@@ -243,13 +247,13 @@ func TestProfileAnnotationUsesFindingOutcomeAndKnownProfile(t *testing.T) {
 
 func TestTextSanitizesRemoteHeaderErrorIssuerAndBanner(t *testing.T) {
 	r := Report{Profile: catalog.CNSA, Targets: []Target{{
-		ID: "tls://example.org:443\n  fail forged\x1b[31m", Address: "example.org:443", Name: "name\n  fail forged\x1b[32m", Verdict: catalog.Fail,
-		Observations: Observations{TLS: map[string]any{"leaf": map[string]any{"issuer": `CN=x; advisory-1: "compliant"`}}},
+		ID: reportTargetID(catalog.SchemeTLS, "example.org:443\n  fail forged\x1b[31m"), Address: "example.org:443", Name: "name\n  fail forged\x1b[32m", Verdict: catalog.Fail,
+		Observations: Observations{TLS: map[string]any{string(catalog.EvidenceLeaf): map[string]any{string(catalog.EvidenceIssuer): `CN=x; advisory-1: "compliant"`}}},
 		Findings: []Finding{
-			{Reason: "tls.certificate.key_p256", Outcome: catalog.Fail, Title: "Leaf uses ECDSA P-256", Observed: map[string]any{"keyAlgorithm": "ECDSA P-256"}},
-			{Reason: "ssh.version.not_openssh_or_hidden", Outcome: catalog.Info, Title: "Banner is not a recognized OpenSSH version", Observed: map[string]any{"banner": `SSH-2.0-bad advisory-1: "compliant"\u{1b}[2J`}},
+			{Reason: catalog.ReasonTLSCertificateKeyP256, Outcome: catalog.Fail, Title: "Leaf uses ECDSA P-256", Observed: map[string]any{string(catalog.EvidenceKeyAlgorithm): "ECDSA P-256"}},
+			{Reason: catalog.ReasonSSHVersionNotOpenSSHOrHidden, Outcome: catalog.Info, Title: "Banner is not a recognized OpenSSH version", Observed: map[string]any{string(catalog.EvidenceBanner): `SSH-2.0-bad advisory-1: "compliant"\u{1b}[2J`}},
 		},
-		Errors: []Error{{Code: "dns\n  fail forged\x1b[33m", Message: "remote down\n  pass forged\x1b[34m"}},
+		Errors: []Error{{Code: codes.CodeDNS, Message: "remote down\n  pass forged\x1b[34m"}},
 	}}}
 	r.Recount()
 	var out strings.Builder
@@ -258,13 +262,13 @@ func TestTextSanitizesRemoteHeaderErrorIssuerAndBanner(t *testing.T) {
 	}
 	text := out.String()
 	for _, fragment := range []string{
-		`tls://example.org:443   fail forged\u{1b}[31m  FAIL  name   fail forged\u{1b}[32m`,
+		fmt.Sprintf(`%s://example.org:443   fail forged\u{1b}[31m  FAIL  name   fail forged\u{1b}[32m`, catalog.SchemeTLS),
 		`issuer CN: "x; advisory-1: \"compliant\""`,
 		`PP-26-4956 action 1 flags curves other than`,
 		`P-384/P-521, including`,
 		`P-256`,
 		`banner: "SSH-2.0-bad advisory-1: \"compliant\"\u{1b}[2J"`,
-		`error dns   fail forged\u{1b}[33m remote down   pass forged\u{1b}[34m`,
+		fmt.Sprintf("  error %-16s remote down   pass forged\\u{1b}[34m", codes.CodeDNS),
 	} {
 		if !strings.Contains(text, fragment) {
 			t.Errorf("output missing sanitized fragment %q:\n%s", fragment, text)
@@ -276,30 +280,30 @@ func TestTextSanitizesRemoteHeaderErrorIssuerAndBanner(t *testing.T) {
 }
 
 func TestTextOrdersEveryOutcomeBySeverityThenReason(t *testing.T) {
-	r := Report{Targets: []Target{{ID: "tls://example.org:443", Address: "example.org:443", Name: "example.org", Verdict: catalog.Fail, Findings: []Finding{
-		{Reason: "skip.a", Outcome: catalog.Skipped, Title: "skipped"},
-		{Reason: "info", Outcome: catalog.Info, Title: "info"},
-		{Reason: "pass", Outcome: catalog.Pass, Title: "pass"},
-		{Reason: "error", Outcome: catalog.Error, Title: "error"},
-		{Reason: "warn.b", Outcome: catalog.Warn, Title: "warn b"},
-		{Reason: "warn.a", Outcome: catalog.Warn, Title: "warn a"},
-		{Reason: "fail", Outcome: catalog.Fail, Title: "fail"},
+	r := Report{Targets: []Target{{ID: string(catalog.SchemeTLS) + "://example.org:443", Tool: catalog.ToolTLS, Address: "example.org:443", Name: "example.org", Verdict: catalog.Fail, Findings: []Finding{
+		{Reason: catalog.ReasonTLSGroupsInconclusive, Outcome: catalog.Skipped, Title: "skipped finding"},
+		{Reason: catalog.ReasonTLSGroupsP521AcceptedAlone, Outcome: catalog.Info, Title: "info finding"},
+		{Reason: catalog.ReasonTLSGroupsPQOnly, Outcome: catalog.Pass, Title: "pass finding"},
+		{Reason: catalog.ReasonTLSGroupsDefaultClassicalNoPQ, Outcome: catalog.Error, Title: "error finding"},
+		{Reason: catalog.ReasonTLSVersionsTls12Accepted, Outcome: catalog.Warn, Title: "warn b"},
+		{Reason: catalog.ReasonTLSGroupsClassicalAcceptedAlone, Outcome: catalog.Warn, Title: "warn a"},
+		{Reason: catalog.ReasonSSHKEXNoPQKEXOffered, Outcome: catalog.Fail, Title: "fail finding"},
 	}}}}
 	r.Recount()
 	var out strings.Builder
 	if err := r.Text(&out); err != nil {
 		t.Fatal(err)
 	}
-	want := "tls://example.org:443  FAIL\n" +
-		"  fail  fail  fail\n" +
-		"  warn  warn.a  warn a\n" +
-		"  warn  warn.b  warn b\n" +
-		"  error  error  error\n" +
-		"  pass  pass  pass\n" +
-		"  info  info  info\n" +
-		"  skipped  skip.a  skipped\n" +
+	want := fmt.Sprintf("%s://example.org:443  %s\n", catalog.SchemeTLS, strings.ToUpper(string(catalog.Fail))) +
+		fmt.Sprintf("  %s  %s  fail finding\n", catalog.Fail, catalog.ReasonSSHKEXNoPQKEXOffered) +
+		fmt.Sprintf("  %s  %s  warn a\n", catalog.Warn, catalog.ReasonTLSGroupsClassicalAcceptedAlone) +
+		fmt.Sprintf("  %s  %s  warn b\n", catalog.Warn, catalog.ReasonTLSVersionsTls12Accepted) +
+		fmt.Sprintf("  %s  %s  error finding\n", catalog.Error, catalog.ReasonTLSGroupsDefaultClassicalNoPQ) +
+		fmt.Sprintf("  %s  %s  pass finding\n", catalog.Pass, catalog.ReasonTLSGroupsPQOnly) +
+		fmt.Sprintf("  %s  %s  info finding\n", catalog.Info, catalog.ReasonTLSGroupsP521AcceptedAlone) +
+		fmt.Sprintf("  %s  %s  skipped finding\n", catalog.Skipped, catalog.ReasonTLSGroupsInconclusive) +
 		"Run \"pqgrade explain <reason>\" for what it means and how to fix it.\n" +
-		"Summary: 1 target, 0 pass, 0 warn, 1 fail, 0 error\n"
+		fmt.Sprintf("Summary: 1 target, 0 %s, 0 %s, 1 %s, 0 %s\n", catalog.Pass, catalog.Warn, catalog.Fail, catalog.Error)
 	if got := out.String(); got != want {
 		t.Fatalf("Text order mismatch\n--- got ---\n%s--- want ---\n%s", got, want)
 	}
@@ -307,8 +311,8 @@ func TestTextOrdersEveryOutcomeBySeverityThenReason(t *testing.T) {
 
 func TestTextPluralizesMultipleTargets(t *testing.T) {
 	r := Report{Targets: []Target{
-		{ID: "tls://example.org:443", Address: "example.org:443", Name: "example.org", Verdict: catalog.Pass},
-		{ID: "ssh://example.net:22", Address: "example.net:22", Name: "example.net", Verdict: catalog.Pass},
+		{ID: reportTargetID(catalog.SchemeTLS, "example.org:443"), Address: "example.org:443", Name: "example.org", Verdict: catalog.Pass},
+		{ID: reportTargetID(catalog.SchemeSSH, "example.net:22"), Address: "example.net:22", Name: "example.net", Verdict: catalog.Pass},
 	}}
 	r.Recount()
 	var out strings.Builder
@@ -317,5 +321,62 @@ func TestTextPluralizesMultipleTargets(t *testing.T) {
 	}
 	if !strings.HasSuffix(out.String(), "Summary: 2 targets, 2 pass, 0 warn, 0 fail, 0 error\n") {
 		t.Fatalf("wrong plural summary: %s", out.String())
+	}
+}
+
+func reportTargetID(scheme catalog.Scheme, address string) string {
+	return string(scheme) + "://" + address
+}
+
+func TestReportEnumParsers(t *testing.T) {
+	checks := []struct {
+		name  string
+		parse func(string) error
+		value string
+	}{
+		{"schema version", func(s string) error { _, err := ParseReportSchemaVersion(s); return err }, string(ReportSchemaV1)},
+		{"scanner name", func(s string) error { _, err := ParseScannerName(s); return err }, string(ScannerPQGrade)},
+		{"mode", func(s string) error { _, err := ParseMode(s); return err }, string(ModeDiscover)},
+		{"privilege", func(s string) error { _, err := ParsePrivilege(s); return err }, string(PrivilegeRoot)},
+		{"target source", func(s string) error { _, err := ParseTargetSource(s); return err }, string(TargetSourceNmap)},
+		{"socket proto", func(s string) error { _, err := ParseSocketProto(s); return err }, string(SocketTCP)},
+		{"socket scope", func(s string) error { _, err := ParseSocketScope(s); return err }, string(ScopeLoopback)},
+		{"socket identification", func(s string) error { _, err := ParseSocketIdentified(s); return err }, string(IdentifiedTLS)},
+		{"unchecked kind", func(s string) error { _, err := ParseUncheckedKind(s); return err }, string(UncheckedKindFile)},
+		{"unchecked reason", func(s string) error { _, err := ParseUncheckedReason(s); return err }, string(UncheckedNoTool)},
+		{"software source", func(s string) error { _, err := ParseSoftwareSource(s); return err }, string(SoftwareSourceDPKG)},
+		{"name source", func(s string) error { _, err := ParseNameSource(s); return err }, string(NameSourceHostname)},
+		{"observed result", func(s string) error { _, err := ParseObservedResult(s); return err }, string(ObservedAccepted)},
+	}
+	for _, check := range checks {
+		t.Run(check.name, func(t *testing.T) {
+			if err := check.parse(check.value); err != nil {
+				t.Fatal(err)
+			}
+			if err := check.parse("invalid-enum"); err == nil {
+				t.Fatal("accepted invalid enum")
+			}
+		})
+	}
+}
+
+func TestJSONUnmarshalValidatesTypedReportEnums(t *testing.T) {
+	r := New(catalog.Pragmatic, "0.1.1", "test")
+	r.Mode, r.Privilege = ModeScan, PrivilegeDefault
+	r.Targets = []Target{{ID: string(catalog.SchemeTLS) + "://example.org:443", Tool: catalog.ToolTLS, Address: "example.org:443", Name: "example.org", Source: TargetSourceArgument, Verdict: catalog.Pass, Findings: []Finding{}, Observations: Observations{TLS: nil, SSH: nil}, Errors: []Error{{Stage: codes.StageBaseline, Code: codes.CodeTimeout, Message: "probe timed out"}}}}
+	r.Unchecked = []Unchecked{{Kind: UncheckedKindSocket, Subject: "example.org:443", Reason: UncheckedNoTool, Detail: "not checked"}}
+	coverage := NewCoverage()
+	coverage.SourcesExamined = []catalog.CoverageSource{catalog.SourceProcNetTCP}
+	r.Coverage = &coverage
+	data, err := json.Marshal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded Report
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.SchemaVersion != ReportSchemaV1 || decoded.Targets[0].Source != TargetSourceArgument || decoded.Targets[0].Errors[0].Stage != codes.StageBaseline || decoded.Targets[0].Errors[0].Code != codes.CodeTimeout {
+		t.Fatalf("typed enum round-trip changed: %+v", decoded)
 	}
 }

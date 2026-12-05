@@ -16,6 +16,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
 	sshchecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/ssh"
 	tlschecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/tls"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
 )
 
@@ -23,22 +24,28 @@ import (
 func BoundObserved(observed map[string]any) map[string]any {
 	data, err := json.Marshal(observed)
 	if err != nil {
-		return map[string]any{"truncated": true}
+		return map[string]any{string(UncheckedTruncated): true}
 	}
 	if len(data) <= 4096 {
 		return observed
 	}
 	digest := sha256.Sum256(data)
-	return map[string]any{"truncated": true, "sha256": fmt.Sprintf("%x", digest), "originalBytes": len(data)}
+	return map[string]any{string(UncheckedTruncated): true, string(catalog.EvidenceSHA256): fmt.Sprintf("%x", digest), string(catalog.EvidenceOriginalBytes): len(data)}
 }
 
-const SchemaVersion = "pqgrade-report/v1"
+type ReportSchemaVersion string
+type ScannerName string
+
+const (
+	ReportSchemaV1 ReportSchemaVersion = "pqgrade-report/v1"
+	ScannerPQGrade ScannerName         = "pqgrade"
+)
 
 type Scanner struct {
-	Name           string `json:"name"`
-	Version        string `json:"version"`
-	Commit         string `json:"commit"`
-	CatalogVersion string `json:"catalogVersion"`
+	Name           ScannerName `json:"name"`
+	Version        string      `json:"version"`
+	Commit         string      `json:"commit"`
+	CatalogVersion string      `json:"catalogVersion"`
 }
 type Summary struct {
 	Targets int `json:"targets"`
@@ -48,9 +55,9 @@ type Summary struct {
 	Error   int `json:"error"`
 }
 type Error struct {
-	Stage   string `json:"stage"`
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Stage   codes.ErrorStage `json:"stage"`
+	Code    codes.ErrorCode  `json:"code"`
+	Message string           `json:"message"`
 }
 type Finding struct {
 	Check    catalog.CheckID `json:"check"`
@@ -65,9 +72,33 @@ type Observations struct {
 	TLS any `json:"tls"`
 	SSH any `json:"ssh"`
 	// STARTTLS observations must include ehloExtensions or capabilities, even when empty.
-	STARTTLS any `json:"starttls,omitempty"`
-	Local    any `json:"local,omitempty"`
+	STARTTLS *StartTLSObservation `json:"starttls,omitempty"`
+	Local    any                  `json:"local,omitempty"`
 }
+type StartTLSObservation struct {
+	Greeting        string    `json:"greeting"`
+	EHLOExtensions  *[]string `json:"ehloExtensions,omitempty"`
+	Capabilities    *[]string `json:"capabilities,omitempty"`
+	STARTTLSOffered bool      `json:"starttlsOffered"`
+	TLS             any       `json:"tls"`
+}
+
+// NewSMTPStartTLSObservation preserves empty EHLO extension arrays for schema validation.
+func NewSMTPStartTLSObservation(greeting string, extensions []string, offered bool, tls any) *StartTLSObservation {
+	if extensions == nil {
+		extensions = []string{}
+	}
+	return &StartTLSObservation{Greeting: greeting, EHLOExtensions: &extensions, STARTTLSOffered: offered, TLS: tls}
+}
+
+// NewIMAPStartTLSObservation preserves empty capability arrays for schema validation.
+func NewIMAPStartTLSObservation(greeting string, capabilities []string, offered bool, tls any) *StartTLSObservation {
+	if capabilities == nil {
+		capabilities = []string{}
+	}
+	return &StartTLSObservation{Greeting: greeting, Capabilities: &capabilities, STARTTLSOffered: offered, TLS: tls}
+}
+
 type Target struct {
 	ID           string          `json:"id"`
 	Tool         catalog.ToolID  `json:"tool"`
@@ -91,6 +122,7 @@ type SocketIdentified string
 type UncheckedKind string
 type SoftwareSource string
 type NameSource string
+type ObservedResult string
 
 const (
 	ModeScan         Mode      = "scan"
@@ -157,6 +189,12 @@ const (
 )
 
 const (
+	ObservedUnknown  ObservedResult = "unknown"
+	ObservedAccepted ObservedResult = "accepted"
+	ObservedRejected ObservedResult = "rejected"
+)
+
+const (
 	UncheckedUnknownProtocol           UncheckedReason = "unknown_protocol"
 	UncheckedPlaintextOrUnknown        UncheckedReason = "plaintext_or_unknown"
 	UncheckedSniffInconclusive         UncheckedReason = "sniff_inconclusive"
@@ -209,10 +247,10 @@ type Names struct {
 	Count   int          `json:"count,omitempty"`
 }
 type File struct {
-	Path     string `json:"path"`
-	Tool     string `json:"tool"`
-	Readable bool   `json:"readable"`
-	Resolved string `json:"resolved,omitempty"`
+	Path     string         `json:"path"`
+	Tool     catalog.ToolID `json:"tool"`
+	Readable bool           `json:"readable"`
+	Resolved string         `json:"resolved,omitempty"`
 }
 type Software struct {
 	Package string         `json:"package"`
@@ -255,21 +293,21 @@ func NewCoverage() Coverage {
 }
 
 type Report struct {
-	Mode          Mode            `json:"mode,omitempty"`
-	Privilege     Privilege       `json:"privilege,omitempty"`
-	Inventory     *Inventory      `json:"inventory,omitempty"`
-	Unchecked     []Unchecked     `json:"unchecked,omitempty"`
-	Coverage      *Coverage       `json:"coverage,omitempty"`
-	SchemaVersion string          `json:"schemaVersion"`
-	Scanner       Scanner         `json:"scanner"`
-	Profile       catalog.Profile `json:"profile"`
-	GeneratedAt   time.Time       `json:"generatedAt"`
-	Targets       []Target        `json:"targets"`
-	Summary       Summary         `json:"summary"`
+	Mode          Mode                `json:"mode,omitempty"`
+	Privilege     Privilege           `json:"privilege,omitempty"`
+	Inventory     *Inventory          `json:"inventory,omitempty"`
+	Unchecked     []Unchecked         `json:"unchecked,omitempty"`
+	Coverage      *Coverage           `json:"coverage,omitempty"`
+	SchemaVersion ReportSchemaVersion `json:"schemaVersion"`
+	Scanner       Scanner             `json:"scanner"`
+	Profile       catalog.Profile     `json:"profile"`
+	GeneratedAt   time.Time           `json:"generatedAt"`
+	Targets       []Target            `json:"targets"`
+	Summary       Summary             `json:"summary"`
 }
 
 func New(profile catalog.Profile, version, commit string) Report {
-	return Report{SchemaVersion: SchemaVersion, Scanner: Scanner{Name: "pqgrade", Version: version, Commit: commit, CatalogVersion: catalog.CatalogVersion}, Profile: profile, GeneratedAt: time.Now().UTC(), Targets: []Target{}}
+	return Report{SchemaVersion: ReportSchemaV1, Scanner: Scanner{Name: ScannerPQGrade, Version: version, Commit: commit, CatalogVersion: catalog.CatalogVersion}, Profile: profile, GeneratedAt: time.Now().UTC(), Targets: []Target{}}
 }
 func (r *Report) Recount() {
 	r.Summary = Summary{Targets: len(r.Targets)}
@@ -406,7 +444,7 @@ func profileAnnotation(profile catalog.Profile, finding Finding) annotation {
 	if profile != catalog.Pragmatic && profile != catalog.CNSA {
 		return annotation{}
 	}
-	_, spec, ok := catalog.ReasonByCode(string(finding.Reason))
+	_, spec, ok := catalog.ReasonByCode(finding.Reason)
 	if !ok || (finding.Outcome != catalog.Warn && finding.Outcome != catalog.Fail) {
 		return annotation{}
 	}
@@ -441,57 +479,57 @@ func profileStrictness(outcome catalog.Outcome) int {
 	}
 }
 
-var evidenceKeysByReason = map[catalog.Reason][]string{
-	"tls.groups.default_hybrid_cnsa":            {"selectedGroup"},
-	"tls.groups.default_hybrid":                 {"selectedGroup"},
-	"tls.groups.default_classical_pq_available": {"selectedGroup", "hybridsAcceptedAlone"},
-	"tls.groups.default_classical_no_pq":        {"selectedGroup"},
-	"tls.groups.classical_accepted_alone":       {"classicalAcceptedAlone"},
-	"tls.groups.p384_accepted_alone":            {"classicalAcceptedAlone"},
-	"tls.groups.p521_accepted_alone":            {"classicalAcceptedAlone"},
-	"tls.groups.no_interim_fallback":            {"interimResults"},
-	"tls.groups.pq_only":                        {"rejectedAlone"},
-	"tls.groups.inconclusive":                   {"inconclusive"},
-	"tls.versions.tls13_only":                   {},
-	"tls.versions.tls12_accepted":               {},
-	"tls.versions.tls13_unsupported":            {"baselineVersion"},
-	"tls.versions.inconclusive":                 {"errorCode"},
-	"tls.certificate.key_mldsa_87":              {"keyAlgorithm", "issuerCommonName"},
-	"tls.certificate.key_mldsa_44_or_65":        {"keyAlgorithm", "issuerCommonName"},
-	"tls.certificate.key_rsa_3072_or_more":      {"keyAlgorithm", "issuerCommonName"},
-	"tls.certificate.key_p384":                  {"keyAlgorithm", "issuerCommonName"},
-	"tls.certificate.key_p521":                  {"keyAlgorithm", "issuerCommonName"},
-	"tls.certificate.key_p256":                  {"keyAlgorithm", "issuerCommonName"},
-	"tls.certificate.key_other_ecdsa":           {"keyAlgorithm", "issuerCommonName"},
-	"tls.certificate.key_ed25519":               {"keyAlgorithm", "issuerCommonName"},
-	"tls.certificate.key_dsa":                   {"keyAlgorithm", "issuerCommonName"},
-	"tls.certificate.key_rsa_2048_to_3071":      {"keyAlgorithm", "issuerCommonName"},
-	"tls.certificate.key_rsa_below_2048":        {"keyAlgorithm", "issuerCommonName"},
-	"tls.certificate.signature_sha1":            {"signatureAlgorithm"},
-	"tls.certificate.signature_md5":             {"signatureAlgorithm"},
-	"tls.certificate.chain_below_leaf":          {"chainKeyAlgorithms"},
-	"ssh.kex.mlkem_hybrid_offered":              {"kexOffered"},
-	"ssh.kex.mlkem1024_p384_offered":            {"kexOffered"},
-	"ssh.kex.sntrup_only_pq_offered":            {"kexOffered"},
-	"ssh.kex.no_pq_kex_offered":                 {"kexOffered"},
-	"ssh.kex.weak_curve_kex_offered":            {"kexOffered"},
-	"ssh.kex.ecdh_p384_offered":                 {"kexOffered"},
-	"ssh.kex.ecdh_p521_offered":                 {"kexOffered"},
-	"ssh.kex.ffdh_3072_or_more_offered":         {"kexOffered"},
-	"ssh.kex.dh_gex_offered":                    {"kexOffered"},
-	"ssh.kex.weak_kex_offered":                  {"kexOffered"},
-	"ssh.hostkeys.mldsa_hybrid_offered":         {"hostKeysOffered"},
-	"ssh.hostkeys.no_pq_hostkey_offered":        {"hostKeysOffered"},
-	"ssh.hostkeys.ecdsa_p256_offered":           {"hostKeysOffered"},
-	"ssh.hostkeys.ecdsa_p384_offered":           {"hostKeysOffered"},
-	"ssh.hostkeys.ecdsa_p521_offered":           {"hostKeysOffered"},
-	"ssh.hostkeys.ed25519_offered":              {"hostKeysOffered"},
-	"ssh.hostkeys.rsa_offered":                  {"hostKeysOffered"},
-	"ssh.hostkeys.dsa_offered":                  {"hostKeysOffered"},
-	"ssh.version.openssh_10_6_or_later":         {"banner"},
-	"ssh.version.openssh_9_9_to_10_5":           {"banner"},
-	"ssh.version.openssh_below_9_9":             {"banner"},
-	"ssh.version.not_openssh_or_hidden":         {"banner"},
+var evidenceKeysByReason = map[catalog.Reason][]catalog.EvidenceKey{
+	catalog.ReasonTLSGroupsDefaultHybridCNSA:           {catalog.EvidenceSelectedGroup},
+	catalog.ReasonTLSGroupsDefaultHybrid:               {catalog.EvidenceSelectedGroup},
+	catalog.ReasonTLSGroupsDefaultClassicalPQAvailable: {catalog.EvidenceSelectedGroup, catalog.EvidenceHybridsAcceptedAlone},
+	catalog.ReasonTLSGroupsDefaultClassicalNoPQ:        {catalog.EvidenceSelectedGroup},
+	catalog.ReasonTLSGroupsClassicalAcceptedAlone:      {catalog.EvidenceClassicalAcceptedAlone},
+	catalog.ReasonTLSGroupsP384AcceptedAlone:           {catalog.EvidenceClassicalAcceptedAlone},
+	catalog.ReasonTLSGroupsP521AcceptedAlone:           {catalog.EvidenceClassicalAcceptedAlone},
+	catalog.ReasonTLSGroupsNoInterimFallback:           {catalog.EvidenceInterimResults},
+	catalog.ReasonTLSGroupsPQOnly:                      {catalog.EvidenceRejectedAlone},
+	catalog.ReasonTLSGroupsInconclusive:                {catalog.EvidenceInconclusive},
+	catalog.ReasonTLSVersionsTls13Only:                 {},
+	catalog.ReasonTLSVersionsTls12Accepted:             {},
+	catalog.ReasonTLSVersionsTls13Unsupported:          {catalog.EvidenceBaselineVersion},
+	catalog.ReasonTLSVersionsInconclusive:              {catalog.EvidenceErrorCode},
+	catalog.ReasonTLSCertificateKeyMLDSA87:             {catalog.EvidenceKeyAlgorithm, catalog.EvidenceIssuerCommonName},
+	catalog.ReasonTLSCertificateKeyMLDSA44Or65:         {catalog.EvidenceKeyAlgorithm, catalog.EvidenceIssuerCommonName},
+	catalog.ReasonTLSCertificateKeyRSA3072OrMore:       {catalog.EvidenceKeyAlgorithm, catalog.EvidenceIssuerCommonName},
+	catalog.ReasonTLSCertificateKeyP384:                {catalog.EvidenceKeyAlgorithm, catalog.EvidenceIssuerCommonName},
+	catalog.ReasonTLSCertificateKeyP521:                {catalog.EvidenceKeyAlgorithm, catalog.EvidenceIssuerCommonName},
+	catalog.ReasonTLSCertificateKeyP256:                {catalog.EvidenceKeyAlgorithm, catalog.EvidenceIssuerCommonName},
+	catalog.ReasonTLSCertificateKeyOtherEcdsa:          {catalog.EvidenceKeyAlgorithm, catalog.EvidenceIssuerCommonName},
+	catalog.ReasonTLSCertificateKeyEd25519:             {catalog.EvidenceKeyAlgorithm, catalog.EvidenceIssuerCommonName},
+	catalog.ReasonTLSCertificateKeyDsa:                 {catalog.EvidenceKeyAlgorithm, catalog.EvidenceIssuerCommonName},
+	catalog.ReasonTLSCertificateKeyRSA2048To3071:       {catalog.EvidenceKeyAlgorithm, catalog.EvidenceIssuerCommonName},
+	catalog.ReasonTLSCertificateKeyRSABelow2048:        {catalog.EvidenceKeyAlgorithm, catalog.EvidenceIssuerCommonName},
+	catalog.ReasonTLSCertificateSignatureSHA1:          {catalog.EvidenceSignatureAlgorithm},
+	catalog.ReasonTLSCertificateSignatureMD:            {catalog.EvidenceSignatureAlgorithm},
+	catalog.ReasonTLSCertificateChainBelowLeaf:         {catalog.EvidenceChainKeyAlgorithms},
+	catalog.ReasonSSHKEXMlkemHybridOffered:             {catalog.EvidenceKEXOffered},
+	catalog.ReasonSSHKEXMlkem1024P384Offered:           {catalog.EvidenceKEXOffered},
+	catalog.ReasonSSHKEXSntrupOnlyPQOffered:            {catalog.EvidenceKEXOffered},
+	catalog.ReasonSSHKEXNoPQKEXOffered:                 {catalog.EvidenceKEXOffered},
+	catalog.ReasonSSHKEXWeakCurveKEXOffered:            {catalog.EvidenceKEXOffered},
+	catalog.ReasonSSHKEXECDHP384Offered:                {catalog.EvidenceKEXOffered},
+	catalog.ReasonSSHKEXECDHP521Offered:                {catalog.EvidenceKEXOffered},
+	catalog.ReasonSSHKEXFFDH3072OrMoreOffered:          {catalog.EvidenceKEXOffered},
+	catalog.ReasonSSHKEXDHGexOffered:                   {catalog.EvidenceKEXOffered},
+	catalog.ReasonSSHKEXWeakKEXOffered:                 {catalog.EvidenceKEXOffered},
+	catalog.ReasonSSHHostkeysMLDSAHybridOffered:        {catalog.EvidenceHostKeysOffered},
+	catalog.ReasonSSHHostkeysNoPQHostkeyOffered:        {catalog.EvidenceHostKeysOffered},
+	catalog.ReasonSSHHostkeysEcdsaP256Offered:          {catalog.EvidenceHostKeysOffered},
+	catalog.ReasonSSHHostkeysEcdsaP384Offered:          {catalog.EvidenceHostKeysOffered},
+	catalog.ReasonSSHHostkeysEcdsaP521Offered:          {catalog.EvidenceHostKeysOffered},
+	catalog.ReasonSSHHostkeysEd25519Offered:            {catalog.EvidenceHostKeysOffered},
+	catalog.ReasonSSHHostkeysRSAOffered:                {catalog.EvidenceHostKeysOffered},
+	catalog.ReasonSSHHostkeysDsaOffered:                {catalog.EvidenceHostKeysOffered},
+	catalog.ReasonSSHVersionOpenSSH106OrLater:          {catalog.EvidenceBanner},
+	catalog.ReasonSSHVersionOpenSSH99To105:             {catalog.EvidenceBanner},
+	catalog.ReasonSSHVersionOpenSSHBelow99:             {catalog.EvidenceBanner},
+	catalog.ReasonSSHVersionNotOpenSSHOrHidden:         {catalog.EvidenceBanner},
 }
 
 func observedText(reason catalog.Reason, summary string, observed map[string]any, observations Observations) string {
@@ -501,39 +539,39 @@ func observedText(reason catalog.Reason, summary string, observed map[string]any
 	}
 	parts := make([]string, 0, len(keys))
 	for _, key := range keys {
-		if key == "interimResults" {
+		if key == catalog.EvidenceInterimResults {
 			if value := interimResults(observed); value != "" {
 				parts = append(parts, value)
 			}
 			continue
 		}
-		if key == "issuerCommonName" {
+		if key == catalog.EvidenceIssuerCommonName {
 			if value := issuerCommonName(observations.TLS); value != "" {
 				parts = append(parts, "issuer CN: "+quoteRemote(value))
 			}
 			continue
 		}
-		value, ok := observed[key]
+		value, ok := observed[string(key)]
 		if !ok {
 			continue
 		}
 		label := evidenceLabel(key)
-		if key == "kexOffered" || key == "hostKeysOffered" {
+		if key == catalog.EvidenceKEXOffered || key == catalog.EvidenceHostKeysOffered {
 			value = relevantOffered(reason, observedStrings(value))
 		}
-		if key == "classicalAcceptedAlone" {
+		if key == catalog.EvidenceClassicalAcceptedAlone {
 			value = relevantClassical(reason, observedStrings(value))
 		}
-		if key == "rejectedAlone" {
+		if key == catalog.EvidenceRejectedAlone {
 			value = relevantRejected(reason, observedStrings(value))
 		}
-		if key == "keyAlgorithm" {
+		if key == catalog.EvidenceKeyAlgorithm {
 			algorithm, ok := value.(string)
 			if !ok || strings.EqualFold(strings.TrimPrefix(summary, "Leaf uses "), algorithm) {
 				continue
 			}
 		}
-		if key == "banner" {
+		if key == catalog.EvidenceBanner {
 			if banner, ok := value.(string); ok {
 				parts = append(parts, "banner: "+quoteRemote(banner))
 			}
@@ -546,40 +584,40 @@ func observedText(reason catalog.Reason, summary string, observed map[string]any
 	return strings.Join(parts, "; ")
 }
 
-func evidenceLabel(key string) string {
+func evidenceLabel(key catalog.EvidenceKey) string {
 	switch key {
-	case "selectedGroup":
+	case catalog.EvidenceSelectedGroup:
 		return "selected"
-	case "classicalAcceptedAlone":
+	case catalog.EvidenceClassicalAcceptedAlone:
 		return "accepted alone"
-	case "hybridsAcceptedAlone":
+	case catalog.EvidenceHybridsAcceptedAlone:
 		return "hybrids accepted alone"
-	case "rejectedAlone":
+	case catalog.EvidenceRejectedAlone:
 		return "rejected alone"
-	case "keyAlgorithm":
+	case catalog.EvidenceKeyAlgorithm:
 		return "leaf key"
-	case "signatureAlgorithm":
+	case catalog.EvidenceSignatureAlgorithm:
 		return "signature"
-	case "chainKeyAlgorithms":
+	case catalog.EvidenceChainKeyAlgorithms:
 		return "chain keys"
-	case "kexOffered", "hostKeysOffered":
+	case catalog.EvidenceKEXOffered, catalog.EvidenceHostKeysOffered:
 		return "offered"
-	case "baselineVersion":
+	case catalog.EvidenceBaselineVersion:
 		return "observed version"
-	case "errorCode":
+	case catalog.EvidenceErrorCode:
 		return "probe error"
-	case "inconclusive":
-		return "inconclusive"
-	case "banner":
-		return "banner"
+	case catalog.EvidenceInconclusive:
+		return string(catalog.EvidenceInconclusive)
+	case catalog.EvidenceBanner:
+		return string(catalog.EvidenceBanner)
 	default:
-		return key
+		return string(key)
 	}
 }
 
 func relevantClassical(reason catalog.Reason, values []string) []string {
 	switch reason {
-	case "tls.groups.classical_accepted_alone":
+	case catalog.ReasonTLSGroupsClassicalAcceptedAlone:
 		filtered := make([]string, 0, 2)
 		for _, value := range values {
 			if tlschecks.IsWeakClassicalGroup(value) {
@@ -587,9 +625,9 @@ func relevantClassical(reason catalog.Reason, values []string) []string {
 			}
 		}
 		return filtered
-	case "tls.groups.p384_accepted_alone":
+	case catalog.ReasonTLSGroupsP384AcceptedAlone:
 		return keepNames(values, "P-384")
-	case "tls.groups.p521_accepted_alone":
+	case catalog.ReasonTLSGroupsP521AcceptedAlone:
 		return keepNames(values, "P-521")
 	default:
 		return values
@@ -598,7 +636,7 @@ func relevantClassical(reason catalog.Reason, values []string) []string {
 
 func relevantRejected(reason catalog.Reason, values []string) []string {
 	switch reason {
-	case "tls.groups.pq_only":
+	case catalog.ReasonTLSGroupsPQOnly:
 		return keepNames(values, "X25519", "P-256", "P-384", "P-521")
 	default:
 		return values
@@ -609,9 +647,9 @@ func relevantOffered(reason catalog.Reason, values []string) []string {
 	filtered := make([]string, 0, len(values))
 	for _, value := range values {
 		match := true
-		if strings.HasPrefix(string(reason), "ssh.kex.") {
+		if strings.HasPrefix(string(reason), string(catalog.ReasonGroupSSHKEX)) {
 			match = sshchecks.KEXMatches(reason, value)
-		} else if strings.HasPrefix(string(reason), "ssh.hostkeys.") {
+		} else if strings.HasPrefix(string(reason), string(catalog.ReasonGroupSSHHostkeys)) {
 			match = sshchecks.HostKeyMatches(reason, value)
 		}
 		if match {
@@ -636,17 +674,17 @@ func keepNames(values []string, names ...string) []string {
 }
 
 func interimResults(observed map[string]any) string {
-	rejected := observedStrings(observed["rejectedAlone"])
-	accepted := observedStrings(observed["classicalAcceptedAlone"])
+	rejected := observedStrings(observed[string(catalog.EvidenceRejectedAlone)])
+	accepted := observedStrings(observed[string(catalog.EvidenceClassicalAcceptedAlone)])
 	values := make([]string, 0, 2)
 	for _, name := range []string{"P-384", "P-521"} {
-		result := "unknown"
+		result := ObservedUnknown
 		if containsName(rejected, name) {
-			result = "rejected"
+			result = ObservedRejected
 		} else if containsName(accepted, name) {
-			result = "accepted"
+			result = ObservedAccepted
 		}
-		values = append(values, name+": "+result)
+		values = append(values, name+": "+string(result))
 	}
 	return strings.Join(values, ", ")
 }
