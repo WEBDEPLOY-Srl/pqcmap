@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-package main
+package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"flag"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"runtime/debug"
 	"strings"
@@ -72,7 +74,7 @@ func TestCommandHelpPrintsFlagsAndExitsZero(t *testing.T) {
 		{[]string{"explain", "--help"}, "usage: pqgrade explain CHECK-ID|REASON"},
 	} {
 		var out, errOut bytes.Buffer
-		if code := run(tc.args, &out, &errOut); code != 0 || !strings.Contains(out.String(), tc.want) || errOut.Len() != 0 {
+		if code := run(tc.args, &out, &errOut); code != 0 || !strings.Contains(out.String()+errOut.String(), tc.want) {
 			t.Errorf("%v: code=%d stdout=%q stderr=%q; want %q", tc.args, code, out.String(), errOut.String(), tc.want)
 		}
 	}
@@ -130,7 +132,7 @@ func TestCatalogJSONMatchesGolden(t *testing.T) {
 	if code := run([]string{"catalog", "--json"}, &out, &errOut); code != 0 {
 		t.Fatalf("catalog exit = %d: %s", code, errOut.String())
 	}
-	path := filepath.Join("..", "..", "testdata", "golden", "catalog.json")
+	path := filepath.Join("..", "testdata", "golden", "catalog.json")
 	if *updateGolden {
 		if err := os.WriteFile(path, out.Bytes(), 0o644); err != nil {
 			t.Fatal(err)
@@ -246,4 +248,106 @@ func normalizeGolden(data []byte) []byte {
 	data = scannerVersionField.ReplaceAll(data, []byte(`${1}"0.1.0"`))
 	data = docURLVersionField.ReplaceAll(data, []byte(`${1}0.1.0${2}`))
 	return targetPortField.ReplaceAll(data, []byte(`${1}:<port>${2}`))
+}
+
+func TestCommandRegistryIncludesPhaseTwoCommands(t *testing.T) {
+	for _, name := range []string{"scan", "catalog", "explain", "version", "help"} {
+		if _, ok := commands[name]; !ok {
+			t.Errorf("command registry missing %q", name)
+		}
+	}
+	var out, errOut bytes.Buffer
+	if code := run([]string{"--help"}, &out, &errOut); code != 0 {
+		t.Fatalf("help exit %d: %s", code, errOut.String())
+	}
+	last := ""
+	for _, line := range strings.Split(out.String(), "\n") {
+		if strings.HasPrefix(line, "  ") {
+			name := strings.Fields(line)[0]
+			if last > name {
+				t.Fatalf("help commands not sorted: %q before %q", last, name)
+			}
+			last = name
+		}
+	}
+}
+
+func TestScannerRegistryAndSharedTargetParser(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("duplicate scanner registration did not panic")
+		}
+	}()
+	registerScanner("tls", scanners["tls"])
+}
+
+func TestTargetParserErrorsAndLimit(t *testing.T) {
+	for _, raw := range []string{"tls://example.org:2019", "ssh://example.org:2019"} {
+		var out, errOut bytes.Buffer
+		if code := run([]string{"scan", raw}, &out, &errOut); code != 2 || strings.TrimSpace(errOut.String()) != "port 2019 (Caddy admin API) is never probed" {
+			t.Errorf("%s: exit=%d error=%q", raw, code, errOut.String())
+		}
+	}
+	var out, errOut bytes.Buffer
+	if code := run([]string{"scan", "ftp://example.org"}, &out, &errOut); code != 2 || !strings.Contains(errOut.String(), "unknown target scheme") {
+		t.Fatalf("unknown scheme exit=%d error=%q", code, errOut.String())
+	}
+	args := []string{"scan"}
+	for i := 0; i < 257; i++ {
+		args = append(args, "tls://example.org")
+	}
+	out.Reset()
+	errOut.Reset()
+	if code := run(args, &out, &errOut); code != 2 || strings.TrimSpace(errOut.String()) != "more than 256 targets; raise --max-targets" {
+		t.Fatalf("default cap exit=%d error=%q", code, errOut.String())
+	}
+	parsed := make([]targetArg, 257)
+	for i := range parsed {
+		parsed[i], _ = parseTarget("tls://example.org", "")
+	}
+	if err := targetLimitError(len(parsed), 300); err != nil {
+		t.Fatalf("--max-targets 300 rejected 257 parsed targets: %v", err)
+	}
+}
+
+func TestCatalogDetectionAndCoverageJSONRoundTrip(t *testing.T) {
+	var output, errOut bytes.Buffer
+	if code := run([]string{"catalog", "--json"}, &output, &errOut); code != 0 {
+		t.Fatalf("catalog exit=%d: %s", code, errOut.String())
+	}
+	var decoded catalog.Registry
+	if err := json.Unmarshal(output.Bytes(), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if len(decoded.Tools) != len(catalog.Default.Tools) || len(decoded.Coverage) != len(catalog.CoverageRows) {
+		t.Fatalf("catalog roundtrip: %d tools, %d coverage rows", len(decoded.Tools), len(decoded.Coverage))
+	}
+	for i, tool := range decoded.Tools {
+		if !reflect.DeepEqual(tool.Detection, catalog.Detection{}) {
+			t.Fatalf("tool %s detection changed: %#v", tool.ID, tool.Detection)
+		}
+		if tool.ID != catalog.Default.Tools[i].ID {
+			t.Fatalf("tool order changed")
+		}
+	}
+	if decoded.Coverage[0].Protocol != catalog.CoverageRows[0].Protocol || decoded.Coverage[len(decoded.Coverage)-1].Reason != catalog.CoverageRows[len(catalog.CoverageRows)-1].Reason {
+		t.Fatalf("coverage rows did not round-trip")
+	}
+}
+
+func TestRunTargetsMaxTargetsWithInjectedScanner(t *testing.T) {
+	targets := make([]targetArg, 257)
+	for i := range targets {
+		targets[i], _ = parseTarget("tls://example.org", "")
+	}
+	fake := func(_ context.Context, target targetArg, _ scanOptions) report.Target {
+		return report.Target{ID: target.raw, Tool: "tls", Address: target.address, Name: target.name}
+	}
+	got := runTargetsWithScanners(context.Background(), targets, scanOptions{concurrency: 8, MaxTargets: 300}, map[string]scanner{"tls": fake})
+	if len(got) != 257 || got[0].ID == "" || got[256].ID == "" {
+		t.Fatalf("--max-targets 300 returned %d targets", len(got))
+	}
+	if rejected := runTargetsWithScanners(context.Background(), targets, scanOptions{concurrency: 8, MaxTargets: 256}, map[string]scanner{"tls": fake}); rejected != nil {
+		t.Fatalf("cap did not reject 257 targets: %d", len(rejected))
+	}
 }

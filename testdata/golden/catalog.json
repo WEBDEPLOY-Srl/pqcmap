@@ -2,6 +2,18 @@
   "tools": [
     {
       "id": "tls",
+      "detection": {
+        "scheme": "",
+        "ports": null,
+        "banners": null,
+        "tls": false,
+        "starttls": "",
+        "configFiles": null,
+        "rootOnly": null,
+        "roots": null,
+        "packages": null,
+        "binaries": null
+      },
       "name": "TLS",
       "kind": "tls",
       "checks": [
@@ -403,6 +415,18 @@
     },
     {
       "id": "ssh",
+      "detection": {
+        "scheme": "",
+        "ports": null,
+        "banners": null,
+        "tls": false,
+        "starttls": "",
+        "configFiles": null,
+        "rootOnly": null,
+        "roots": null,
+        "packages": null,
+        "binaries": null
+      },
       "name": "SSH",
       "kind": "ssh",
       "checks": [
@@ -734,6 +758,99 @@
           ]
         }
       ]
+    }
+  ],
+  "coverage": [
+    {
+      "protocol": "ldaps",
+      "ports": [
+        636
+      ],
+      "transport": "tcp",
+      "reason": "no_tool"
+    },
+    {
+      "protocol": "mqtt-tls",
+      "ports": [
+        8883
+      ],
+      "transport": "tcp",
+      "reason": "no_tool"
+    },
+    {
+      "protocol": "dns-over-tls",
+      "ports": [
+        853
+      ],
+      "transport": "tcp",
+      "reason": "no_tool"
+    },
+    {
+      "protocol": "postgresql-tls",
+      "ports": [
+        5432
+      ],
+      "transport": "tcp",
+      "reason": "no_tool"
+    },
+    {
+      "protocol": "mysql-tls",
+      "ports": [
+        3306
+      ],
+      "transport": "tcp",
+      "reason": "no_tool"
+    },
+    {
+      "protocol": "ipsec-ike",
+      "ports": [
+        500,
+        4500
+      ],
+      "transport": "udp",
+      "reason": "no_tool"
+    },
+    {
+      "protocol": "openvpn",
+      "ports": [
+        1194
+      ],
+      "transport": "tcp+udp",
+      "reason": "no_tool"
+    },
+    {
+      "protocol": "quic-http3",
+      "ports": [
+        443
+      ],
+      "transport": "udp",
+      "reason": "no_tool"
+    },
+    {
+      "protocol": "pop3-stls",
+      "ports": [
+        110
+      ],
+      "transport": "tcp",
+      "reason": "no_tool"
+    },
+    {
+      "protocol": "dnssec",
+      "ports": [],
+      "transport": "dns",
+      "reason": "phase_3"
+    },
+    {
+      "protocol": "dkim",
+      "ports": [],
+      "transport": "dns",
+      "reason": "phase_3"
+    },
+    {
+      "protocol": "haproxy-config",
+      "ports": [],
+      "transport": "file",
+      "reason": "no_tool"
     }
   ]
 }

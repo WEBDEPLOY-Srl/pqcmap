@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-package main
+package cli
 
 import (
 	"bufio"
@@ -322,7 +322,7 @@ func mapOutcomes(base, overrides map[catalog.Reason]catalog.Outcome) map[catalog
 func writeOrCompareIntegrationGolden(t *testing.T, name string, output []byte) {
 	t.Helper()
 	actual := normalizeGolden(output)
-	path := filepath.Join("..", "..", "testdata", "golden", name)
+	path := filepath.Join("..", "testdata", "golden", name)
 	if *updateGolden {
 		if err := os.WriteFile(path, actual, 0o644); err != nil {
 			t.Fatal(err)

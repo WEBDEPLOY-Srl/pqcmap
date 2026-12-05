@@ -62,8 +62,10 @@ type Finding struct {
 	DocURL   string          `json:"docUrl"`
 }
 type Observations struct {
-	TLS any `json:"tls"`
-	SSH any `json:"ssh"`
+	TLS      any `json:"tls"`
+	SSH      any `json:"ssh"`
+	STARTTLS any `json:"starttls,omitempty"`
+	Local    any `json:"local,omitempty"`
 }
 type Target struct {
 	ID           string          `json:"id"`
@@ -71,13 +73,110 @@ type Target struct {
 	Address      string          `json:"address"`
 	Name         string          `json:"name"`
 	Host         *string         `json:"host"`
+	Source       string          `json:"source,omitempty"`
 	Verdict      catalog.Outcome `json:"verdict"`
 	Findings     []Finding       `json:"findings"`
 	Observations Observations    `json:"observations"`
 	Errors       []Error         `json:"errors"`
 	DurationMS   int64           `json:"durationMs"`
 }
+type Mode string
+type Privilege string
+type UncheckedReason string
+
+const (
+	ModeScan         Mode      = "scan"
+	ModeCheck        Mode      = "check"
+	ModeDiscover     Mode      = "discover"
+	PrivilegeDefault Privilege = "default"
+	PrivilegeRoot    Privilege = "root"
+)
+
+const (
+	UncheckedUnknownProtocol           UncheckedReason = "unknown_protocol"
+	UncheckedPlaintextOrUnknown        UncheckedReason = "plaintext_or_unknown"
+	UncheckedSniffInconclusive         UncheckedReason = "sniff_inconclusive"
+	UncheckedTLSNameUnknown            UncheckedReason = "tls_name_unknown"
+	UncheckedUDPNotProbeable           UncheckedReason = "udp_not_probeable"
+	UncheckedRootRequired              UncheckedReason = "root_required"
+	UncheckedNoTool                    UncheckedReason = "no_tool"
+	UncheckedUnreachable               UncheckedReason = "unreachable"
+	UncheckedSymlinkEscape             UncheckedReason = "symlink_escape"
+	UncheckedPathOutsideRoots          UncheckedReason = "path_outside_roots"
+	UncheckedNotRegularFile            UncheckedReason = "not_regular_file"
+	UncheckedForeignKeyring            UncheckedReason = "foreign_keyring"
+	UncheckedTruncated                 UncheckedReason = "truncated"
+	UncheckedUnsupportedPackageManager UncheckedReason = "unsupported_package_manager"
+	UncheckedUnsupportedPlatform       UncheckedReason = "unsupported_platform"
+)
+
+type Inventory struct {
+	Hostname string     `json:"hostname,omitempty"`
+	Platform string     `json:"platform,omitempty"`
+	Sockets  []Socket   `json:"sockets,omitempty"`
+	Names    Names      `json:"names,omitempty"`
+	Files    []File     `json:"files,omitempty"`
+	Software []Software `json:"software,omitempty"`
+}
+type Socket struct {
+	Proto        string   `json:"proto"`
+	Bind         string   `json:"bind"`
+	Port         int      `json:"port"`
+	Scope        string   `json:"scope"`
+	UID          int      `json:"uid"`
+	Process      *string  `json:"process"`
+	NetNS        string   `json:"netns"`
+	Identified   string   `json:"identified"`
+	Hint         *string  `json:"hint"`
+	BannerPrefix string   `json:"bannerPrefix,omitempty"`
+	Targets      []string `json:"targets,omitempty"`
+}
+type Names struct {
+	Sources []string `json:"sources,omitempty"`
+	Count   int      `json:"count,omitempty"`
+}
+type File struct {
+	Path     string `json:"path"`
+	Tool     string `json:"tool"`
+	Readable bool   `json:"readable"`
+	Resolved string `json:"resolved,omitempty"`
+}
+type Software struct {
+	Package string `json:"package"`
+	Version string `json:"version"`
+	Source  string `json:"source"`
+	Hint    string `json:"hint"`
+}
+type Unchecked struct {
+	Kind    string          `json:"kind"`
+	Subject string          `json:"subject"`
+	Reason  UncheckedReason `json:"reason"`
+	Detail  string          `json:"detail"`
+}
+type Coverage struct {
+	SourcesExamined       []string           `json:"sourcesExamined"`
+	SourcesSkipped        []CoverageSkipped  `json:"sourcesSkipped"`
+	ProtocolsSupported    []string           `json:"protocolsSupported"`
+	ProtocolsNotSupported []CoverageProtocol `json:"protocolsNotSupported"`
+	Notes                 []string           `json:"notes"`
+}
+type CoverageSkipped struct {
+	Source string `json:"source"`
+	Reason string `json:"reason"`
+}
+type CoverageProtocol struct {
+	Protocol  string `json:"protocol"`
+	Ports     []int  `json:"ports"`
+	Transport string `json:"transport"`
+	Reason    string `json:"reason"`
+}
+
 type Report struct {
+	Mode          Mode            `json:"mode,omitempty"`
+	Privilege     Privilege       `json:"privilege,omitempty"`
+	Inventory     *Inventory      `json:"inventory,omitempty"`
+	Unchecked     []Unchecked     `json:"unchecked,omitempty"`
+	Coverage      *Coverage       `json:"coverage,omitempty"`
 	SchemaVersion string          `json:"schemaVersion"`
 	Scanner       Scanner         `json:"scanner"`
 	Profile       catalog.Profile `json:"profile"`

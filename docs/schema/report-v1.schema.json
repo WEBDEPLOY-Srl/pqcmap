@@ -4,57 +4,748 @@
   "title": "pqgrade report v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "scanner", "profile", "generatedAt", "targets", "summary"],
+  "required": [
+    "schemaVersion",
+    "scanner",
+    "profile",
+    "generatedAt",
+    "targets",
+    "summary"
+  ],
   "properties": {
-    "schemaVersion": {"const": "pqgrade-report/v1"},
-    "scanner": {
-      "type": "object", "additionalProperties": false,
-      "required": ["name", "version", "commit", "catalogVersion"],
-      "properties": {"name": {"const": "pqgrade"}, "version": {"type": "string"}, "commit": {"type": "string"}, "catalogVersion": {"type": "string"}}
+    "schemaVersion": {
+      "const": "pqgrade-report/v1"
     },
-    "profile": {"enum": ["pragmatic", "cnsa"]},
-    "generatedAt": {"type": "string", "format": "date-time"},
-    "targets": {"type": "array", "items": {"$ref": "#/$defs/target"}},
+    "scanner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "commit",
+        "catalogVersion"
+      ],
+      "properties": {
+        "name": {
+          "const": "pqgrade"
+        },
+        "version": {
+          "type": "string"
+        },
+        "commit": {
+          "type": "string"
+        },
+        "catalogVersion": {
+          "type": "string"
+        }
+      }
+    },
+    "profile": {
+      "enum": [
+        "pragmatic",
+        "cnsa"
+      ]
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/target"
+      }
+    },
     "summary": {
-      "type": "object", "additionalProperties": false,
-      "required": ["targets", "pass", "warn", "fail", "error"],
-      "properties": {"targets": {"type": "integer", "minimum": 0}, "pass": {"type": "integer", "minimum": 0}, "warn": {"type": "integer", "minimum": 0}, "fail": {"type": "integer", "minimum": 0}, "error": {"type": "integer", "minimum": 0}}
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "targets",
+        "pass",
+        "warn",
+        "fail",
+        "error"
+      ],
+      "properties": {
+        "targets": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pass": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "warn": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fail": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "mode": {
+      "enum": [
+        "scan",
+        "check",
+        "discover"
+      ]
+    },
+    "privilege": {
+      "enum": [
+        "default",
+        "root"
+      ]
+    },
+    "inventory": {
+      "$ref": "#/$defs/inventory"
+    },
+    "unchecked": {
+      "type": "array",
+      "maxItems": 501,
+      "items": {
+        "$ref": "#/$defs/unchecked"
+      }
+    },
+    "coverage": {
+      "$ref": "#/$defs/coverage"
     }
   },
   "$defs": {
     "finding": {
-      "type": "object", "additionalProperties": false,
-      "required": ["check", "reason", "outcome", "title", "observed", "docUrl"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "check",
+        "reason",
+        "outcome",
+        "title",
+        "observed",
+        "docUrl"
+      ],
       "properties": {
-        "check": {"type": "string"}, "reason": {"type": "string"},
-        "outcome": {"enum": ["pass", "warn", "fail", "info", "skipped", "error"]},
-        "anchor": {"type": "string"}, "title": {"type": "string", "maxLength": 256},
-        "observed": {"type": "object"}, "docUrl": {"type": "string", "format": "uri"}
+        "check": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "pass",
+            "warn",
+            "fail",
+            "info",
+            "skipped",
+            "error"
+          ]
+        },
+        "anchor": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "observed": {
+          "type": "object"
+        },
+        "docUrl": {
+          "type": "string",
+          "format": "uri"
+        }
       }
     },
     "error": {
-      "type": "object", "additionalProperties": false,
-      "required": ["stage", "code", "message"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage",
+        "code",
+        "message"
+      ],
       "properties": {
-        "stage": {"type": "string"},
-        "code": {"enum": ["dns", "connect_refused", "timeout", "tls_alert", "sni_rejected", "protocol", "banner_invalid", "kexinit_invalid"]},
-        "message": {"type": "string", "maxLength": 256}
+        "stage": {
+          "type": "string"
+        },
+        "code": {
+          "enum": [
+            "dns",
+            "connect_refused",
+            "timeout",
+            "tls_alert",
+            "sni_rejected",
+            "protocol",
+            "banner_invalid",
+            "kexinit_invalid",
+            "permission_denied",
+            "parse_error",
+            "exec_failed",
+            "not_found",
+            "unsupported"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 256
+        }
       }
     },
     "target": {
-      "type": "object", "additionalProperties": false,
-      "required": ["id", "tool", "address", "name", "host", "verdict", "findings", "observations", "errors", "durationMs"],
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "tool",
+        "address",
+        "name",
+        "host",
+        "verdict",
+        "findings",
+        "observations",
+        "errors",
+        "durationMs"
+      ],
       "properties": {
-        "id": {"type": "string"}, "tool": {"enum": ["tls", "ssh"]}, "address": {"type": "string"},
-        "name": {"type": "string"}, "host": {"type": ["string", "null"]},
-        "verdict": {"enum": ["pass", "warn", "fail", "error"]},
-        "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
-        "observations": {
-          "type": "object", "additionalProperties": false, "required": ["tls", "ssh"],
-          "properties": {"tls": {"type": ["object", "null"]}, "ssh": {"type": ["object", "null"]}}
+        "id": {
+          "type": "string"
         },
-        "errors": {"type": "array", "items": {"$ref": "#/$defs/error"}},
-        "durationMs": {"type": "integer", "minimum": 0}
+        "tool": {
+          "enum": [
+            "tls",
+            "ssh",
+            "smtp-starttls",
+            "imap-starttls",
+            "sshd-config",
+            "wireguard-config",
+            "caddyfile",
+            "gnupg-keyring",
+            "x509-file",
+            "jwks-file"
+          ]
+        },
+        "address": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "host": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "verdict": {
+          "enum": [
+            "pass",
+            "warn",
+            "fail",
+            "error"
+          ]
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finding"
+          }
+        },
+        "observations": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tls",
+            "ssh"
+          ],
+          "properties": {
+            "tls": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "ssh": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "starttls": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": false,
+              "required": [
+                "greeting",
+                "starttlsOffered",
+                "tls"
+              ],
+              "properties": {
+                "greeting": {
+                  "type": "string",
+                  "maxLength": 1024
+                },
+                "ehloExtensions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 128
+                  }
+                },
+                "capabilities": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 128
+                  }
+                },
+                "starttlsOffered": {
+                  "type": "boolean"
+                },
+                "tls": {
+                  "type": "object"
+                }
+              },
+              "oneOf": [
+                {
+                  "required": [
+                    "ehloExtensions"
+                  ]
+                },
+                {
+                  "required": [
+                    "capabilities"
+                  ]
+                }
+              ]
+            },
+            "local": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/error"
+          }
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source": {
+          "enum": [
+            "argument",
+            "targets-file",
+            "discovery",
+            "nmap"
+          ]
+        }
+      }
+    },
+    "coverageSource": {
+      "enum": [
+        "proc-net-tcp",
+        "proc-net-udp",
+        "sniff-tcp",
+        "process-map",
+        "netns",
+        "caddyfile",
+        "caddy-json",
+        "nginx",
+        "postfix",
+        "certificate-sans",
+        "hostname",
+        "dpkg",
+        "pacman",
+        "ssh-hostkeys-pub",
+        "sshd-config",
+        "wireguard-config",
+        "gnupg-keyring",
+        "letsencrypt",
+        "ssl-private",
+        "caddy-data",
+        "nmap-xml"
+      ]
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourcesExamined",
+        "sourcesSkipped",
+        "protocolsSupported",
+        "protocolsNotSupported",
+        "notes"
+      ],
+      "properties": {
+        "sourcesExamined": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/coverageSource"
+          }
+        },
+        "sourcesSkipped": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "reason"
+            ],
+            "properties": {
+              "source": {
+                "$ref": "#/$defs/coverageSource"
+              },
+              "reason": {
+                "enum": [
+                  "root_required",
+                  "unsupported_platform",
+                  "unsupported_package_manager",
+                  "not_present",
+                  "disabled_by_flag",
+                  "foreign_keyring"
+                ]
+              }
+            }
+          }
+        },
+        "protocolsSupported": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "tls",
+              "ssh",
+              "smtp-starttls",
+              "imap-starttls"
+            ]
+          }
+        },
+        "protocolsNotSupported": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "protocol",
+              "ports",
+              "transport",
+              "reason"
+            ],
+            "properties": {
+              "protocol": {
+                "enum": [
+                  "ldaps",
+                  "mqtt-tls",
+                  "dns-over-tls",
+                  "postgresql-tls",
+                  "mysql-tls",
+                  "ipsec-ike",
+                  "openvpn",
+                  "quic-http3",
+                  "pop3-stls",
+                  "dnssec",
+                  "dkim",
+                  "haproxy-config"
+                ]
+              },
+              "ports": {
+                "type": "array",
+                "maxItems": 4,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                }
+              },
+              "transport": {
+                "enum": [
+                  "tcp",
+                  "udp",
+                  "tcp+udp",
+                  "dns",
+                  "file"
+                ]
+              },
+              "reason": {
+                "enum": [
+                  "no_tool",
+                  "phase_3"
+                ]
+              }
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "unchecked": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "subject",
+        "reason",
+        "detail"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "socket",
+            "file",
+            "name",
+            "udp",
+            "platform",
+            "package",
+            "unchecked"
+          ]
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reason": {
+          "enum": [
+            "unknown_protocol",
+            "plaintext_or_unknown",
+            "sniff_inconclusive",
+            "tls_name_unknown",
+            "udp_not_probeable",
+            "root_required",
+            "no_tool",
+            "unreachable",
+            "symlink_escape",
+            "path_outside_roots",
+            "not_regular_file",
+            "foreign_keyring",
+            "truncated",
+            "unsupported_package_manager",
+            "unsupported_platform"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 256
+        }
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hostname": {
+          "type": "string",
+          "maxLength": 253
+        },
+        "platform": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "sockets": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "proto",
+              "bind",
+              "port",
+              "scope",
+              "uid",
+              "process",
+              "netns",
+              "identified",
+              "hint",
+              "targets"
+            ],
+            "properties": {
+              "proto": {
+                "enum": [
+                  "tcp",
+                  "udp"
+                ]
+              },
+              "bind": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "scope": {
+                "enum": [
+                  "loopback",
+                  "link_local",
+                  "private",
+                  "reserved",
+                  "public"
+                ]
+              },
+              "uid": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "process": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 128
+              },
+              "netns": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "identified": {
+                "enum": [
+                  "tls",
+                  "ssh",
+                  "smtp",
+                  "imap",
+                  "pop3",
+                  "unknown",
+                  "skipped",
+                  "excluded"
+                ]
+              },
+              "hint": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 128
+              },
+              "bannerPrefix": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "targets": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "string",
+                  "maxLength": 256
+                }
+              }
+            }
+          }
+        },
+        "names": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sources": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "flag",
+                  "caddyfile",
+                  "caddy-json",
+                  "nginx",
+                  "postfix",
+                  "certificate-sans",
+                  "hostname"
+                ]
+              }
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "files": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "tool",
+              "readable"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "maxLength": 4096
+              },
+              "tool": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "readable": {
+                "type": "boolean"
+              },
+              "resolved": {
+                "type": "string",
+                "maxLength": 4096
+              }
+            }
+          }
+        },
+        "software": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "package",
+              "version",
+              "source",
+              "hint"
+            ],
+            "properties": {
+              "package": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "version": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "source": {
+                "enum": [
+                  "dpkg",
+                  "pacman"
+                ]
+              },
+              "hint": {
+                "type": "string",
+                "maxLength": 128
+              }
+            }
+          }
+        }
       }
     }
   }

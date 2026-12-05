@@ -250,3 +250,21 @@ func otherProfile(profile catalog.Profile) catalog.Profile {
 	}
 	return catalog.Pragmatic
 }
+
+func TestRegisterDuplicateToolIDPanics(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("Register accepted duplicate tool id")
+		}
+	}()
+	catalog.Register(catalog.Tool{ID: "tls"})
+}
+
+func TestReasonForRestrictsLookupToTool(t *testing.T) {
+	if _, ok := catalog.ReasonFor("tls", "tls.groups.default_hybrid"); !ok {
+		t.Fatal("tool reason missing")
+	}
+	if _, ok := catalog.ReasonFor("ssh", "tls.groups.default_hybrid"); ok {
+		t.Fatal("reason escaped its tool")
+	}
+}

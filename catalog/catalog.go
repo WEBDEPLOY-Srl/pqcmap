@@ -23,6 +23,8 @@ const (
 	Error          Outcome = "error"
 	KindTLS        Kind    = "tls"
 	KindSSH        Kind    = "ssh"
+	KindSTARTTLS   Kind    = "starttls"
+	KindLocal      Kind    = "local"
 	CatalogVersion         = "2026.12"
 )
 
@@ -41,10 +43,11 @@ type Check struct {
 	Run      func(Observations) []Finding `json:"-"`
 }
 type Tool struct {
-	ID     ToolID  `json:"id"`
-	Name   string  `json:"name"`
-	Kind   Kind    `json:"kind"`
-	Checks []Check `json:"checks"`
+	ID        ToolID    `json:"id"`
+	Detection Detection `json:"detection"`
+	Name      string    `json:"name"`
+	Kind      Kind      `json:"kind"`
+	Checks    []Check   `json:"checks"`
 }
 type Finding struct {
 	Check    CheckID        `json:"check"`
@@ -52,7 +55,8 @@ type Finding struct {
 	Observed map[string]any `json:"observed"`
 }
 type Registry struct {
-	Tools []Tool `json:"tools"`
+	Tools    []Tool     `json:"tools"`
+	Coverage []Coverage `json:"coverage"`
 }
 
 func spec(code, summary, po, pa, co, ca string) ReasonSpec {
@@ -146,10 +150,20 @@ var sshVersion = check("ssh.version", "SSH server version banner", []int{5},
 
 // Default contains catalog metadata. Import package checks to bind the Run functions;
 // importing catalog alone keeps the registry metadata-only.
-var Default = Registry{Tools: []Tool{
-	{ID: "tls", Name: "TLS", Kind: KindTLS, Checks: []Check{tlsGroups, tlsVersions, tlsCert}},
-	{ID: "ssh", Name: "SSH", Kind: KindSSH, Checks: []Check{sshKex, sshHost, sshVersion}},
-}}
+var Default = Registry{Coverage: CoverageRows}
+var registeredTools = map[ToolID]bool{}
+
+func Register(tool Tool) {
+	if registeredTools[tool.ID] {
+		panic("duplicate tool id: " + string(tool.ID))
+	}
+	registeredTools[tool.ID] = true
+	Default.Tools = append(Default.Tools, tool)
+}
+func init() {
+	Register(Tool{ID: "tls", Name: "TLS", Kind: KindTLS, Checks: []Check{tlsGroups, tlsVersions, tlsCert}})
+	Register(Tool{ID: "ssh", Name: "SSH", Kind: KindSSH, Checks: []Check{sshKex, sshHost, sshVersion}})
+}
 
 func AllReasons() map[Reason]ReasonSpec {
 	out := map[Reason]ReasonSpec{}
@@ -183,6 +197,20 @@ func ReasonByCode(code string) (Check, ReasonSpec, bool) {
 		}
 	}
 	return Check{}, ReasonSpec{}, false
+}
+func ReasonFor(tool ToolID, code string) (ReasonSpec, bool) {
+	for _, t := range Default.Tools {
+		if t.ID == tool {
+			for _, c := range t.Checks {
+				for _, r := range c.Reasons {
+					if string(r.Code) == code {
+						return r, true
+					}
+				}
+			}
+		}
+	}
+	return ReasonSpec{}, false
 }
 func SortedTools() []Tool {
 	out := append([]Tool(nil), Default.Tools...)
