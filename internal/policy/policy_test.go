@@ -128,6 +128,8 @@ var allowedFileOpenPaths = map[string]bool{
 	"discover/sockets_linux.go": true,
 	"discover/privilege.go":     true,
 	"cli/reportfile.go":         true,
+	// Operator-named input files (targets list, stored report, nmap XML): final-component O_NOFOLLOW, fstat regular, size cap; not discovered data.
+	"cli/input.go": true,
 }
 
 func checkExecPolicy(path string, source []byte) []string {
@@ -272,7 +274,7 @@ func checkSyscallPolicy(sourcePath string, source []byte) []string {
 			return true
 		}
 		switch sel.Sel.Name {
-		case "Open", "Openat", "Readlinkat":
+		case "Open", "Openat", "Readlinkat", "Syscall", "Syscall6", "RawSyscall", "RawSyscall6":
 			if !allowed {
 				violations = append(violations, "syscall-path-operation-outside-discover-paths")
 			}
@@ -450,9 +452,9 @@ func TestExecAndOpenPolicyRejectPlantedViolations(t *testing.T) {
 }
 
 func TestSyscallPathPolicyRejectsPlantedViolations(t *testing.T) {
-	planted := []byte("package bad\nimport \"syscall\"\nfunc f() { syscall.Open(\"x\", 0, 0); syscall.Openat(0, \"x\", 0, 0); syscall.Readlinkat(0, \"x\", nil) }\n")
-	if got := checkSyscallPolicy("discover/planted.go", planted); len(got) != 3 {
-		t.Fatalf("syscall rule caught %d planted violations, want 3: %v", len(got), got)
+	planted := []byte("package bad\nimport \"syscall\"\nfunc f() { syscall.Open(\"x\", 0, 0); syscall.Openat(0, \"x\", 0, 0); syscall.Readlinkat(0, \"x\", nil); syscall.Syscall(0, 0, 0, 0); syscall.Syscall6(0, 0, 0, 0, 0, 0, 0); syscall.RawSyscall(0, 0, 0, 0); syscall.RawSyscall6(0, 0, 0, 0, 0, 0, 0) }\n")
+	if got := checkSyscallPolicy("discover/planted.go", planted); len(got) != 7 {
+		t.Fatalf("syscall rule caught %d planted violations, want 7: %v", len(got), got)
 	}
 	if got := checkSyscallPolicy("discover/paths_linux.go", planted); len(got) != 0 {
 		t.Fatalf("syscall rule rejected paths implementation: %v", got)
@@ -476,9 +478,9 @@ func TestPolicyRejectsMethodValuesNewOpenAPIsAndExecCommandLiterals(t *testing.T
 	if got := checkOpenPolicy("local/planted.go", openSource); len(got) != 5 {
 		t.Fatalf("os method and path APIs caught %d violations, want 5: %v", len(got), got)
 	}
-	syscallSource := []byte("package bad\nimport sc \"syscall\"\nfunc f() { _ = sc.Open; _ = sc.Openat; _ = sc.Readlinkat }\n")
-	if got := checkSyscallPolicy("discover/planted.go", syscallSource); len(got) != 3 {
-		t.Fatalf("syscall method values caught %d violations, want 3: %v", len(got), got)
+	syscallSource := []byte("package bad\nimport sc \"syscall\"\nfunc f() { _ = sc.Open; _ = sc.Openat; _ = sc.Readlinkat; _ = sc.Syscall; _ = sc.Syscall6; _ = sc.RawSyscall; _ = sc.RawSyscall6 }\n")
+	if got := checkSyscallPolicy("discover/planted.go", syscallSource); len(got) != 7 {
+		t.Fatalf("syscall method values caught %d violations, want 7: %v", len(got), got)
 	}
 	execSource := []byte("package bad\nimport \"os/exec\"\nfunc f() { _ = exec.Cmd{Path: \"tool\"} }\n")
 	if got := checkExecPolicy("local/planted.go", execSource); len(got) != 1 || got[0] != "exec-command-composite" {
