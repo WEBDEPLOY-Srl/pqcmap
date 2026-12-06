@@ -168,31 +168,47 @@ func (o *Options) skipped(port int) bool {
 	return false
 }
 
-// nameSet keeps names per port in insertion order without duplicates.
+// nameKey identifies one name on one port.
+type nameKey struct {
+	port int
+	name string
+}
+
+// nameSet keeps at most max names per port in insertion order. Duplicates
+// are found through a map keyed by (port, name); distinct names past the cap
+// are counted per port as omitted.
 type nameSet struct {
+	max     int
 	byPort  map[int][]names.Name
+	seen    map[nameKey]bool
+	omitted map[int]int
 	sources []report.NameSource
 	all     map[string]bool
 }
 
-func newNameSet() *nameSet {
-	return &nameSet{byPort: map[int][]names.Name{}, all: map[string]bool{}}
+func newNameSet(max int) *nameSet {
+	return &nameSet{max: max, byPort: map[int][]names.Name{}, seen: map[nameKey]bool{}, omitted: map[int]int{}, all: map[string]bool{}}
 }
 
 func (s *nameSet) add(n names.Name) {
-	for _, have := range s.byPort[n.Port] {
-		if have.Name == n.Name {
-			return
-		}
+	k := nameKey{n.Port, n.Name}
+	if s.seen[k] {
+		return
+	}
+	s.seen[k] = true
+	s.all[n.Name] = true
+	found := false
+	for _, src := range s.sources {
+		found = found || src == n.Source
+	}
+	if !found {
+		s.sources = append(s.sources, n.Source)
+	}
+	if len(s.byPort[n.Port]) >= s.max {
+		s.omitted[n.Port]++
+		return
 	}
 	s.byPort[n.Port] = append(s.byPort[n.Port], n)
-	s.all[n.Name] = true
-	for _, src := range s.sources {
-		if src == n.Source {
-			return
-		}
-	}
-	s.sources = append(s.sources, n.Source)
 }
 
 func (s *nameSet) inventory() report.Names {
@@ -403,7 +419,7 @@ func Local(ctx context.Context, opt Options) Result {
 		sockets = sockets[:MaxSockets]
 	}
 
-	ns := newNameSet()
+	ns := newNameSet(opt.MaxNames)
 	for _, n := range opt.Names {
 		ns.add(n)
 	}
@@ -526,9 +542,8 @@ func Local(ctx context.Context, opt Options) Result {
 				perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedTLSNameUnknown, detail))
 				continue
 			}
-			if len(list) > opt.MaxNames {
-				perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindName, subject, report.UncheckedTruncated, omittedDetail(len(list)-opt.MaxNames)))
-				list = list[:opt.MaxNames]
+			if omitted := ns.omitted[s.Port]; omitted > 0 {
+				perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindName, subject, report.UncheckedTruncated, omittedDetail(omitted)))
 			}
 			for _, n := range list {
 				tb.add(Candidate{ID: TargetID(catalog.SchemeTLS, n.Name, s.Port), Scheme: catalog.SchemeTLS, SNI: n.Name, Dial: dial, Source: report.TargetSourceDiscovery, Host: hostLabel}, i)

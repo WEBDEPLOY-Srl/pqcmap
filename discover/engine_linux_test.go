@@ -735,3 +735,24 @@ func TestOmittedCaddyImportsAreReported(t *testing.T) {
 		t.Fatalf("unchecked %s", got)
 	}
 }
+
+func TestNameSetDedupAndCap(t *testing.T) {
+	ns := newNameSet(20)
+	start := time.Now()
+	for round := 0; round < 2; round++ {
+		for i := 0; i < 50000; i++ {
+			ns.add(names.Name{Name: fmt.Sprintf("n%05d.example.org", i), Port: 443, Source: report.NameSourceNginx})
+		}
+	}
+	ns.add(names.Name{Name: "n00000.example.org", Port: 8443, Source: report.NameSourceFlag})
+	if len(ns.byPort[443]) != 20 || ns.omitted[443] != 49980 || len(ns.byPort[8443]) != 1 || ns.omitted[8443] != 0 {
+		t.Fatalf("kept=%d omitted=%d", len(ns.byPort[443]), ns.omitted[443])
+	}
+	inv := ns.inventory()
+	if inv.Count != 50000 || fmt.Sprint(inv.Sources) != "[flag nginx]" {
+		t.Fatalf("inventory %+v", inv)
+	}
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Fatalf("100000 adds took %v", elapsed)
+	}
+}
