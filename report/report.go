@@ -75,6 +75,14 @@ type Observations struct {
 	STARTTLS *StartTLSObservation `json:"starttls,omitempty"`
 	Local    any                  `json:"local,omitempty"`
 }
+
+// MarshalJSON keeps local-audit evidence out of observations in report schema v1.
+func (observations Observations) MarshalJSON() ([]byte, error) {
+	type schemaV1Observations Observations
+	observations.Local = nil
+	return json.Marshal(schemaV1Observations(observations))
+}
+
 type StartTLSObservation struct {
 	Greeting        string    `json:"greeting"`
 	EHLOExtensions  *[]string `json:"ehloExtensions,omitempty"`

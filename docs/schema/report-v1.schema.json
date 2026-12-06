@@ -331,12 +331,9 @@
               ]
             },
             "local": {
-              "type": [
-                "object",
-                "null"
-              ],
+              "type": "null",
               "additionalProperties": false,
-              "$comment": "Local is closed until W2b audit shapes land; the integrator extends this schema before the 0.2.0 freeze."
+              "$comment": "Reserved; always null in report schema v1. Local-audit evidence is in findings[].observed."
             }
           }
         },

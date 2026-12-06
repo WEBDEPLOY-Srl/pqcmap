@@ -4,7 +4,7 @@ The `pqcmap-report/v1` schema is frozen at the 0.2.0 tag. After that tag, any fi
 
 `cli.version` and `cli.commit` hold the build metadata. Override them with `-ldflags "-X github.com/WEBDEPLOY-Srl/pqcmap/cli.version=0.2.0 -X github.com/WEBDEPLOY-Srl/pqcmap/cli.commit=<commit>"` when building the embedding binary.
 
-Local observations are closed until W2b audit shapes land; integrator extends before the 0.2.0 freeze. W1 must always emit `ehloExtensions` or `capabilities` arrays, including empty arrays.
+`observations.local` is reserved and always null in report schema v1; local-audit evidence is in `findings[].observed`. STARTTLS observations always emit `ehloExtensions` or `capabilities` arrays, including empty arrays.
 
 ## Target files
 

@@ -113,6 +113,47 @@ func TestGoldenReportsValidate(t *testing.T) {
 	}
 }
 
+func TestGoldenObservationsLocalNullOrAbsent(t *testing.T) {
+	files, err := filepath.Glob("../testdata/golden/*.json")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("golden fixtures: %v (%d files)", err, len(files))
+	}
+	for _, name := range files {
+		if filepath.Base(name) == "catalog.json" {
+			continue
+		}
+		t.Run(filepath.Base(name), func(t *testing.T) {
+			data, err := os.ReadFile(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var golden map[string]any
+			if err := json.Unmarshal(data, &golden); err != nil {
+				t.Fatal(err)
+			}
+			targets, ok := golden["targets"].([]any)
+			if !ok {
+				t.Fatalf("targets have type %T", golden["targets"])
+			}
+			for i, rawTarget := range targets {
+				target, ok := rawTarget.(map[string]any)
+				if !ok {
+					t.Errorf("targets[%d] have type %T", i, rawTarget)
+					continue
+				}
+				observations, ok := target["observations"].(map[string]any)
+				if !ok {
+					t.Errorf("targets[%d].observations have type %T", i, target["observations"])
+					continue
+				}
+				if local, exists := observations["local"]; exists && local != nil {
+					t.Errorf("targets[%d].observations.local = %T; want null or absent", i, local)
+				}
+			}
+		})
+	}
+}
+
 func TestPhaseTwoReportAdditionsValidate(t *testing.T) {
 	schemaBytes, err := os.ReadFile("../docs/schema/report-v1.schema.json")
 	if err != nil {
