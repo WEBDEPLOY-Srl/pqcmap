@@ -10,13 +10,13 @@ import (
 	"errors"
 	"io"
 	"net"
-	"net/netip"
 	"strconv"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 
+	"github.com/WEBDEPLOY-Srl/pqgrade/discover/names"
 	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
 	"github.com/WEBDEPLOY-Srl/pqgrade/report"
 )
@@ -36,7 +36,6 @@ const (
 	maxBannerBytes    = 512
 	maxSMTPLineBytes  = 1024
 	maxSMTPLines      = 64
-	maxSANs           = 1024
 	DefaultSniffWait  = 2 * time.Second
 	LocalMinInterval  = 250 * time.Millisecond
 	RemoteMinInterval = time.Second
@@ -327,47 +326,4 @@ func (s *Sniffer) sniffTLS(ctx context.Context, address, sni string) SniffResult
 	return SniffResult{Identified: report.IdentifiedUnknown, Reason: ReasonSniffInconclusive}
 }
 
-func sans(chain []*x509.Certificate) []string {
-	if len(chain) == 0 {
-		return nil
-	}
-	var out []string
-	seen := map[string]bool{}
-	for _, name := range chain[0].DNSNames {
-		clean, ok := CleanName(name)
-		if !ok || seen[clean] {
-			continue
-		}
-		seen[clean] = true
-		out = append(out, clean)
-		if len(out) >= maxSANs {
-			break
-		}
-	}
-	return out
-}
-
-// CleanName validates a DNS name for SNI use: lowercase letters, digits,
-// hyphens and dots, labels of 1 to 63 bytes, at most 253 bytes. Wildcards,
-// IP literals and localhost are rejected.
-func CleanName(raw string) (string, bool) {
-	name := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(raw)), ".")
-	if name == "" || len(name) > maxName || name == "localhost" || strings.HasSuffix(name, ".localhost") {
-		return "", false
-	}
-	if _, err := netip.ParseAddr(name); err == nil {
-		return "", false
-	}
-	for _, label := range strings.Split(name, ".") {
-		if len(label) == 0 || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
-			return "", false
-		}
-		for i := 0; i < len(label); i++ {
-			c := label[i]
-			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
-				return "", false
-			}
-		}
-	}
-	return name, true
-}
+func sans(chain []*x509.Certificate) []string { return names.CertificateSANs(chain) }

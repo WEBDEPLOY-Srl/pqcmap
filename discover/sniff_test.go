@@ -332,16 +332,3 @@ func TestSnifferPacesConnections(t *testing.T) {
 		}
 	}
 }
-
-func TestCleanName(t *testing.T) {
-	for raw, want := range map[string]string{"Example.ORG.": "example.org", "a-b.example.org": "a-b.example.org"} {
-		if got, ok := CleanName(raw); !ok || got != want {
-			t.Errorf("%q: %q %v", raw, got, ok)
-		}
-	}
-	for _, raw := range []string{"", "*.example.org", "localhost", "192.0.2.1", "::1", "-a.example.org", "a_b.example.org", strings.Repeat("a", 64) + ".example.org", "\xff.example.org", strings.Repeat("a.", 130) + "org"} {
-		if got, ok := CleanName(raw); ok {
-			t.Errorf("%q accepted as %q", raw, got)
-		}
-	}
-}
