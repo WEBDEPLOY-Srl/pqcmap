@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -259,6 +260,8 @@ type schemaProperty string
 const coverageProtocolField schemaProperty = "protocol"
 
 func TestCoverageRowsMatchReportSchemaEnums(t *testing.T) {
+	const identifierPattern = "^[a-z][a-z0-9-]{1,39}$"
+	identifierRE := regexp.MustCompile(identifierPattern)
 	data, err := os.ReadFile("../docs/schema/report-v1.schema.json")
 	if err != nil {
 		t.Fatal(err)
@@ -268,24 +271,46 @@ func TestCoverageRowsMatchReportSchemaEnums(t *testing.T) {
 		t.Fatal(err)
 	}
 	defs := schema["$defs"].(map[string]any)
-	coverageSource := enumSet(t, defs["coverageSource"])
+	coverageSource := defs["coverageSource"].(map[string]any)
 	coverage := defs["coverage"].(map[string]any)
 	props := coverage["properties"].(map[string]any)
 	unsupported := props["protocolsNotSupported"].(map[string]any)["items"].(map[string]any)
 	unsupportedProps := unsupported["properties"].(map[string]any)
-	protocols := enumSet(t, unsupportedProps[string(coverageProtocolField)])
+	protocols := unsupportedProps[string(coverageProtocolField)].(map[string]any)
 	transports := enumSet(t, unsupportedProps["transport"])
 	reasons := enumSet(t, unsupportedProps["reason"])
+	inventory := defs["inventory"].(map[string]any)["properties"].(map[string]any)
+	identifierNodes := map[string]any{
+		"target.tool":                                   defs["target"].(map[string]any)["properties"].(map[string]any)["tool"],
+		"coverageSource":                                coverageSource,
+		"coverage.protocolsSupported.items":             props["protocolsSupported"].(map[string]any)["items"],
+		"coverage.protocolsNotSupported.items.protocol": protocols,
+		"inventory.sockets.items.identified":            inventory["sockets"].(map[string]any)["items"].(map[string]any)["properties"].(map[string]any)["identified"],
+		"inventory.names.sources.items":                 inventory["names"].(map[string]any)["properties"].(map[string]any)["sources"].(map[string]any)["items"],
+		"inventory.software.items.source":               inventory["software"].(map[string]any)["items"].(map[string]any)["properties"].(map[string]any)["source"],
+	}
+	for field, raw := range identifierNodes {
+		object, ok := raw.(map[string]any)
+		if !ok || object["type"] != "string" || object["pattern"] != identifierPattern {
+			t.Errorf("%s = %v; want string pattern %q", field, raw, identifierPattern)
+			continue
+		}
+		if _, exists := object["enum"]; exists {
+			t.Errorf("%s remains closed as an enum", field)
+		}
+	}
 	for _, row := range catalog.CoverageRows {
-		for value, set := range map[string]map[string]bool{string(row.Protocol): protocols, string(row.Transport): transports, string(row.Reason): reasons} {
-			if !set[value] {
-				t.Errorf("catalog coverage value %q absent from schema enum", value)
-			}
+		protocol := string(row.Protocol)
+		if !identifierRE.MatchString(protocol) {
+			t.Errorf("coverage protocol %q does not match %q", protocol, identifierPattern)
+		}
+		if !transports[string(row.Transport)] || !reasons[string(row.Reason)] {
+			t.Errorf("coverage transport or reason changed for %+v", row)
 		}
 	}
 	for _, source := range catalog.CoverageSources {
-		if !coverageSource[string(source)] {
-			t.Errorf("coverage source %q absent from schema enum", source)
+		if !identifierRE.MatchString(string(source)) {
+			t.Errorf("coverage source %q does not match %q", source, identifierPattern)
 		}
 	}
 	for _, source := range catalog.SkippedReasons {
@@ -294,8 +319,8 @@ func TestCoverageRowsMatchReportSchemaEnums(t *testing.T) {
 		}
 	}
 	for _, proto := range catalog.SupportedProtocols {
-		if !enumSet(t, props["protocolsSupported"].(map[string]any)["items"])[string(proto)] {
-			t.Errorf("supported protocol %q absent from schema enum", proto)
+		if !identifierRE.MatchString(string(proto)) {
+			t.Errorf("supported protocol %q does not match %q", proto, identifierPattern)
 		}
 	}
 }
@@ -315,6 +340,52 @@ func enumSet(t *testing.T, raw any) map[string]bool {
 		set[value.(string)] = true
 	}
 	return set
+}
+
+func TestCatalogIdentifiersAppearInCatalogJSON(t *testing.T) {
+	data, err := os.ReadFile("../testdata/golden/catalog.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var registry catalog.Registry
+	if err := json.Unmarshal(data, &registry); err != nil {
+		t.Fatal(err)
+	}
+	tools, checks, reasons := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, tool := range registry.Tools {
+		tools[string(tool.ID)] = true
+		for _, check := range tool.Checks {
+			checks[string(check.ID)] = true
+			for _, reason := range check.Reasons {
+				reasons[string(reason.Code)] = true
+			}
+		}
+	}
+	coverage := map[string]bool{}
+	for _, row := range registry.Coverage {
+		coverage[string(row.Protocol)+"\x00"+string(row.Reason)] = true
+	}
+	for _, id := range catalog.ToolIDs {
+		if !tools[string(id)] {
+			t.Errorf("tool id %q absent from catalog.json", id)
+		}
+	}
+	for _, id := range catalog.CheckIDs {
+		if !checks[string(id)] {
+			t.Errorf("check id %q absent from catalog.json", id)
+		}
+	}
+	for reason := range catalog.AllReasons() {
+		if !reasons[string(reason)] {
+			t.Errorf("reason %q absent from catalog.json", reason)
+		}
+	}
+	for _, row := range catalog.CoverageRows {
+		key := string(row.Protocol) + "\x00" + string(row.Reason)
+		if !coverage[key] {
+			t.Errorf("coverage row %q/%q absent from catalog.json", row.Protocol, row.Reason)
+		}
+	}
 }
 
 func TestCatalogEnumParsers(t *testing.T) {
@@ -339,6 +410,7 @@ func TestCatalogEnumParsers(t *testing.T) {
 		{"coverage protocol", func(s string) error { _, err := catalog.ParseCoverageProtocol(s); return err }, string(catalog.ProtocolLDAPS)},
 		{"coverage transport", func(s string) error { _, err := catalog.ParseCoverageTransport(s); return err }, string(catalog.TransportTCP)},
 		{"coverage reason", func(s string) error { _, err := catalog.ParseCoverageReason(s); return err }, string(catalog.CoverageNoTool)},
+		{"planned coverage reason", func(s string) error { _, err := catalog.ParseCoverageReason(s); return err }, string(catalog.CoveragePlanned)},
 		{"skipped reason", func(s string) error { _, err := catalog.ParseSkippedReason(s); return err }, string(catalog.CoverageRootRequired)},
 		{"evidence key", func(s string) error { _, err := catalog.ParseEvidenceKey(s); return err }, string(catalog.EvidenceBanner)},
 		{"reason group", func(s string) error { _, err := catalog.ParseReasonGroup(s); return err }, string(catalog.ReasonGroupSSHKEX)},

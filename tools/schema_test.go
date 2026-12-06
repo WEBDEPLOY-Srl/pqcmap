@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -154,6 +155,43 @@ func TestGoldenObservationsLocalNullOrAbsent(t *testing.T) {
 	}
 }
 
+func TestSchemaIdentifierConstantsMatchPattern(t *testing.T) {
+	pattern := regexp.MustCompile(`^[a-z][a-z0-9-]{1,39}$`)
+	values := map[string]string{}
+	for _, value := range catalog.ToolIDs {
+		values["tool:"+string(value)] = string(value)
+	}
+	for _, value := range catalog.CoverageSources {
+		values["coverage source:"+string(value)] = string(value)
+	}
+	for _, value := range catalog.SupportedProtocols {
+		values["supported protocol:"+string(value)] = string(value)
+	}
+	for _, row := range catalog.CoverageRows {
+		values["coverage protocol:"+string(row.Protocol)] = string(row.Protocol)
+	}
+	for _, value := range []report.SocketIdentified{
+		report.IdentifiedTLS, report.IdentifiedSSH, report.IdentifiedSMTP, report.IdentifiedIMAP,
+		report.IdentifiedPOP3, report.IdentifiedUnknown, report.IdentifiedSkipped, report.IdentifiedExcluded,
+	} {
+		values["socket identification:"+string(value)] = string(value)
+	}
+	for _, value := range []report.NameSource{
+		report.NameSourceFlag, report.NameSourceCaddyfile, report.NameSourceCaddyJSON, report.NameSourceNginx,
+		report.NameSourcePostfix, report.NameSourceCertificateSANs, report.NameSourceHostname,
+	} {
+		values["name source:"+string(value)] = string(value)
+	}
+	for _, value := range []report.SoftwareSource{report.SoftwareSourceDPKG, report.SoftwareSourcePacman} {
+		values["software source:"+string(value)] = string(value)
+	}
+	for name, value := range values {
+		if !pattern.MatchString(value) {
+			t.Errorf("%s value %q does not match schema identifier pattern", name, value)
+		}
+	}
+}
+
 func TestPhaseTwoReportAdditionsValidate(t *testing.T) {
 	schemaBytes, err := os.ReadFile("../docs/schema/report-v1.schema.json")
 	if err != nil {
@@ -187,8 +225,11 @@ func TestPhaseTwoReportAdditionsValidate(t *testing.T) {
 		"profile": catalog.Pragmatic, "mode": report.ModeDiscover, "privilege": report.PrivilegeDefault, "generatedAt": "2026-12-05T00:00:00Z",
 		"targets": []any{map[string]any{"id": string(catalog.SchemeTLS) + "://example.org:443", "tool": catalog.ToolTLS, "address": "example.org:443", "name": "example.org", "host": nil, "source": report.TargetSourceNmap, "verdict": catalog.Pass, "findings": []any{}, "observations": map[string]any{string(catalog.ObservationTLS): nil, string(catalog.ObservationSSH): nil, string(catalog.ObservationSTARTTLS): nil}, "errors": []any{}, "durationMs": 0}}, "summary": map[string]any{"targets": 1, string(catalog.Pass): 1, string(catalog.Warn): 0, string(catalog.Fail): 0, string(catalog.Error): 0},
 		"inventory": map[string]any{"hostname": "example.org", "platform": "linux/amd64", "sockets": []any{}, "names": map[string]any{"sources": []any{report.NameSourceHostname}, "count": 1}, "files": []any{}, "software": []any{}},
-		"unchecked": []any{map[string]any{"kind": report.UncheckedKindFile, "subject": "/etc/example.conf", "reason": report.UncheckedChangedDuringWalk, "detail": "not a regular file"}},
-		"coverage":  map[string]any{"sourcesExamined": []any{catalog.SourceProcNetTCP, catalog.SourceNmapXML}, "sourcesSkipped": []any{map[string]any{"source": catalog.SourceDPKG, "reason": catalog.CoverageNotPresent}}, "protocolsSupported": []any{catalog.SupportedTLS, catalog.SupportedSSH}, "protocolsNotSupported": []any{map[string]any{"protocol": catalog.ProtocolLDAPS, "ports": []any{636}, "transport": catalog.TransportTCP, "reason": catalog.CoverageNoTool}}, "notes": []any{"port hints never identify a service"}},
+		"unchecked": []any{
+			map[string]any{"kind": report.UncheckedKindFile, "subject": "/etc/example.conf", "reason": report.UncheckedChangedDuringWalk, "detail": "not a regular file"},
+			map[string]any{"kind": report.UncheckedKindName, "subject": "example.org", "reason": report.UncheckedDKIMSelectorUnknown, "detail": "pass --dkim-selector"},
+		},
+		"coverage": map[string]any{"sourcesExamined": []any{catalog.SourceProcNetTCP, catalog.SourceNmapXML}, "sourcesSkipped": []any{map[string]any{"source": catalog.SourceDPKG, "reason": catalog.CoverageNotPresent}}, "protocolsSupported": []any{catalog.SupportedTLS, catalog.SupportedSSH}, "protocolsNotSupported": []any{map[string]any{"protocol": catalog.ProtocolLDAPS, "ports": []any{636}, "transport": catalog.TransportTCP, "reason": catalog.CoverageNoTool}}, "notes": []any{"port hints never identify a service"}},
 	}
 	if err := validate(validReport); err != nil {
 		t.Fatalf("valid phase two report rejected: %v", err)

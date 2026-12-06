@@ -10,3 +10,4 @@
 
 - Renamed from pqgrade to pqcmap (module path, binary, metric prefix, SSH identification, report scanner name).
 - Reserve `observations.local` as null in report schema v1; local-audit evidence stays in `findings[].observed`.
+- Amend report schema v1 for catalog identifiers; reserve `dkim_selector_unknown` for 0.3.0 DNS support.

@@ -223,6 +223,7 @@ const (
 	UncheckedNotRegularFile            UncheckedReason = "not_regular_file"
 	UncheckedForeignKeyring            UncheckedReason = "foreign_keyring"
 	UncheckedTruncated                 UncheckedReason = "truncated"
+	UncheckedDKIMSelectorUnknown       UncheckedReason = "dkim_selector_unknown"
 	UncheckedUnsupportedPackageManager UncheckedReason = "unsupported_package_manager"
 	UncheckedUnsupportedPlatform       UncheckedReason = "unsupported_platform"
 )

@@ -216,18 +216,8 @@
           "type": "string"
         },
         "tool": {
-          "enum": [
-            "tls",
-            "ssh",
-            "smtp-starttls",
-            "imap-starttls",
-            "sshd-config",
-            "wireguard-config",
-            "caddyfile",
-            "gnupg-keyring",
-            "x509-file",
-            "jwks-file"
-          ]
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,39}$"
         },
         "address": {
           "type": "string"
@@ -358,29 +348,8 @@
       }
     },
     "coverageSource": {
-      "enum": [
-        "proc-net-tcp",
-        "proc-net-udp",
-        "sniff-tcp",
-        "process-map",
-        "netns",
-        "caddyfile",
-        "caddy-json",
-        "nginx",
-        "postfix",
-        "certificate-sans",
-        "hostname",
-        "dpkg",
-        "pacman",
-        "ssh-hostkeys-pub",
-        "sshd-config",
-        "wireguard-config",
-        "gnupg-keyring",
-        "letsencrypt",
-        "ssl-private",
-        "caddy-data",
-        "nmap-xml"
-      ]
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,39}$"
     },
     "coverage": {
       "type": "object",
@@ -395,7 +364,7 @@
       "properties": {
         "sourcesExamined": {
           "type": "array",
-          "maxItems": 32,
+          "maxItems": 64,
           "uniqueItems": true,
           "items": {
             "$ref": "#/$defs/coverageSource"
@@ -403,7 +372,7 @@
         },
         "sourcesSkipped": {
           "type": "array",
-          "maxItems": 32,
+          "maxItems": 64,
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -431,15 +400,11 @@
         },
         "protocolsSupported": {
           "type": "array",
-          "maxItems": 16,
+          "maxItems": 32,
           "uniqueItems": true,
           "items": {
-            "enum": [
-              "tls",
-              "ssh",
-              "smtp-starttls",
-              "imap-starttls"
-            ]
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,39}$"
           }
         },
         "protocolsNotSupported": {
@@ -456,20 +421,8 @@
             ],
             "properties": {
               "protocol": {
-                "enum": [
-                  "ldaps",
-                  "mqtt-tls",
-                  "dns-over-tls",
-                  "postgresql-tls",
-                  "mysql-tls",
-                  "ipsec-ike",
-                  "openvpn",
-                  "quic-http3",
-                  "pop3-stls",
-                  "dnssec",
-                  "dkim",
-                  "haproxy-config"
-                ]
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,39}$"
               },
               "ports": {
                 "type": "array",
@@ -492,7 +445,7 @@
               "reason": {
                 "enum": [
                   "no_tool",
-                  "phase_3"
+                  "planned"
                 ]
               }
             }
@@ -549,6 +502,7 @@
             "not_regular_file",
             "foreign_keyring",
             "truncated",
+            "dkim_selector_unknown",
             "unsupported_package_manager",
             "unsupported_platform"
           ]
@@ -630,16 +584,8 @@
                 "maxLength": 128
               },
               "identified": {
-                "enum": [
-                  "tls",
-                  "ssh",
-                  "smtp",
-                  "imap",
-                  "pop3",
-                  "unknown",
-                  "skipped",
-                  "excluded"
-                ]
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,39}$"
               },
               "hint": {
                 "type": [
@@ -670,15 +616,8 @@
             "sources": {
               "type": "array",
               "items": {
-                "enum": [
-                  "flag",
-                  "caddyfile",
-                  "caddy-json",
-                  "nginx",
-                  "postfix",
-                  "certificate-sans",
-                  "hostname"
-                ]
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,39}$"
               }
             },
             "count": {
@@ -739,10 +678,8 @@
                 "maxLength": 128
               },
               "source": {
-                "enum": [
-                  "dpkg",
-                  "pacman"
-                ]
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{1,39}$"
               },
               "hint": {
                 "type": "string",

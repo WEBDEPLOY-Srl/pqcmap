@@ -195,13 +195,13 @@
         "protocol": "dnssec",
         "ports": [],
         "transport": "dns",
-        "reason": "phase_3"
+        "reason": "planned"
       },
       {
         "protocol": "dkim",
         "ports": [],
         "transport": "dns",
-        "reason": "phase_3"
+        "reason": "planned"
       },
       {
         "protocol": "haproxy-config",

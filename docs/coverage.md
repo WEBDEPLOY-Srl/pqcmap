@@ -59,11 +59,11 @@ Static rows from `catalog.CoverageRows`. A discovered listener on one of these p
 | `openvpn` | 1194 | `tcp+udp` | `no_tool` |
 | `quic-http3` | 443 | `udp` | `no_tool` |
 | `pop3-stls` | 110 | `tcp` | `no_tool` |
-| `dnssec` | none | `dns` | `phase_3` |
-| `dkim` | none | `dns` | `phase_3` |
+| `dnssec` | none | `dns` | `planned` |
+| `dkim` | none | `dns` | `planned` |
 | `haproxy-config` | none | `file` | `no_tool` |
 
-`phase_3` marks DNS records that are planned for a later release; `no_tool` marks protocols for which pqcmap has no tool yet.
+`planned` marks DNS records planned for a later release; `no_tool` marks protocols for which pqcmap has no tool yet. `dkim_selector_unknown` is reserved for 0.3.0 DNS support (`kind: name`; hint: `pass --dkim-selector`); no producer emits it yet.
 
 ## `notes`
 

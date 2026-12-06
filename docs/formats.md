@@ -1,5 +1,7 @@
 # Report formats
 
+> TODO: report schema v1 frozen for 0.2.0 on `TODO release date`; closed sets are listed in the schema; new closed-set values require schema v2.
+
 The `pqcmap-report/v1` schema is frozen at the 0.2.0 tag. After that tag, any field addition, enum extension, or removal requires `pqcmap-report/v2` and a new schema file. The `render` command accepts every report version it knows.
 
 `cli.version` and `cli.commit` hold the build metadata. Override them with `-ldflags "-X github.com/WEBDEPLOY-Srl/pqcmap/cli.version=0.2.0 -X github.com/WEBDEPLOY-Srl/pqcmap/cli.commit=<commit>"` when building the embedding binary.

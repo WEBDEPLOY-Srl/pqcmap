@@ -126,9 +126,9 @@ const (
 	renderMaxFileResolved        = 4096
 	renderMaxSoftware            = 100
 	renderMaxSoftwareText        = 128
-	renderMaxCoverageSources     = 32
-	renderMaxCoverageSkipped     = 32
-	renderMaxCoverageSupported   = 16
+	renderMaxCoverageSources     = 64
+	renderMaxCoverageSkipped     = 64
+	renderMaxCoverageSupported   = 32
 	renderMaxCoverageUnsupported = 32
 	renderMaxCoveragePorts       = 4
 	renderMaxCoverageNotes       = 8

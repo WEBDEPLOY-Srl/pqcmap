@@ -74,7 +74,7 @@ const (
 	TransportDNS                      CoverageTransport = "dns"
 	TransportFile                     CoverageTransport = "file"
 	CoverageNoTool                    CoverageReason    = "no_tool"
-	CoveragePhase3                    CoverageReason    = "phase_3"
+	CoveragePlanned                   CoverageReason    = "planned"
 	CoverageRootRequired              SkippedReason     = "root_required"
 	CoverageUnsupportedPlatform       SkippedReason     = "unsupported_platform"
 	CoverageUnsupportedPackageManager SkippedReason     = "unsupported_package_manager"
@@ -106,8 +106,8 @@ var CoverageRows = []Coverage{
 	{ProtocolOpenVPN, []int{1194}, TransportTCPUDP, CoverageNoTool},
 	{ProtocolQUICHTTP3, []int{443}, TransportUDP, CoverageNoTool},
 	{ProtocolPOP3STLS, []int{110}, TransportTCP, CoverageNoTool},
-	{ProtocolDNSSEC, []int{}, TransportDNS, CoveragePhase3},
-	{ProtocolDKIM, []int{}, TransportDNS, CoveragePhase3},
+	{ProtocolDNSSEC, []int{}, TransportDNS, CoveragePlanned},
+	{ProtocolDKIM, []int{}, TransportDNS, CoveragePlanned},
 	{ProtocolHAProxyConfig, []int{}, TransportFile, CoverageNoTool},
 }
 
@@ -176,7 +176,7 @@ func (v *CoverageTransport) UnmarshalText(data []byte) error {
 	return err
 }
 func ParseCoverageReason(raw string) (CoverageReason, error) {
-	return parseCoverageEnum(raw, []CoverageReason{CoverageNoTool, CoveragePhase3})
+	return parseCoverageEnum(raw, []CoverageReason{CoverageNoTool, CoveragePlanned})
 }
 func (v *CoverageReason) UnmarshalText(data []byte) error {
 	parsed, err := ParseCoverageReason(string(data))
