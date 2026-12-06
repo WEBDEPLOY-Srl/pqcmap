@@ -1,58 +1,64 @@
 # ssh.hostkeys: SSH host key algorithms
 Tool: ssh | Advisory actions: 3, 4
 
-## What this check does
+## What it checks
 
-The probe reads host-key algorithm names from the server's `SSH_MSG_KEXINIT`. It does not request or receive a host key and cannot infer RSA key size from the algorithm name.
+The reason codes grade host-key algorithm names in the server's KEXINIT. Algorithm names do not prove that a key is installed, and the probe cannot infer RSA key size.
+
+## How it checks it
+
+The probe reads the server banner and `SSH_MSG_KEXINIT` over one TCP connection. It sends an SSH identification line and may send a client KEXINIT if the server has not sent one. It does not request a host key, complete key exchange, authenticate, or read files. The identification line is bounded at 4096 bytes, at most 32 identification lines are accepted, SSH packets and fields are bounded, and remote text is sanitized before recording.
 
 ## Why it matters
 
-Host keys authenticate SSH servers. The advisory calls for replacing vulnerable signing keys; a post-quantum host key is a distinct requirement from post-quantum key exchange.
+Host keys authenticate SSH servers. A post-quantum key exchange does not replace post-quantum authentication keys. PP-26-4956 actions 3 and 4 address signing keys and certificates; CNSA 1.0 and 2.0 specify different transition profiles.
+
+## What to do
+
+### OpenSSH
+
+On an OpenSSH release that supports ML-DSA host keys, install an approved key and enable its algorithm. Example algorithm policy:
+
+```text
+HostKeyAlgorithms ssh-mldsa44-ed25519,ssh-ed25519,rsa-sha2-512
+```
+
+Confirm the installed release supports the name and inspect its effective policy with `sshd -T`. Keep compatible algorithms only while required clients need them.
 
 ## Results
 
 ### ssh.hostkeys.mldsa_hybrid_offered
 
-The server offers `ssh-mldsa44-ed25519`. Pragmatic pass (valsorda); cnsa warn (cnsa-2.0).
+The server offers `ssh-mldsa44-ed25519`. Pragmatic: pass (valsorda); CNSA: warn (cnsa-2.0). Action: retain the supported hybrid and assess whether CNSA 2.0 host keys are required.
 
 ### ssh.hostkeys.no_pq_hostkey_offered
 
-The server offers no recognized post-quantum host key. Pragmatic warn (valsorda); cnsa fail (cnsa-2.0).
+No recognized post-quantum host key is offered. Pragmatic: warn (valsorda); CNSA: fail (cnsa-2.0). Action: deploy and enable a supported post-quantum host key.
 
 ### ssh.hostkeys.ecdsa_p256_offered
 
-The server offers ECDSA P-256. Pragmatic warn; cnsa fail (advisory-1).
+The server offers ECDSA P-256. Pragmatic: warn (advisory-1); CNSA: fail (advisory-1). Action: replace it where compatible with a stronger profile-approved key.
 
 ### ssh.hostkeys.ecdsa_p384_offered
 
-The server offers ECDSA P-384. Pragmatic info; cnsa warn (cnsa-1.0).
+The server offers ECDSA P-384. Pragmatic: info (cnsa-1.0); CNSA: warn (cnsa-1.0). Action: retain as an interim classical key while preparing post-quantum host keys.
 
 ### ssh.hostkeys.ecdsa_p521_offered
 
-The server offers ECDSA P-521. Pragmatic info; cnsa warn (advisory-1).
+The server offers ECDSA P-521. Pragmatic: info (advisory-1); CNSA: warn (advisory-1). Action: review against the chosen profile and deploy the required key type.
 
 ### ssh.hostkeys.ed25519_offered
 
-The server offers Ed25519. Pragmatic info; cnsa fail (advisory-1).
+The server offers Ed25519. Pragmatic: info (advisory-1); CNSA: fail (advisory-1). Action: retain only for compatibility and enable a supported post-quantum host key.
 
 ### ssh.hostkeys.rsa_offered
 
-The server offers an RSA host key. Its size is not observed by this read-only probe. Informational in both profiles.
+The server offers an RSA host key; its size is not observed. Pragmatic: info (no anchor); CNSA: info (no anchor). Action: inspect the configured public key's size locally.
 
 ### ssh.hostkeys.dsa_offered
 
-The server offers DSA. Fail in both profiles (local-policy and cnsa-1.0).
-
-## How to fix
-
-### OpenSSH
-
-OpenSSH 10.6 supports `ssh-mldsa44-ed25519` host keys. Create and deploy a supported host key, then allow it in `HostKeyAlgorithms`. Retain compatible algorithms only as long as required clients need them. Check the installed release documentation before changing server policy.
-
-## How to verify
-
-Run `pqgrade scan ssh://host:22` to inspect offered names. Inspect key files locally with OpenSSH tooling to confirm the configured key types and sizes; do not share private key contents.
+The server offers DSA. Pragmatic: fail (local-policy); CNSA: fail (cnsa-1.0). Action: remove DSA host keys from the effective server configuration.
 
 ## References
 
-NSA advisory PP-26-4956 actions 3 and 4; CNSA 2.0 and CNSA 1.0 Table II; OpenSSH post-quantum documentation; Filippo Valsorda, 2026-12-02.
+[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [RFC 4253](https://www.rfc-editor.org/rfc/rfc4253); [OpenSSH post-quantum source](https://github.com/openssh/openssh-portable); [RFC 8603 CNSA Suite certificate profile](https://www.rfc-editor.org/rfc/rfc8603).

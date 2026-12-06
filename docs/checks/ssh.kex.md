@@ -1,66 +1,72 @@
 # ssh.kex: SSH key exchange algorithms
 Tool: ssh | Advisory actions: 1, 2, 6
 
-## What this check does
+## What it checks
 
-The probe reads the server banner and `SSH_MSG_KEXINIT`. It makes no key exchange and sends no authentication. Findings grade the offered set. `serverOrder` is descriptive only: RFC 4253 section 7.1 selects from the client's preference order. `predictedSelection` is a prediction using the OpenSSH 10.6 default profile, never an observed negotiation.
+The reason codes grade key exchange algorithms advertised by an SSH server. `serverOrder` is descriptive; RFC 4253 selects using the client's preference order. `predictedSelection` is a prediction under the OpenSSH 10.6 default profile, never a negotiated result.
+
+## How it checks it
+
+The probe opens one TCP connection, reads the server identification banner, then reads `SSH_MSG_KEXINIT`. If the server does not send KEXINIT before the read timeout, the client sends its KEXINIT and reads the server packet. It sends no key exchange, authentication, password, or application data. The identification line is bounded at 4096 bytes and the server may send at most 32 identification lines; the SSH packet parser bounds packet size and fields. Remote text is sanitized before it is recorded. The tool does not read server files.
 
 ## Why it matters
 
-Key exchange protects confidentiality. Traffic recorded before a server adopts a post-quantum hybrid may be decrypted later. DH group exchange's modulus is not visible without performing key exchange, so its result is fail-closed.
+Key exchange protects confidentiality. Recorded traffic may be exposed to future quantum decryption when a connection negotiates only classical key exchange. Group exchange's negotiated modulus is unavailable without performing key exchange, so the grade treats it conservatively. Anchors: PP-26-4956 actions 1, 2 and 6; CNSA 1.0 and CNSA 2.0.
+
+## What to do
+
+### OpenSSH
+
+Enable supported post-quantum methods for the deployed release; remove obsolete groups. Example for releases supporting these names:
+
+```text
+KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256
+```
+
+Check `sshd -T` and the installed OpenSSH release documentation before rollout. Older servers reject unknown names.
 
 ## Results
 
 ### ssh.kex.mlkem_hybrid_offered
 
-The server offers `mlkem768x25519-sha256` or `mlkem768nistp256-sha256`. Pragmatic pass (valsorda); cnsa warn (cnsa-2.0).
+The server offers `mlkem768x25519-sha256` or `mlkem768nistp256-sha256`. Pragmatic: pass (valsorda); CNSA: warn (cnsa-2.0). Action: keep a supported hybrid enabled and assess whether a CNSA-sized method is required.
 
 ### ssh.kex.mlkem1024_p384_offered
 
-The server offers `mlkem1024nistp384-sha384`, the ML-KEM-1024/P-384 hybrid. Pass in both profiles (cnsa-2.0). Informational [RFC 10042](https://www.rfc-editor.org/rfc/rfc10042) defines this method name.
+The server offers `mlkem1024nistp384-sha384`. Pragmatic: pass (cnsa-2.0); CNSA: pass (cnsa-2.0). Action: retain the method while validating client compatibility.
 
 ### ssh.kex.sntrup_only_pq_offered
 
-The server offers sntrup as its only post-quantum key exchange. Pragmatic warn (local-policy); cnsa fail (cnsa-2.0).
+sntrup is the only recognized post-quantum key exchange offered. Pragmatic: warn (local-policy); CNSA: fail (cnsa-2.0). Action: add a CNSA 2.0 method where the server supports it.
 
 ### ssh.kex.no_pq_kex_offered
 
-No recognized post-quantum key exchange is offered. Fail in both profiles (advisory-2).
+No recognized post-quantum key exchange is offered. Pragmatic: fail (advisory-2); CNSA: fail (advisory-2). Action: upgrade or configure a server that offers a supported hybrid method.
 
 ### ssh.kex.weak_curve_kex_offered
 
-The server offers `curve25519-sha256`, `curve25519-sha256@libssh.org`, or `ecdh-sha2-nistp256`. Pragmatic info for compatibility; cnsa fail (advisory-1).
+The server offers X25519 or P-256 classical key exchange. Pragmatic: info (advisory-1); CNSA: fail (advisory-1). Action: remove flagged groups when required clients support the remaining methods.
 
 ### ssh.kex.ecdh_p384_offered
 
-The server offers `ecdh-sha2-nistp384`. Pragmatic info; cnsa warn (cnsa-1.0).
+The server offers ECDH P-384. Pragmatic: info (cnsa-1.0); CNSA: warn (cnsa-1.0). Action: keep it as a classical interim option while enabling a post-quantum hybrid.
 
 ### ssh.kex.ecdh_p521_offered
 
-The server offers `ecdh-sha2-nistp521`. Pragmatic info; cnsa warn (advisory-1).
+The server offers ECDH P-521. Pragmatic: info (advisory-1); CNSA: warn (advisory-1). Action: review the method against the applicable profile; enable P-384 or a supported hybrid as required.
 
 ### ssh.kex.ffdh_3072_or_more_offered
 
-The server offers a finite-field DH group with at least a 3072-bit modulus. Pragmatic info; cnsa warn (cnsa-1.0).
+The server offers finite-field DH with a modulus of at least 3072 bits. Pragmatic: info (cnsa-1.0); CNSA: warn (cnsa-1.0). Action: retain only as an interim classical method and enable a supported hybrid.
 
 ### ssh.kex.dh_gex_offered
 
-The server offers `diffie-hellman-group-exchange-sha256`; the modulus is not observed. Pragmatic warn and cnsa fail (local-policy, fail-closed).
+The server offers group exchange, but this probe cannot observe its modulus. Pragmatic: warn (local-policy); CNSA: fail (local-policy). Action: replace it with a fixed group whose size is known or a supported hybrid.
 
 ### ssh.kex.weak_kex_offered
 
-The server offers SHA-1 key exchange or a flagged weak finite-field group. Fail in both profiles (local-policy and cnsa-1.0).
-
-## How to fix
-
-### OpenSSH
-
-On OpenSSH 9.9 or later, configure `KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256` while older clients remain. Remove `diffie-hellman-group-exchange-sha256`. Gate new names by installed version; older servers reject unknown algorithms. OpenSSH 10.0 and later offers ML-KEM by default when `KexAlgorithms` is unset.
-
-## How to verify
-
-Run `pqgrade scan ssh://host:22`. On the server, inspect effective policy with `sshd -T`. A real negotiated algorithm requires a separate authenticated or unauthenticated SSH session and is outside this probe.
+The server offers SHA-1 key exchange or a flagged weak finite-field group. Pragmatic: fail (local-policy); CNSA: fail (cnsa-1.0). Action: remove the reported weak methods.
 
 ## References
 
-NSA advisory PP-26-4956 actions 1, 2, and 6; RFC 4253 section 7.1; OpenSSH post-quantum documentation; Filippo Valsorda, 2026-12-02.
+[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [RFC 4253 section 7.1](https://www.rfc-editor.org/rfc/rfc4253#section-7.1); [RFC 10042](https://www.rfc-editor.org/rfc/rfc10042); [OpenSSH post-quantum source](https://github.com/openssh/openssh-portable).

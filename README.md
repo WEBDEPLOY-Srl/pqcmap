@@ -1,6 +1,6 @@
 # pqgrade
 
-`pqgrade` is an open-source Go CLI and importable library for grading TLS and SSH cryptography against NSA advisory PP-26-4956 and a pragmatic post-quantum profile. It records what a server selects or offers, applies closed reason codes and outcomes, and emits text or versioned JSON reports.
+`pqgrade` is an open-source Go CLI and importable library for grading TLS, SSH, SMTP STARTTLS, and IMAP STARTTLS against NSA advisory PP-26-4956 and the pragmatic and CNSA profiles. It records what a server selects or offers, applies closed reason codes and outcomes, and emits text, Markdown, Prometheus, or versioned JSON reports.
 
 The project is developed at `git.webdeploy.it` and mirrored to GitHub. Issues are welcome on GitHub.
 
@@ -29,6 +29,8 @@ pqgrade --help
 pqgrade help scan
 pqgrade scan --profile pragmatic tls://example.org:443 ssh://example.org:22
 pqgrade scan --format json --out report.json tls://example.org
+pqgrade scan --targets targets.txt --format markdown
+pqgrade render --format prom report.json
 pqgrade catalog --json
 pqgrade explain tls.groups
 pqgrade explain tls.groups.classical_accepted_alone
@@ -45,12 +47,52 @@ On a Linux host, `pqgrade discover` lists what uses cryptography without grading
 
 For other hosts, pqgrade reads an nmap XML document instead of scanning: `nmap -sT -p- --open -oX - HOST | pqgrade check --from-nmap -`. Each open TCP port is identified with pqgrade's own polite sniff, at least one second apart, and nmap's service names are recorded as hints only. Scan only systems you own or are authorised to test.
 
+## Mail targets
+
+SMTP and IMAP targets use protocol STARTTLS upgrades:
+
+```sh
+pqgrade scan smtp://mail.example.org:25 imap://mail.example.org:143
+```
+
+Use `--targets FILE` for a target list. Each non-comment line contains optional `host=LABEL` and `sni=NAME` tokens followed by one target URL:
+
+```text
+host=mail smtp://mail.example.org:25
+host=mail sni=mail.example.org imap://192.0.2.10:143
+```
+
+The file accepts `-` for standard input. SMTP and IMAP scans make one fresh STARTTLS session per TLS handshake. They send no message, authentication, login, or mailbox-selection command.
+
+## Output formats
+
+`scan --format` accepts `text`, `json`, `markdown`, and `prom`. Markdown includes target findings, inventory, unchecked items, and coverage when those fields are present. Prometheus exports target verdicts, findings, errors, and unchecked counts. It includes one active `pqgrade_target_verdict` series per target; the documented alert expression is `pqgrade_target_verdict{verdict="fail"} == 1` under the pragmatic profile.
+
+Use `render` to re-render a stored report without network access:
+
+```sh
+pqgrade render --format markdown report.json
+pqgrade render --format prom report.json
+```
+
+See the [output format and targets-file contract](docs/formats.md).
+
 ## Profiles
 
 - `pragmatic` (default): targets widely deployable post-quantum hybrids and ML-DSA, while identifying classical fallbacks.
 - `cnsa`: grades against CNSA 2.0 targets and the CNSA 1.0 interim path.
 
 `pqgrade catalog --json` lists the declared reasons, outcomes and anchors for both profiles. `pqgrade explain` prints the operator guidance.
+
+## Checks and contributor guide
+
+Browse the [check guide index](docs/checks/README.md) for every check's method, results, and remediation. Contributors: see [Adding a tool](docs/adding-a-tool.md).
+
+## How pqgrade relates to other tools
+
+Several open-source tools check remote TLS and SSH endpoints for post-quantum support, for example [pqcscan](https://github.com/anvilsecure/pqcutils/tree/main/pqcscan), [testssl.sh](https://github.com/testssl/testssl.sh) and [ssh-audit](https://github.com/jtesta/ssh-audit). For cryptographic assets in directories and container images, see [cbomkit-theia](https://github.com/cbomkit/cbomkit-theia).
+
+pqgrade's role is host-side inventory, including sockets, network namespaces, and configuration audits; advisory grading with two profiles and anchors; and coverage honesty through explicit unchecked results and a coverage manifest. See the check guides and output-format documentation for the grading and report contracts.
 
 ## Exit codes
 

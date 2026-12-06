@@ -1,94 +1,137 @@
 # tls.certificate: TLS certificate keys
-Tool: tls | Advisory actions: 3, 4
+Tool: tls, smtp-starttls, imap-starttls | Advisory actions: 3, 4
 
-## What this check does
+## What it checks
 
-The probe records the leaf certificate's public-key algorithm, signature algorithm, validity dates, subject and issuer. It records whether system-root verification succeeds. It does not report certificate validity as a finding. Intermediary keys are listed separately.
+The check classifies the remote leaf certificate's public-key algorithm and size, signature algorithm, and any recorded chain key that ranks below the leaf. It records validity dates, subject, issuer, and whether system-root verification succeeds; validity itself is not graded.
+
+## How it checks it
+
+It reads the peer certificates from the baseline TLS handshake already made for the target. It sends no application data or ALPN and reads no local certificate or private-key files. It reports bounded, sanitized public metadata and a certificate fingerprint; certificate PEM and private-key bytes are not included in the report. TLS dials and handshakes use `--timeout` (default 10 seconds); the complete target scan makes ten handshakes, but this check reads the baseline result only. Evidence is capped at 4 KiB.
 
 ## Why it matters
 
-The advisory calls for post-quantum roots of trust and replacement of certificates and signing keys. RSA-3072 and P-384 are interim classical options; P-256, Ed25519 and RSA-2048 receive weaker outcomes.
+Certificates carry the public keys used to authenticate services. PP-26-4956 actions 3 and 4 call for migration of public-key signing and key-establishment algorithms. RSA-3072 and P-384 are classical interim choices; weaker algorithms receive stricter outcomes in the CNSA profile.
+
+## What to do
+
+### Caddy
+
+Select a supported key type for managed certificates where the installed Caddy version supports it:
+
+```caddyfile
+example.org {
+    tls {
+        key_type p384
+    }
+}
+```
+
+### nginx
+
+Deploy a replacement certificate and matching private key through the normal certificate process. Confirm formats and algorithms with the installed nginx and OpenSSL documentation.
+
+```nginx
+ssl_certificate     /etc/nginx/tls/fullchain.pem;
+ssl_certificate_key /etc/nginx/tls/privkey.pem;
+```
+
+### HAProxy
+
+Deploy the replacement certificate bundle and reload only after confirming the bundle matches:
+
+```haproxy
+bind :443 ssl crt /etc/haproxy/site.pem
+```
+
+### Postfix
+
+Configure the server certificate and key paths in `main.cf`:
+
+```text
+smtpd_tls_cert_file = /etc/postfix/fullchain.pem
+smtpd_tls_key_file = /etc/postfix/privkey.pem
+```
+
+### Dovecot
+
+Configure a certificate chain and matching key in the Dovecot TLS settings:
+
+```text
+ssl = yes
+ssl_cert = </etc/ssl/certs/dovecot.pem
+ssl_key = </etc/ssl/private/dovecot.pem
+```
+
+### Stalwart
+
+Install a certificate object with a chain and matching unencrypted private key; this JSON fragment shows file-backed fields:
+
+```json
+{
+  "certificate": {"@type": "File", "filePath": "/etc/stalwart/tls/fullchain.pem"},
+  "privateKey": {"@type": "File", "filePath": "/etc/stalwart/tls/privkey.pem"}
+}
+```
 
 ## Results
 
 ### tls.certificate.key_mldsa_87
 
-Leaf uses ML-DSA-87. Pass in both profiles (cnsa-2.0).
+The leaf key is ML-DSA-87. Pragmatic: pass (cnsa-2.0); CNSA: pass (cnsa-2.0). Action: retain the approved key and certificate chain.
 
 ### tls.certificate.key_mldsa_44_or_65
 
-Leaf uses ML-DSA-44 or ML-DSA-65. Pragmatic pass (valsorda); cnsa warn (cnsa-2.0).
+The leaf key is ML-DSA-44 or ML-DSA-65. Pragmatic: pass (valsorda); CNSA: warn (cnsa-2.0). Action: use ML-DSA-87 when CNSA 2.0 applies.
 
 ### tls.certificate.key_rsa_3072_or_more
 
-Leaf uses RSA with at least 3072 bits. Pragmatic pass (cnsa-1.0); cnsa warn (cnsa-1.0).
+The leaf uses RSA with at least 3072 bits. Pragmatic: pass (cnsa-1.0); CNSA: warn (cnsa-1.0). Action: retain as an interim key and plan post-quantum certificate support.
 
 ### tls.certificate.key_p384
 
-Leaf uses ECDSA P-384. Pragmatic pass (cnsa-1.0); cnsa warn (cnsa-1.0).
+The leaf uses ECDSA P-384. Pragmatic: pass (cnsa-1.0); CNSA: warn (cnsa-1.0). Action: retain as an interim key and plan post-quantum certificate support.
 
 ### tls.certificate.key_p521
 
-Leaf uses ECDSA P-521. Pragmatic pass; cnsa warn (advisory-1).
+The leaf uses ECDSA P-521. Pragmatic: pass (advisory-1); CNSA: warn (advisory-1). Action: follow the selected profile's migration path.
 
 ### tls.certificate.key_p256
 
-Leaf uses ECDSA P-256. Pragmatic warn; cnsa fail (advisory-1).
+The leaf uses ECDSA P-256. Pragmatic: warn (advisory-1); CNSA: fail (advisory-1). Action: replace it with a profile-approved certificate key.
 
 ### tls.certificate.key_other_ecdsa
 
-Leaf uses ECDSA on a curve other than P-256, P-384, or P-521. Fail in both profiles (advisory-1).
+The leaf uses ECDSA on a curve other than P-256, P-384, or P-521. Pragmatic: fail (advisory-1); CNSA: fail (advisory-1). Action: replace it with a supported profile-approved key.
 
 ### tls.certificate.key_ed25519
 
-Leaf uses Ed25519. Pragmatic warn; cnsa fail (advisory-1).
+The leaf uses Ed25519. Pragmatic: warn (advisory-1); CNSA: fail (advisory-1). Action: deploy a supported post-quantum signing certificate where required.
 
 ### tls.certificate.key_rsa_2048_to_3071
 
-Leaf uses RSA from 2048 through 3071 bits. Pragmatic warn (advisory-3); cnsa fail (cnsa-1.0).
+The leaf uses RSA from 2048 through 3071 bits. Pragmatic: warn (advisory-3); CNSA: fail (cnsa-1.0). Action: rotate to at least RSA-3072 for the CNSA 1.0 interim path or to a post-quantum key.
 
 ### tls.certificate.key_rsa_below_2048
 
-Leaf uses RSA below 2048 bits. Fail in both profiles (local-policy and cnsa-1.0).
+The leaf uses RSA below 2048 bits. Pragmatic: fail (local-policy); CNSA: fail (cnsa-1.0). Action: replace it with a supported stronger key.
 
 ### tls.certificate.key_dsa
 
-Leaf uses DSA. Fail in both profiles (local-policy and cnsa-1.0).
+The leaf uses DSA. Pragmatic: fail (local-policy); CNSA: fail (cnsa-1.0). Action: replace the DSA certificate.
 
 ### tls.certificate.signature_sha1
 
-Leaf certificate signature uses SHA-1. Fail in both profiles (local-policy and cnsa-1.0).
+The leaf certificate signature uses SHA-1. Pragmatic: fail (local-policy); CNSA: fail (cnsa-1.0). Action: reissue the certificate with a supported signature algorithm.
 
 ### tls.certificate.signature_md5
 
-Leaf certificate signature uses MD5. Fail in both profiles (local-policy and cnsa-1.0).
+The leaf certificate signature uses MD5. Pragmatic: fail (local-policy); CNSA: fail (cnsa-1.0). Action: reissue the certificate with a supported signature algorithm.
 
 ### tls.certificate.chain_below_leaf
 
-At least one recorded chain key is below the leaf key's local comparison rank. Informational in both profiles; the chain is reported for operator review.
-
-## How to fix
-
-### Caddy
-
-For Caddy with ACME, configure `key_type p384` where supported. Coordinate certificate rotation with relying clients.
-
-### nginx
-
-Install a replacement certificate and key from an approved issuer. Check the current nginx and OpenSSL documentation for certificate format support.
-
-### HAProxy
-
-Install the replacement certificate bundle through the normal certificate deployment process. Verify the installed key type before reloading.
-
-### Stalwart
-
-Configure the ACME certificate key type if the installed release supports it; otherwise track the issuer limitation and check its current documentation.
-
-## How to verify
-
-Inspect the served leaf certificate with a TLS client and confirm its public-key type, bit size and signature algorithm. `pqgrade` does not transmit certificate PEM or private-key material.
+At least one recorded chain key ranks below the leaf key under the local comparison. Pragmatic: info (no anchor); CNSA: info (no anchor). Action: review the reported chain keys and replace weaker certificates where required.
 
 ## References
 
-NSA advisory PP-26-4956 actions 3 and 4; CNSA 2.0 and CNSA 1.0 Table II; Filippo Valsorda, 2026-12-02.
+[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [RFC 8603 CNSA Suite certificate profile](https://www.rfc-editor.org/rfc/rfc8603); [Caddy TLS directive source](https://github.com/caddyserver/website/blob/master/src/docs/markdown/caddyfile/directives/tls.md); [nginx SSL module source](https://github.com/nginx/nginx/blob/master/src/http/modules/ngx_http_ssl_module.c); [HAProxy configuration manual](https://github.com/haproxy/haproxy/blob/master/doc/configuration.txt); [Postfix TLS documentation source](https://github.com/vdukhovni/postfix/tree/master/README_FILES); [Dovecot source](https://github.com/dovecot/core/tree/main/doc); [Stalwart certificate documentation source](https://github.com/stalwartlabs/website/tree/main/src/content/docs).

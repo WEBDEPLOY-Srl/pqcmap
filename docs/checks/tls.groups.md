@@ -1,82 +1,128 @@
 # tls.groups: TLS key exchange groups
 Tool: tls | Advisory actions: 1, 2, 6
 
-## What this check does
+## What it checks
 
-The probe records the group selected by a baseline TLS handshake, then makes one handshake for each of eight groups. A group is accepted only when the handshake completes and selects that group. Rejection requires an explicit server alert. Other failures are inconclusive. A failed baseline suppresses all membership findings.
+The check classifies the group selected by a baseline handshake and whether each implemented group is accepted alone. Acceptance requires a completed handshake selecting that group. Rejection requires an explicit server alert. Other failures remain inconclusive.
+
+## How it checks it
+
+One target scan makes ten TLS handshakes: one baseline, one for each of eight single-group ClientHellos, and one TLS 1.2 handshake for the version check. It sends no application data or ALPN. SNI uses the target name. Each dial and handshake is bounded by `--timeout` (default 10 seconds), with a default 250 ms minimum interval between sessions to one host. A failed baseline suppresses membership claims. Remote certificate and protocol text is sanitized; observed evidence is capped at 4 KiB. No server files are read.
 
 ## Why it matters
 
-Hybrid key exchange protects recorded traffic against future quantum decryption. Classical-only groups remain downgrade paths when the server accepts them. Server preference and client key shares can affect the default selection.
+Hybrid key exchange protects recorded traffic against future quantum decryption. Accepted classical groups remain possible fallbacks. Default selection depends on client key shares and server preference. Anchors: PP-26-4956 actions 1, 2 and 6; CNSA 1.0 and CNSA 2.0.
+
+## What to do
+
+### Caddy
+
+For Caddy versions supporting the group names, set approved groups globally or per site:
+
+```caddyfile
+example.org {
+    tls {
+        curves x25519mlkem768 secp384r1
+    }
+}
+```
+
+### nginx
+
+Configure the installed nginx/OpenSSL build with supported group names:
+
+```nginx
+ssl_ecdh_curve X25519MLKEM768:secp384r1;
+```
+
+### HAProxy
+
+Set the bind groups supported by the installed TLS library:
+
+```haproxy
+ssl-default-bind-curves X25519MLKEM768:secp384r1
+```
+
+### Stalwart
+
+Confirm the installed version exposes group restrictions before changing policy. Its documented listener TLS settings cover protocol versions and cipher suites; the listener fragment below enables TLS for SMTP but does not set groups:
+
+```json
+{"name": "smtp", "protocol": "smtp", "bind": {"[::]:25": true}, "useTls": true, "implicitTls": false}
+```
+
+Use a server release with an explicit supported group setting if the group list must be restricted.
+
+### Postfix
+
+Postfix with a compatible OpenSSL build can set its automatically negotiated ECDH curve list:
+
+```text
+tls_eecdh_auto_curves = X25519:P-384
+```
+
+This list does not configure post-quantum hybrids; confirm library support before expecting hybrid groups.
+
+### Dovecot
+
+Dovecot's `ssl_curve_list` orders elliptic curves supported by its SSL library:
+
+```text
+ssl_curve_list = P-384
+```
+
+This setting does not by itself enable post-quantum groups; confirm library support and retain a compatible curve list.
+
+### Go servers
+
+Set an explicit curve preference list when appropriate:
+
+```go
+&tls.Config{CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.CurveP384}}
+```
 
 ## Results
 
 ### tls.groups.default_hybrid_cnsa
 
-The default handshake selected SecP384r1MLKEM1024 or MLKEM1024. Target outcome: pass in both profiles, anchored to cnsa-2.0.
+The baseline selected SecP384r1MLKEM1024 or MLKEM1024. Pragmatic: pass (cnsa-2.0); CNSA: pass (cnsa-2.0). Action: retain the CNSA-sized hybrid.
 
 ### tls.groups.default_hybrid
 
-The default handshake selected X25519MLKEM768 or SecP256r1MLKEM768. Target outcome: pragmatic pass (valsorda); cnsa warn (cnsa-2.0).
+The baseline selected X25519MLKEM768 or SecP256r1MLKEM768. Pragmatic: pass (valsorda); CNSA: warn (cnsa-2.0). Action: use a CNSA 2.0 method when that profile applies.
 
 ### tls.groups.default_classical_pq_available
 
-A classical group was selected while a hybrid was accepted alone. The server offers a hybrid but did not select it by default. Pragmatic warn (advisory-5); cnsa fail (advisory-2).
+A classical group was selected although a hybrid completed alone. Pragmatic: warn (advisory-5); CNSA: fail (advisory-2). Action: review server preference and enable the required hybrid by default.
 
 ### tls.groups.default_classical_no_pq
 
-A classical group was selected and all hybrid membership probes were explicitly rejected. Fail in both profiles (advisory-2).
+A classical group was selected and every hybrid membership probe was explicitly rejected. Pragmatic: fail (advisory-2); CNSA: fail (advisory-2). Action: upgrade or configure a TLS stack that supports a hybrid.
 
 ### tls.groups.classical_accepted_alone
 
-X25519 or P-256 completed a single-group handshake. Pragmatic warn; cnsa fail (advisory-2).
+X25519 or P-256 completed a single-group handshake. Pragmatic: warn (advisory-2); CNSA: fail (advisory-2). Action: remove the flagged groups when required clients support the remaining groups.
 
 ### tls.groups.p384_accepted_alone
 
-P-384 completed a single-group handshake. Informational in both profiles (cnsa-1.0).
+P-384 completed a single-group handshake. Pragmatic: info (cnsa-1.0); CNSA: info (cnsa-1.0). Action: retain as a classical interim option while enabling post-quantum groups.
 
 ### tls.groups.p521_accepted_alone
 
-P-521 completed a single-group handshake. Pragmatic info; cnsa warn (advisory-1). CNSA 1.0 Table II names P-384, not P-521.
+P-521 completed a single-group handshake. Pragmatic: info (advisory-1); CNSA: warn (advisory-1). Action: follow the selected profile and prefer P-384 where CNSA 1.0 applies.
 
 ### tls.groups.no_interim_fallback
 
-Both P-384 and P-521 were explicitly rejected alone. Pragmatic info (local-policy); cnsa warn (cnsa-1.0).
+P-384 and P-521 were both explicitly rejected alone. Pragmatic: info (local-policy); CNSA: warn (cnsa-1.0). Action: enable P-384 when the CNSA 1.0 interim path applies.
 
 ### tls.groups.pq_only
 
-All four classical groups were explicitly rejected alone. Pass in both profiles (advisory-2).
+All four classical groups were explicitly rejected alone. Pragmatic: pass (advisory-2); CNSA: pass (advisory-2). Action: retain the accepted post-quantum configuration and verify client interoperability.
 
 ### tls.groups.inconclusive
 
-At least one group probe did not complete or receive an explicit rejection. Outcome error. See the listed group and stable error code; no membership claim is made for it.
-
-## How to fix
-
-### Caddy
-
-For Caddy 2.10 or later, configure `tls { curves x25519mlkem768 secp384r1 }` globally or per site.
-
-### nginx
-
-Configure `ssl_ecdh_curve X25519MLKEM768:secp384r1;`. Verify parameter support against the installed nginx and OpenSSL manuals before deployment.
-
-### HAProxy
-
-Configure `ssl-default-bind-curves X25519MLKEM768:secp384r1`. Verify the parameter against the installed HAProxy manual before deployment.
-
-### Stalwart
-
-Stalwart uses rustls. Group restriction support is unverified; check the installed version's configuration reference before changing it.
-
-### Go servers
-
-Set `tls.Config.CurvePreferences` to `[]tls.CurveID{tls.X25519MLKEM768, tls.CurveP384}`.
-
-## How to verify
-
-Run `pqgrade scan tls://host:443`. Independently offer one group at a time with a TLS client and confirm the negotiated group or explicit alert. A group present in a ClientHello is not proof that the server accepts it.
+At least one group probe neither completed nor received an explicit rejection. Pragmatic: error (no grade); CNSA: error (no grade). Action: inspect the group and stable error code, then repeat under reachable network conditions.
 
 ## References
 
-NSA advisory PP-26-4956 actions 1, 2, 5, and 6; CNSA 2.0 and CNSA 1.0 Table II; RFC 10024; Filippo Valsorda, 2026-12-02.
+[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024); [Caddy TLS directive source](https://github.com/caddyserver/website/blob/master/src/docs/markdown/caddyfile/directives/tls.md); [nginx SSL module source](https://github.com/nginx/nginx/blob/master/src/http/modules/ngx_http_ssl_module.c); [HAProxy configuration manual](https://github.com/haproxy/haproxy/blob/master/doc/configuration.txt); [Postfix TLS documentation source](https://github.com/vdukhovni/postfix/tree/master/README_FILES); [Dovecot source](https://github.com/dovecot/core/tree/main/doc); [Stalwart TLS documentation source](https://github.com/stalwartlabs/website/tree/main/src/content/docs).
