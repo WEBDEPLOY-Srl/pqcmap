@@ -50,7 +50,7 @@ var CoverageSources = []CoverageSource{
 
 var SkippedReasons = []SkippedReason{
 	CoverageRootRequired, CoverageUnsupportedPlatform, CoverageUnsupportedPackageManager,
-	CoverageNotPresent, CoverageDisabledByFlag, CoverageForeignKeyring,
+	CoverageNotPresent, CoverageDisabledByFlag, CoverageForeignKeyring, CoverageParseError,
 }
 
 var SupportedProtocols = []SupportedProtocol{SupportedTLS, SupportedSSH, SupportedSMTPSTARTTLS, SupportedIMAPSTARTTLS}
@@ -81,6 +81,9 @@ const (
 	CoverageNotPresent                SkippedReason     = "not_present"
 	CoverageDisabledByFlag            SkippedReason     = "disabled_by_flag"
 	CoverageForeignKeyring            SkippedReason     = "foreign_keyring"
+	// CoverageParseError marks a source with at least one file larger than
+	// the 1 MiB read bound; it is listed even when other files were read.
+	CoverageParseError SkippedReason = "parse_error"
 )
 
 type Coverage struct {

@@ -38,6 +38,7 @@ Every `discover` and `check` report carries a `coverage` object that states what
 | `not_present` | the source was attempted and its input does not exist on this host |
 | `disabled_by_flag` | a flag turned the source off; `--from-nmap` disables every local source |
 | `foreign_keyring` | the GnuPG home is not the effective user's own |
+| `parse_error` | at least one file of the source was larger than the 1 MiB read bound and was not read (the path is also printed on standard error); the row is listed even when other files of the same source were read, so a source can appear in both lists |
 
 ## `protocolsSupported`
 

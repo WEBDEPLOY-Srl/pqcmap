@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
 	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
 	"github.com/WEBDEPLOY-Srl/pqgrade/report"
@@ -47,6 +48,16 @@ type recorder struct {
 	extra []string
 	root  bool
 	log   *runLog
+	// source is the coverage source being read; oversize collects the
+	// sources that met a file over the 1 MiB bound.
+	source   catalog.CoverageSource
+	oversize map[catalog.CoverageSource]bool
+}
+
+// reading sets the coverage source the following reads belong to.
+func (r *recorder) reading(s catalog.CoverageSource) *recorder {
+	r.source = s
+	return r
 }
 
 func (r *recorder) roots(roots []string) []string {
@@ -106,6 +117,13 @@ func (r *recorder) ReadFile(p string, roots []string) []byte {
 	data, err := ReadBounded(f, MaxConfigFileBytes)
 	if err != nil {
 		r.log.notice("%s: %s: %v", p, codes.CodeParseError, err)
+		var tooLarge *ErrTooLarge
+		if errors.As(err, &tooLarge) && r.source != "" {
+			if r.oversize == nil {
+				r.oversize = map[catalog.CoverageSource]bool{}
+			}
+			r.oversize[r.source] = true
+		}
 		return nil
 	}
 	return data

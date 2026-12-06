@@ -58,7 +58,7 @@ TLS targets need a name for SNI and for the certificate. Names are collected in 
 6. the DNS SANs of the certificate a TLS port returns to a no-SNI handshake, used only for a port that has no name from the sources above;
 7. the FQDN for the name in `/etc/hostname` from `/etc/hosts`, as the last resort for port 443.
 
-A name with an explicit port (`:8443`) attaches to that port. Names without a port attach to 443, except the Postfix name, which attaches to the mail ports 25, 465 and 587. SAN-derived names attach to the port they came from. Every configuration file is read through the path walk, bounded at 1 MiB (a larger file is skipped with a `parse_error` notice on standard error) and 64 KiB per line. At most `--max-names` (20) names are probed per port; the rest are reported as `unchecked: truncated` (kind `name`) with the omitted count. A TLS port with no name at all becomes `unchecked: tls_name_unknown` with the hint `pass --name`.
+A name with an explicit port (`:8443`) attaches to that port. Names without a port attach to 443, except the Postfix name, which attaches to the mail ports 25, 465 and 587. SAN-derived names attach to the port they came from. Every configuration file is read through the path walk, bounded at 1 MiB (a larger file is skipped with a `parse_error` notice on standard error and its source is listed in `coverage.sourcesSkipped` with reason `parse_error`) and 64 KiB per line. At most `--max-names` (20) names are probed per port; the rest are reported as `unchecked: truncated` (kind `name`) with the omitted count. A TLS port with no name at all becomes `unchecked: tls_name_unknown` with the hint `pass --name`.
 
 ## Targets
 

@@ -423,7 +423,8 @@
                   "unsupported_package_manager",
                   "not_present",
                   "disabled_by_flag",
-                  "foreign_keyring"
+                  "foreign_keyring",
+                  "parse_error"
                 ]
               }
             }

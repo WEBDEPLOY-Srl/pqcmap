@@ -73,9 +73,22 @@ func supportedProtocol(s catalog.Scheme) (catalog.SupportedProtocol, bool) {
 }
 
 type coverageBuilder struct {
-	examined []catalog.CoverageSource
-	skipped  []report.CoverageSkipped
-	schemes  map[catalog.Scheme]bool
+	examined    []catalog.CoverageSource
+	skipped     []report.CoverageSkipped
+	parseErrors []catalog.CoverageSource
+	schemes     map[catalog.Scheme]bool
+}
+
+// parseError records a source with a file over the read bound. It is kept
+// next to an examined entry (other files of the source were read) and
+// replaces not_present (the file exists but was not read).
+func (c *coverageBuilder) parseError(s catalog.CoverageSource) {
+	for _, e := range c.parseErrors {
+		if e == s {
+			return
+		}
+	}
+	c.parseErrors = append(c.parseErrors, s)
 }
 
 func (c *coverageBuilder) examine(s catalog.CoverageSource) {
@@ -110,13 +123,19 @@ func (c *coverageBuilder) build() report.Coverage {
 	cov := report.NewCoverage()
 	cov.SourcesExamined = append(cov.SourcesExamined, c.examined...)
 	for _, s := range c.skipped {
-		examined := false
+		drop := false
 		for _, e := range c.examined {
-			examined = examined || e == s.Source
+			drop = drop || e == s.Source
 		}
-		if !examined {
+		for _, e := range c.parseErrors {
+			drop = drop || (e == s.Source && s.Reason == catalog.CoverageNotPresent)
+		}
+		if !drop {
 			cov.SourcesSkipped = append(cov.SourcesSkipped, s)
 		}
+	}
+	for _, s := range c.parseErrors {
+		cov.SourcesSkipped = append(cov.SourcesSkipped, report.CoverageSkipped{Source: s, Reason: catalog.CoverageParseError})
 	}
 	for _, scheme := range []catalog.Scheme{catalog.SchemeTLS, catalog.SchemeSSH, catalog.SchemeSMTP, catalog.SchemeIMAP} {
 		if p, ok := supportedProtocol(scheme); ok && c.schemes[scheme] {

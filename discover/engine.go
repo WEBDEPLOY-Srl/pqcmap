@@ -412,10 +412,11 @@ func Local(ctx context.Context, opt Options) Result {
 			nameNotes = append(nameNotes, NewUnchecked(report.UncheckedKindName, w, report.UncheckedTLSNameUnknown, "wildcard"))
 		}
 	}
-	addSource(catalog.SourceCaddyfile, names.Caddyfile(rec))
-	addSource(catalog.SourceCaddyJSON, names.CaddyJSON(rec, isRoot))
-	addSource(catalog.SourceNginx, names.Nginx(rec))
-	addSource(catalog.SourcePostfix, names.Postfix(rec))
+	addSource(catalog.SourceCaddyfile, names.Caddyfile(rec.reading(catalog.SourceCaddyfile)))
+	addSource(catalog.SourceCaddyJSON, names.CaddyJSON(rec.reading(catalog.SourceCaddyJSON), isRoot))
+	addSource(catalog.SourceNginx, names.Nginx(rec.reading(catalog.SourceNginx)))
+	addSource(catalog.SourcePostfix, names.Postfix(rec.reading(catalog.SourcePostfix)))
+	rec.reading("")
 
 	tb := newTargetBuilder()
 	invSockets := make([]report.Socket, len(sockets))
@@ -496,7 +497,8 @@ func Local(ctx context.Context, opt Options) Result {
 			}
 			if len(list) == 0 && s.Port == names.HTTPSPort && s.NetNS == NetNSHost && !hostnameTried {
 				hostnameTried = true
-				hres := names.Hostname(rec)
+				hres := names.Hostname(rec.reading(catalog.SourceHostname))
+				rec.reading("")
 				hostnameRead = hres.Read
 				for _, n := range hres.Names {
 					ns.add(n)
@@ -564,6 +566,11 @@ func Local(ctx context.Context, opt Options) Result {
 	}
 
 	inv.Software = inventorySoftware(&opt, rec, cov, log)
+	for _, s := range localSources {
+		if rec.oversize[s] {
+			cov.parseError(s)
+		}
+	}
 
 	candidates := tb.capTargets(opt.MaxTargets, log)
 	kept := map[string]bool{}
@@ -677,8 +684,9 @@ func inventorySoftware(opt *Options, rec *recorder, cov *coverageBuilder, log *r
 			}
 		}
 	}
-	dpkg, dpkgPresent, truncated := software.DPKG(rec, wanted)
-	pacman, pacmanPresent := software.Pacman(rec, ordered)
+	dpkg, dpkgPresent, truncated := software.DPKG(rec.reading(catalog.SourceDPKG), wanted)
+	pacman, pacmanPresent := software.Pacman(rec.reading(catalog.SourcePacman), ordered)
+	rec.reading("")
 	cov.source(catalog.SourceDPKG, dpkgPresent)
 	cov.source(catalog.SourcePacman, pacmanPresent)
 	if truncated {

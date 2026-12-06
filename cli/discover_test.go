@@ -26,6 +26,7 @@ import (
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
 	"github.com/WEBDEPLOY-Srl/pqgrade/discover"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqgrade/report"
 )
 
@@ -247,9 +248,16 @@ func goldenDeps(t *testing.T, route map[string]string) discoveryDeps {
 		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("127.0.0.1"), Port: 5432, UID: 70, NetNS: discover.NetNSHost},
 		{Proto: report.SocketUDP, Addr: netip.MustParseAddr("0.0.0.0"), Port: 51820, UID: 0, NetNS: discover.NetNSHost},
 	}
+	base := checkFixture(t)
+	if err := os.MkdirAll(base+"/etc/postfix", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(base+"/etc/postfix/main.cf", bytes.Repeat([]byte("#"), discover.MaxConfigFileBytes+1), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	return discoveryDeps{
 		privilege: testPrivilege{euid: 1000},
-		files:     fixtureFiles{base: checkFixture(t)},
+		files:     fixtureFiles{base: base},
 		sockets:   func(string) ([]discover.RawSocket, []report.Unchecked, error) { return sockets, nil, nil },
 		dialer:    &routeDialer{route: route},
 		clock:     stillClock{},
@@ -258,6 +266,9 @@ func goldenDeps(t *testing.T, route map[string]string) discoveryDeps {
 		tools:     append(append([]catalog.Tool{}, catalog.Default.Tools...), auditTool),
 	}
 }
+
+// oversizeNotice is the stderr line for the golden fixture's oversize main.cf.
+var oversizeNotice = string(ProgramPQGrade) + ": /etc/postfix/main.cf: " + string(codes.CodeParseError) + ": larger than 1 MiB\n"
 
 func localRoute(t *testing.T) map[string]string {
 	ssh := sshServer(t, "SSH-2.0-OpenSSH_10.0", makeKEXINIT("mlkem768x25519-sha256,curve25519-sha256", "ssh-ed25519"))
@@ -276,7 +287,7 @@ func TestDiscoverLocalGolden(t *testing.T) {
 	route := localRoute(t)
 	deps := goldenDeps(t, route)
 	code, r, output, stderr := runDiscoveryCLI(t, runDiscover, []string{"--" + string(FlagFormat), string(FormatJSON), "--" + string(FlagSniffTimeout) + "=300ms"}, deps)
-	if code != 0 || stderr != "" {
+	if code != 0 || stderr != oversizeNotice {
 		t.Fatalf("exit %d stderr %q", code, stderr)
 	}
 	if r.Mode != report.ModeDiscover || r.Privilege != report.PrivilegeDefault || len(r.Targets) != 0 || r.Inventory == nil || r.Coverage == nil {
@@ -297,7 +308,7 @@ func TestCheckLocalGolden(t *testing.T) {
 	registry, audited := withAuditScanner(deps.scanners)
 	deps.scanners = registry
 	code, r, output, stderr := runDiscoveryCLI(t, runCheck, []string{"--" + string(FlagFormat), string(FormatJSON), "--" + string(FlagSniffTimeout) + "=300ms", "--" + string(FlagTLSName), "www.example.org"}, deps)
-	if code != 0 || stderr != "" {
+	if code != 0 || stderr != oversizeNotice {
 		t.Fatalf("exit %d stderr %q", code, stderr)
 	}
 	var ids []string

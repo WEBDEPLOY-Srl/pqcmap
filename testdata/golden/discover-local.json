@@ -174,10 +174,6 @@
         "reason": "not_present"
       },
       {
-        "source": "postfix",
-        "reason": "not_present"
-      },
-      {
         "source": "wireguard-config",
         "reason": "root_required"
       },
@@ -200,6 +196,10 @@
       {
         "source": "pacman",
         "reason": "not_present"
+      },
+      {
+        "source": "postfix",
+        "reason": "parse_error"
       }
     ],
     "protocolsSupported": [

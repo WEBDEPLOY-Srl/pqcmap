@@ -614,3 +614,41 @@ func TestRemoteTargetCap(t *testing.T) {
 		}
 	}
 }
+
+func TestOversizeConfigIsRecordedInCoverage(t *testing.T) {
+	base := fixture(t)
+	big := strings.Repeat("#", MaxConfigFileBytes+1)
+	writeFile(t, base+"/etc/caddy/Caddyfile", big, 0o644)
+	writeFile(t, base+"/etc/nginx/nginx.conf", big, 0o644)
+	writeFile(t, base+"/etc/nginx/conf.d/site.conf", "server_name ok.example.org;\n", 0o644)
+	writeFile(t, base+"/etc/postfix/main.cf", strings.Repeat("#", MaxConfigFileBytes), 0o644)
+	res := Local(context.Background(), Options{
+		Privilege: fakePrivilege{euid: 1000},
+		Files:     &prefixAccess{base: base},
+		Sockets:   func(string) ([]RawSocket, []report.Unchecked, error) { return nil, nil, nil },
+		Schemes:   testSchemes(),
+	})
+	var skipped []string
+	for _, s := range res.Coverage.SourcesSkipped {
+		skipped = append(skipped, string(s.Source)+"="+string(s.Reason))
+	}
+	got := strings.Join(skipped, " ")
+	for _, want := range []string{
+		string(catalog.SourceCaddyfile) + "=" + string(catalog.CoverageParseError),
+		string(catalog.SourceNginx) + "=" + string(catalog.CoverageParseError),
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("skipped %s; want %s", got, want)
+		}
+	}
+	if strings.Contains(got, string(catalog.SourceCaddyfile)+"="+string(catalog.CoverageNotPresent)) || strings.Contains(got, string(catalog.SourcePostfix)+"=") {
+		t.Fatalf("skipped %s", got)
+	}
+	examined := fmt.Sprint(res.Coverage.SourcesExamined)
+	if !strings.Contains(examined, string(catalog.SourceNginx)) || !strings.Contains(examined, string(catalog.SourcePostfix)) {
+		t.Fatalf("examined %s", examined)
+	}
+	if len(res.Notices) != 2 {
+		t.Fatalf("notices %q", res.Notices)
+	}
+}
