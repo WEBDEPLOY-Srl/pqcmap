@@ -11,7 +11,6 @@ import (
 	"io/fs"
 	"os"
 	"path"
-	"path/filepath"
 	"sort"
 	"strings"
 	"syscall"
@@ -366,12 +365,9 @@ func (w *walker) openFile(p string, roots []string) (*os.File, string, Reason, e
 	if perr != nil {
 		return nil, "", perr.Reason, perr
 	}
-	clean := path.Clean(p)
-	resolved, rerr := filepath.EvalSymlinks(clean)
-	if rerr != nil {
-		resolved = ""
-	}
-	return os.NewFile(uintptr(res.fd), clean), resolved, ReasonNone, nil
+	// resolved is the verified walk's own lexical result after symlink
+	// resolution, so it always describes the file that was opened.
+	return os.NewFile(uintptr(res.fd), path.Clean(p)), res.lexical, ReasonNone, nil
 }
 
 func (w *walker) openDir(p string, roots []string) (*os.File, DirStat, walkTrace, Reason, error) {

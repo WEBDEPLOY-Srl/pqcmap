@@ -879,3 +879,21 @@ func TestGlobDefaultDirectoryBudget(t *testing.T) {
 		t.Fatalf("truncated=%v detail=%q", res.Truncated, res.TruncatedDetail)
 	}
 }
+
+func TestResolvedIsTheWalkResult(t *testing.T) {
+	base := fixture(t)
+	le := filepath.Join(base, "etc/letsencrypt")
+	writeFile(t, filepath.Join(le, "archive", "example.org", "cert1.pem"), "c", 0o644)
+	symlink(t, "../../archive/example.org/cert1.pem", filepath.Join(le, "live", "example.org", "cert.pem"))
+	writeFile(t, filepath.Join(le, "plain.pem"), "p", 0o644)
+	for p, want := range map[string]string{
+		filepath.Join(le, "live", "example.org", "cert.pem"): filepath.Join(le, "archive", "example.org", "cert1.pem"),
+		filepath.Join(le, "plain.pem"):                       filepath.Join(le, "plain.pem"),
+	} {
+		f, resolved, _, err := OpenUnderRoots(p, []string{le})
+		if err != nil || resolved != want {
+			t.Fatalf("%s: resolved=%q err=%v", p, resolved, err)
+		}
+		f.Close()
+	}
+}
