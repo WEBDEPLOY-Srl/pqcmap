@@ -23,6 +23,13 @@ steps:
         user: "1000:1000"
     commands:
       - GOCACHE=/tmp/pqgrade-gocache GOMODCACHE=/tmp/pqgrade-gomodcache GOTOOLCHAIN=local go test -count=1 -race ./...
+  test-386-local:
+    image: golang:1.27.3-bookworm
+    backend_options:
+      docker:
+        user: "1000:1000"
+    commands:
+      - GOCACHE=/tmp/pqgrade-gocache GOMODCACHE=/tmp/pqgrade-gomodcache GOTOOLCHAIN=local GOARCH=386 go test -count=1 ./local/...
   schema:
     image: golang:1.27.3-bookworm
     commands:
