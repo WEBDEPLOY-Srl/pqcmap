@@ -283,7 +283,7 @@ func TestLocalDiscoveryNonRoot(t *testing.T) {
 	if fmt.Sprint(res.Coverage.SourcesExamined) != "[proc-net-tcp proc-net-udp caddyfile sniff-tcp]" {
 		t.Fatalf("examined %v", res.Coverage.SourcesExamined)
 	}
-	if fmt.Sprint(res.Coverage.ProtocolsSupported) != "[tls ssh]" || len(res.Coverage.ProtocolsNotSupported) != len(catalog.CoverageRows) || len(res.Coverage.Notes) != 5 {
+	if fmt.Sprint(res.Coverage.ProtocolsSupported) != "[tls ssh]" || len(res.Coverage.ProtocolsNotSupported) != len(catalog.CoverageRows) || len(res.Coverage.Notes) != len(CoverageNotes) {
 		t.Fatalf("coverage %+v", res.Coverage)
 	}
 }
@@ -475,12 +475,17 @@ func TestLocalRootProcessMapAndNamespaces(t *testing.T) {
 	if socks[1].NetNS != otherNetNS || socks[1].Bind != "192.0.2.7" || socks[1].Process == nil || socks[2].Bind != "127.0.0.1" {
 		t.Fatalf("namespace sockets %+v %+v", socks[1], socks[2])
 	}
-	if d.dialed("192.0.2.7:80") != 1 || d.dialed("127.0.0.1:8080") != 0 {
+	if d.dialed("192.0.2.7:80") != 0 || d.dialed("127.0.0.1:8080") != 0 || len(d.asked) != 1 {
 		t.Fatalf("dialed %v", d.asked)
 	}
 	got := strings.Join(uncheckedSet(res.Unchecked), "\n")
-	if !strings.Contains(got, "socket|tcp 192.0.2.7:80|unreachable|connection failed") || !strings.Contains(got, "socket|tcp 127.0.0.1:8080|unreachable|bound in network namespace "+otherNetNS) {
-		t.Fatalf("unchecked %s", got)
+	for _, want := range []string{
+		"socket|tcp 192.0.2.7:80|unreachable|bound in network namespace " + otherNetNS + "; not probed from the host namespace",
+		"socket|tcp 127.0.0.1:8080|unreachable|bound in network namespace " + otherNetNS + "; not probed from the host namespace",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("unchecked %s\nwant %s", got, want)
+		}
 	}
 	if !fa.touched("/etc/wireguard") {
 		t.Fatal("root run did not attempt the RootOnly glob")
@@ -491,6 +496,48 @@ func TestLocalRootProcessMapAndNamespaces(t *testing.T) {
 	}
 	if len(res.Inventory.Files) != 1 || !res.Inventory.Files[0].Readable || res.Inventory.Files[0].Path != "/etc/wireguard/wg0.conf" {
 		t.Fatalf("files %+v", res.Inventory.Files)
+	}
+}
+
+func TestLocalDialsOnlyAssignedAddresses(t *testing.T) {
+	ssh := sshFake(t)
+	port := portOf(t, ssh)
+	assigned := netip.MustParseAddr("192.0.2.5")
+	freebind := netip.MustParseAddr("203.0.113.9")
+	d := &redirectDialer{route: func(a string) string {
+		if a == netip.AddrPortFrom(assigned, uint16(port)).String() || a == netip.AddrPortFrom(freebind, 443).String() {
+			return ssh
+		}
+		return ""
+	}}
+	sockets := []RawSocket{
+		{Proto: report.SocketTCP, Addr: freebind, Port: 443, NetNS: NetNSHost},
+		{Proto: report.SocketTCP, Addr: assigned, Port: port, NetNS: NetNSHost},
+		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("::ffff:198.51.100.4"), Port: 8443, NetNS: NetNSHost},
+	}
+	res := Local(context.Background(), Options{
+		Privilege:  fakePrivilege{euid: 1000},
+		Files:      &prefixAccess{base: fixture(t)},
+		Sockets:    func(string) ([]RawSocket, []report.Unchecked, error) { return sockets, nil, nil },
+		LocalAddrs: func() ([]netip.Addr, error) { return []netip.Addr{assigned, netip.IPv6Loopback()}, nil },
+		Sniffer:    &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
+		Schemes:    testSchemes(),
+		Hostname:   "testhost",
+	})
+	if d.dialed("203.0.113.9:443") != 0 || d.dialed("[::ffff:198.51.100.4]:8443") != 0 || len(d.asked) != 1 {
+		t.Fatalf("dialed %v", d.asked)
+	}
+	got := strings.Join(uncheckedSet(res.Unchecked), "\n")
+	for _, want := range []string{
+		"socket|tcp 203.0.113.9:443|unreachable|bound address is not assigned to this host; not probed",
+		"socket|tcp [::ffff:198.51.100.4]:8443|unreachable|bound address is not assigned to this host; not probed",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("unchecked %s\nwant %s", got, want)
+		}
+	}
+	if len(res.Candidates) != 1 || res.Candidates[0].Dial != netip.AddrPortFrom(assigned, uint16(port)).String() {
+		t.Fatalf("candidates %+v", res.Candidates)
 	}
 }
 

@@ -302,6 +302,7 @@
     "notes": [
       "containers in other network namespaces are visible only when pqgrade runs as root",
       "UDP listeners are inventoried, not probed",
+      "listeners in other network namespaces (unpublished container ports) are inventoried, not probed; published ports are probed through their host listener",
       "port hints and nmap service names never identify a service",
       "files the invoking user cannot read are listed as root_required; rerun with sudo to include them",
       "pqgrade never scans ports; remote hosts come from an nmap XML file"

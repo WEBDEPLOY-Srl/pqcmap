@@ -17,7 +17,7 @@ An `unchecked` entry is visibility, not an error: it never changes the exit code
 The privilege tier is the effective uid and nothing else; there is no flag. Effective uid 0 is reported as `privilege: root`, anything else as `privilege: default`. The tool never escalates.
 
 - A non-root run reads what the kernel lets the invoking user read. When any directory or file on the way to a configuration file cannot be opened (`EACCES` or `EPERM`), the file is listed as `unchecked: root_required`; the `detail` names the component that failed and ends with `rerun with sudo`. Root-only sources (WireGuard configurations, `/etc/letsencrypt/live`, `/etc/ssl/private`, the Caddy data directory) are not attempted and appear in `coverage.sourcesSkipped` with reason `root_required`. The process-to-socket map and other network namespaces are not read, so `process` is `null`.
-- A root run reads the same files with root's permissions and adds the process map (`/proc/<pid>/fd` links to `socket:[inode]`, names from `/proc/<pid>/comm`), the listening sockets of other network namespaces (distinct `/proc/<pid>/ns/net` inodes, read through `/proc/<pid>/net`), and the root-only sources. A permission error under euid 0 (special filesystems, immutable files) is an operator notice on standard error with code `permission_denied`, not `root_required`.
+- A root run reads the same files with root's permissions and adds the process map (`/proc/<pid>/fd` links to `socket:[inode]`, names from `/proc/<pid>/comm`), the listening sockets of other network namespaces (distinct `/proc/<pid>/ns/net` inodes, read through `/proc/<pid>/net`; inventoried, never dialled), and the root-only sources. A permission error under euid 0 (special filesystems, immutable files) is an operator notice on standard error with code `permission_denied`, not `root_required`.
 
 `sudo pqgrade check` and `pqgrade check` therefore read different files and produce different reports on purpose. The non-root report lists every `root_required` path, so the operator knows exactly what a root run would add.
 
@@ -31,7 +31,7 @@ The privilege tier is the effective uid and nothing else; there is no flag. Effe
 
 ## Identification by polite sniffing
 
-Each TCP listener of the host namespace is identified against its bound address (`0.0.0.0` and `::` become `127.0.0.1` and `::1`) with at most two connections:
+Each TCP listener of the host namespace is identified against its bound address (`0.0.0.0` and `::` become `127.0.0.1` and `::1`) with at most two connections, but only when that bind is the any-address, a loopback address or an address assigned to one of the host's interfaces (read once per run). Any other bound address, which an unprivileged user can create with `IP_FREEBIND` or a host can allow with `net.ipv4.ip_nonlocal_bind`, would make the tool connect to a remote party chosen by whoever opened the socket; it is reported as `unreachable` with the detail `bound address is not assigned to this host; not probed`. Identification uses:
 
 1. Connect and wait up to `--sniff-timeout` (2 s) for a server-first banner of at most 512 bytes. `SSH-` is `ssh`. `220` followed by a space or a hyphen starts the SMTP check: the sniffer sends `EHLO pqgrade.invalid` on the same connection, identifies `smtp` only when the reply starts with `250`, and sends `QUIT` before closing in every case, so FTP and other `220` speakers become `unknown_protocol`. `* OK` or `* PREAUTH` is `imap`; `+OK` is `pop3` (no tool). Any other bytes are `unknown_protocol`, and a sanitized 64-byte `bannerPrefix` is kept.
 2. With no banner, a second connection sends one TLS ClientHello with the default groups and the first known name as SNI, through the same TLS client code as the TLS probe. The handshake is used only to identify the service and read the DNS SANs of the presented certificate, never to grade it, so the chain is not verified and no certificate alert reaches the server; the connection is closed with `close_notify`. Any TLS alert from the peer also means `tls` (`unrecognized name` means the server needs SNI). A non-TLS reply or a close without a TLS record is `plaintext_or_unknown`; a timeout is `sniff_inconclusive`; a refused connection is `unreachable`.
@@ -44,7 +44,7 @@ Port 2019 (the Caddy admin API) is never connected to, in any mode, from any inp
 
 The default skip list is inventoried as `skipped` with `unchecked: no_tool` and not connected to unless `--sniff-all` is given: 5432, 3306, 6379, 11211, 27017, 9090, 9100, 3100 and 12345, plus every port named with `--skip-port`. Database and monitoring ports log protocol errors on a ClientHello for no gain; their TLS variants are listed as gaps in the coverage manifest. `--sniff-all` never lifts the exclusion of port 2019.
 
-Sockets in another network namespace (root runs only) that are bound to a loopback or any-address are reported as `unreachable` without a connection: from the host namespace such an address would reach the host's own listener instead.
+Sockets in another network namespace (root runs only) are never dialled from the host namespace: they are reported as `unreachable` with the detail `bound in network namespace <inode>; not probed from the host namespace`. A container port that is published on the host is still probed through its host-namespace listener (docker-proxy or the host bind); unpublished container ports are inventoried only, and the coverage manifest says so.
 
 ## Names
 
@@ -85,7 +85,7 @@ Every configuration, certificate, key and audit input is opened through a handle
 
 ### `--allow-root` safe-path rule
 
-`--allow-root DIR` is walked from `/` like any directory before it is accepted: a FIFO or a file given as `DIR` is exit 2 with `not a directory`. `DIR` and every ancestor, checked by `fstat` on the held descriptors, must be neither group- nor other-writable (`mode & 0o022 == 0`). Sticky world-writable directories such as `/tmp` are rejected too, because the sticky bit does not stop a user from renaming their own entries. Otherwise the run is exit 2 with `unsafe --allow-root DIR: <component> is group/other-writable`. The default approved roots are root-owned system directories and are not checked this way.
+`--allow-root DIR` is walked from `/` like any directory before it is accepted: a FIFO or a file given as `DIR` is exit 2 with `not a directory`. `DIR` and every ancestor, checked by `fstat` on the held descriptors, must be neither group- nor other-writable (`mode & 0o022 == 0`). Sticky world-writable directories such as `/tmp` are rejected too, because the sticky bit does not stop a user from renaming their own entries. Otherwise the run is exit 2 with `unsafe --allow-root DIR: <component> is group/other-writable`. The check is mode-based by design and does not look at ownership: a `0755` directory owned by an unprivileged user passes, because that owner can already place any content there and the check grants them nothing new. The default approved roots are root-owned system directories and are not checked this way.
 
 ### Guarantee and threat model
 

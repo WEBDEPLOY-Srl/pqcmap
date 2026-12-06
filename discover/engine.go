@@ -56,6 +56,8 @@ type Options struct {
 	Files     FileAccess
 	// Sockets lists the host's listening sockets; nil means ProcSockets.
 	Sockets func(proc string) ([]RawSocket, []report.Unchecked, error)
+	// LocalAddrs lists the host's interface addresses; nil means InterfaceAddrs.
+	LocalAddrs func() ([]netip.Addr, error)
 	// Sniffer identifies local services; nil disables identification.
 	Sniffer *Sniffer
 	// NewSniffer returns the sniffer for one remote host (--from-nmap).
@@ -134,6 +136,9 @@ func (o *Options) defaults() {
 	}
 	if o.Sockets == nil {
 		o.Sockets = ProcSockets
+	}
+	if o.LocalAddrs == nil {
+		o.LocalAddrs = InterfaceAddrs
 	}
 	if o.Workers < 1 {
 		o.Workers = defaultWorkers
@@ -418,6 +423,15 @@ func Local(ctx context.Context, opt Options) Result {
 	addSource(catalog.SourcePostfix, names.Postfix(rec.reading(catalog.SourcePostfix)))
 	rec.reading("")
 
+	assigned := map[netip.Addr]bool{}
+	if addrs, err := opt.LocalAddrs(); err != nil {
+		log.notice("interface addresses: %v", err)
+	} else {
+		for _, a := range addrs {
+			assigned[a.Unmap()] = true
+		}
+	}
+
 	tb := newTargetBuilder()
 	invSockets := make([]report.Socket, len(sockets))
 	var jobs []sniffJob
@@ -444,12 +458,16 @@ func Local(ctx context.Context, opt Options) Result {
 		case opt.skipped(s.Port):
 			sock.Identified = report.IdentifiedSkipped
 			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, "on the skip list; pass --sniff-all to probe"))
-		case otherNS && (s.Addr.IsLoopback() || s.Addr.IsUnspecified()):
-			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedUnreachable, "bound in network namespace "+s.NetNS+"; not reachable from the host namespace"))
+		case otherNS:
+			// Unpublished container ports are never dialled from the host namespace;
+			// published ones are probed through their host-namespace listener.
+			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedUnreachable, "bound in network namespace "+s.NetNS+"; not probed from the host namespace"))
+		case !localBind(s.Addr, assigned):
+			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedUnreachable, "bound address is not assigned to this host; not probed"))
 		case opt.Sniffer == nil:
 		default:
 			sni := ""
-			if list := ns.byPort[s.Port]; len(list) > 0 && !otherNS {
+			if list := ns.byPort[s.Port]; len(list) > 0 {
 				sni = list[0].Name
 			}
 			jobs = append(jobs, sniffJob{idx: i, dial: DialAddress(s.Addr, s.Port), sni: sni, s: opt.Sniffer})
@@ -477,25 +495,17 @@ func Local(ctx context.Context, opt Options) Result {
 		sock.BannerPrefix = r.BannerPrefix
 		subject := SocketSubject(s.Proto, s.Addr, s.Port)
 		dial := DialAddress(s.Addr, s.Port)
-		dialHost, _, _ := net.SplitHostPort(dial)
 		switch r.Identified {
 		case report.IdentifiedTLS:
 			list := ns.byPort[s.Port]
-			if s.NetNS != NetNSHost {
-				// Names from the host's configuration do not describe another namespace.
-				list = names.FromSANs(r.SANs, s.Port)
-				if len(r.SANs) > 0 {
-					sansUsed = true
-				}
-			}
-			if len(list) == 0 && len(r.SANs) > 0 && s.NetNS == NetNSHost {
+			if len(list) == 0 && len(r.SANs) > 0 {
 				sansUsed = true
 				for _, n := range names.FromSANs(r.SANs, s.Port) {
 					ns.add(n)
 				}
 				list = ns.byPort[s.Port]
 			}
-			if len(list) == 0 && s.Port == names.HTTPSPort && s.NetNS == NetNSHost && !hostnameTried {
+			if len(list) == 0 && s.Port == names.HTTPSPort && !hostnameTried {
 				hostnameTried = true
 				hres := names.Hostname(rec.reading(catalog.SourceHostname))
 				rec.reading("")
@@ -521,7 +531,7 @@ func Local(ctx context.Context, opt Options) Result {
 				tb.add(Candidate{ID: TargetID(catalog.SchemeTLS, n.Name, s.Port), Scheme: catalog.SchemeTLS, SNI: n.Name, Dial: dial, Source: report.TargetSourceDiscovery, Host: hostLabel}, i)
 			}
 		case report.IdentifiedSSH:
-			tb.add(Candidate{ID: TargetID(catalog.SchemeSSH, localKeyHost(s, dialHost, opt.Hostname), s.Port), Scheme: catalog.SchemeSSH, Dial: dial, Source: report.TargetSourceDiscovery, Host: hostLabel}, i)
+			tb.add(Candidate{ID: TargetID(catalog.SchemeSSH, localKeyHost(opt.Hostname), s.Port), Scheme: catalog.SchemeSSH, Dial: dial, Source: report.TargetSourceDiscovery, Host: hostLabel}, i)
 		case report.IdentifiedSMTP, report.IdentifiedIMAP:
 			scheme := catalog.SchemeSMTP
 			if r.Identified == report.IdentifiedIMAP {
@@ -531,7 +541,7 @@ func Local(ctx context.Context, opt Options) Result {
 				perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, string(r.Identified)+"; no tool is registered for it"))
 				continue
 			}
-			name, sni := localKeyHost(s, dialHost, opt.Hostname), ""
+			name, sni := localKeyHost(opt.Hostname), ""
 			if list := ns.byPort[s.Port]; len(list) > 0 {
 				name, sni = list[0].Name, list[0].Name
 			}
@@ -614,17 +624,37 @@ func Local(ctx context.Context, opt Options) Result {
 	}
 }
 
-// localKeyHost names a non-TLS local target. Sockets of the host namespace
-// use the host's own name, so the IPv4 and IPv6 listeners of one daemon
-// become one target; sockets of other namespaces use their bound address.
-func localKeyHost(s RawSocket, dialHost, hostName string) string {
-	if s.NetNS != NetNSHost {
-		return dialHost
-	}
+// localKeyHost names a non-TLS local target with the host's own name, so the
+// IPv4 and IPv6 listeners of one daemon become one target.
+func localKeyHost(hostName string) string {
 	if clean, ok := names.Clean(hostName); ok {
 		return clean
 	}
 	return localhostName
+}
+
+// localBind reports whether a host-namespace socket may be dialled: its bind
+// is the any-address, a loopback address or an address assigned to one of
+// the host's interfaces. Anything else (IP_FREEBIND, ip_nonlocal_bind) would
+// make the tool connect to a remote party chosen by whoever opened it.
+func localBind(addr netip.Addr, assigned map[netip.Addr]bool) bool {
+	a := addr.Unmap()
+	return a.IsUnspecified() || a.IsLoopback() || assigned[a]
+}
+
+// InterfaceAddrs returns the addresses assigned to the host's interfaces.
+func InterfaceAddrs() ([]netip.Addr, error) {
+	raw, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]netip.Addr, 0, len(raw))
+	for _, a := range raw {
+		if p, err := netip.ParsePrefix(a.String()); err == nil {
+			out = append(out, p.Addr().Unmap())
+		}
+	}
+	return out, nil
 }
 
 const localhostName = "localhost"
