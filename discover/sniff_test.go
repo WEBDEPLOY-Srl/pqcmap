@@ -361,3 +361,26 @@ func TestSniffTLSSendsNoCertificateAlertAndClosesCleanly(t *testing.T) {
 		t.Fatal("server outcome missing")
 	}
 }
+
+func TestSniffLocalAlertIsNotTLS(t *testing.T) {
+	addr := fakeServer(t, func(n int, c net.Conn) {
+		_ = c.SetDeadline(time.Now().Add(2 * time.Second))
+		if n == 0 {
+			_, _ = io.Copy(io.Discard, c)
+			return
+		}
+		buf := make([]byte, 5)
+		if _, err := io.ReadFull(c, buf); err != nil {
+			return
+		}
+		// A well-formed record header carrying a malformed ServerHello makes
+		// the client send a local alert; only a remote alert proves TLS.
+		_, _ = c.Write([]byte{0x16, 0x03, 0x03, 0x00, 0x04, 0x02, 0x00, 0x00, 0x00})
+		_, _ = io.Copy(io.Discard, c)
+	})
+	s, _ := newTestSniffer()
+	got := s.Sniff(context.Background(), addr, "")
+	if got.Identified == report.IdentifiedTLS {
+		t.Fatalf("local alert classified as TLS: %+v", got)
+	}
+}

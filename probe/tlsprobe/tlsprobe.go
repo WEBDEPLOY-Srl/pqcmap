@@ -346,16 +346,42 @@ func keyAlgorithm(c *x509.Certificate) string {
 	}
 }
 
-// Identify performs one TLS handshake on conn to tell whether the peer speaks
-// TLS during discovery; nothing it returns is graded. Verification is skipped
-// so that no certificate alert is sent for any chain, and the connection state
-// (including the peer certificates) is returned even when the handshake fails.
-// The connection is closed before Identify returns, with close_notify when the
+// Identification is the outcome of one identification handshake.
+type Identification struct {
+	// Certificates is the chain the peer presented, unverified.
+	Certificates []*x509.Certificate
+	// Version is the negotiated version; non-zero once a ServerHello arrived.
+	Version uint16
+	// RemoteAlert is set when the peer sent a TLS alert; AlertCode is its code.
+	RemoteAlert bool
+	AlertCode   uint8
+}
+
+// alertCodes maps alert texts, as remoteAlert returns them, to alert codes.
+var alertCodes = func() map[string]uint8 {
+	out := map[string]uint8{}
+	for i := 0; i < 256; i++ {
+		out[strings.TrimPrefix(tls.AlertError(uint8(i)).Error(), "tls: ")] = uint8(i)
+	}
+	return out
+}()
+
+// Identify performs a single TLS handshake on the injected conn to tell
+// whether the peer speaks TLS during discovery; nothing it returns is graded
+// and it never opens a connection itself. Verification is skipped so that no
+// certificate alert is sent for any chain. The peer certificates, the version
+// and any remote alert are returned even when the handshake fails. The
+// connection is closed before Identify returns, with close_notify when the
 // handshake completed. An empty serverName sends no SNI.
-func Identify(ctx context.Context, conn net.Conn, serverName string) (tls.ConnectionState, error) {
+func Identify(ctx context.Context, conn net.Conn, serverName string) (Identification, error) {
 	client := tls.Client(conn, &tls.Config{ServerName: serverName, InsecureSkipVerify: true})
 	err := client.HandshakeContext(ctx)
 	state := client.ConnectionState()
 	_ = client.Close()
-	return state, err
+	id := Identification{Certificates: state.PeerCertificates, Version: state.Version}
+	if text, ok := remoteAlert(err); ok {
+		id.RemoteAlert = true
+		id.AlertCode = alertCodes[text]
+	}
+	return id, err
 }

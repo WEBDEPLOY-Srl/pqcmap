@@ -258,26 +258,7 @@ func (s *Sniffer) smtpGate(conn net.Conn, banner, rest []byte) SniffResult {
 	return unknown
 }
 
-// alertCodes maps the text of every TLS alert to its code, so that a remote
-// alert can be recognised without matching unexported types.
-var alertCodes = func() map[string]uint8 {
-	out := map[string]uint8{}
-	for i := 0; i < 256; i++ {
-		out[tls.AlertError(uint8(i)).Error()] = uint8(i)
-	}
-	return out
-}()
-
 const alertUnrecognizedName = 112
-
-func remoteAlert(err error) (uint8, bool) {
-	var opErr *net.OpError
-	if !errors.As(err, &opErr) || opErr.Err == nil {
-		return 0, false
-	}
-	code, ok := alertCodes[opErr.Err.Error()]
-	return code, ok
-}
 
 // sniffTLS sends one ClientHello through tlsprobe.Identify, which skips
 // verification so that no certificate alert reaches the server, reads the
@@ -291,15 +272,15 @@ func (s *Sniffer) sniffTLS(ctx context.Context, address, sni string) SniffResult
 	_ = conn.SetDeadline(time.Now().Add(s.wait()))
 	hctx, cancel := context.WithTimeout(ctx, s.wait())
 	defer cancel()
-	state, err := tlsprobe.Identify(hctx, conn, sni)
+	id, err := tlsprobe.Identify(hctx, conn, sni)
 	if err == nil {
-		return SniffResult{Identified: report.IdentifiedTLS, SANs: sans(state.PeerCertificates)}
+		return SniffResult{Identified: report.IdentifiedTLS, SANs: sans(id.Certificates)}
 	}
-	if code, ok := remoteAlert(err); ok {
-		return SniffResult{Identified: report.IdentifiedTLS, SNIRequired: code == alertUnrecognizedName}
+	if id.RemoteAlert {
+		return SniffResult{Identified: report.IdentifiedTLS, SNIRequired: id.AlertCode == alertUnrecognizedName}
 	}
-	if state.Version != 0 {
-		return SniffResult{Identified: report.IdentifiedTLS, SANs: sans(state.PeerCertificates)}
+	if id.Version != 0 {
+		return SniffResult{Identified: report.IdentifiedTLS, SANs: sans(id.Certificates)}
 	}
 	var rerr tls.RecordHeaderError
 	if errors.As(err, &rerr) {
