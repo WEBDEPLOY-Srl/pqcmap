@@ -1,13 +1,13 @@
 # pqcmap logo
 
-The pqcmap logo is a crosshatched engraving of a tardigrade (water bear) in three-quarter view, facing right, with a
-round mouth and four pairs of clawed legs. Next to it stands the word `pqcmap`.
+The pqcmap logo is a crosshatched engraving of a tardigrade (water bear) in side view, facing right, with a ringed
+mouth and clawed legs. Next to it stands the word `pqcmap`.
 
 ## Provenance
 
-Illustration supplied by the project owner, WEBDEPLOY Srl, 2026-12-06. The master is `tardigrade-master.png`
+Illustration supplied by the project owner, WEBDEPLOY Srl, 2026-12-06. It replaces the earlier drawing. The master is `tardigrade-master.png`
 (1536 x 1024, 8-bit grayscale, lossless, metadata stripped). Every other file is derived from it by cleaning,
-cropping, converting white to transparency, recolouring, tracing or silhouetting. The anatomy and the drawing itself
+cropping to the drawing (20 px margin), converting white to transparency, recolouring, tracing or silhouetting. The anatomy and the drawing itself
 are unchanged.
 
 ## Wordmark
@@ -20,11 +20,11 @@ were converted to SVG paths, so the SVG files need no font and no font file is i
 | File | Use |
 | --- | --- |
 | `tardigrade-master.png` | Grayscale master of the illustration, on a white background. Start here for any new derivative. |
-| `pqcmap-logo.png`, `pqcmap-logo.svg` | Mascot and wordmark, horizontal, in ink. The PNG is 995 x 240 px (2x, shown at 498 x 120 px in the site header). The SVG embeds a raster copy of the mascot. |
-| `pqcmap-mascot.png` | Mascot alone, in ink, on transparent, 378 x 240 px (2x). |
+| `pqcmap-logo.png`, `pqcmap-logo.svg` | Mascot and wordmark, horizontal, in ink. The PNG is 1030 x 240 px (2x, shown at 515 x 120 px in the site header). The SVG embeds a raster copy of the mascot. |
+| `pqcmap-mascot.png` | Mascot alone, in ink, on transparent, 413 x 240 px (2x). |
 | `pqcmap-mascot.webp` | The same image as WebP. |
 | `pqcmap-mascot-black.png` | The same image in pure black, for print and one-colour uses. |
-| `pqcmap-mascot.svg` | Vector trace of the mascot in ink (potrace, about 460 KB). Use it where a vector is needed; for ordinary web use the PNG is much smaller. |
+| `pqcmap-mascot.svg` | Vector trace of the mascot in ink (potrace, about 440 KB). Use it where a vector is needed; for ordinary web use the PNG is much smaller. |
 | `pqcmap-mono.png` | Mascot and wordmark in pure black on transparent. |
 | `favicon.svg`, `favicon-16.png`, `favicon-32.png` | Solid silhouette of the tardigrade on a white tile, for 16 to 64 px. |
 | `apple-touch-icon.png` | 180 x 180 px silhouette on white. |

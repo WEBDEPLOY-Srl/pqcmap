@@ -41,7 +41,7 @@ pre:focus-visible, .tablewrap:focus-visible { outline: 3px solid var(--focus); o
   background: var(--paper); border-bottom: 4px double var(--ink);
   padding: 8px 14px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
 }
-#top img { display: block; width: 498px; max-width: 100%; height: auto; }
+#top img { display: block; width: 515px; max-width: 100%; height: auto; }
 #top .tag { margin: 0; flex: 1 1 260px; font-size: 0.875rem; color: var(--ink); }
 #cols { display: flex; align-items: stretch; }
 #side {
