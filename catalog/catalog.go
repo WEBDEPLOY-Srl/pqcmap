@@ -164,8 +164,27 @@ func Register(tool Tool) {
 	Default.Tools = append(Default.Tools, tool)
 }
 func init() {
-	Register(Tool{ID: ToolTLS, Name: "TLS", Kind: KindTLS, Checks: []Check{tlsGroups, tlsVersions, tlsCert}})
-	Register(Tool{ID: ToolSSH, Name: "SSH", Kind: KindSSH, Checks: []Check{sshKex, sshHost, sshVersion}})
+	Register(Tool{ID: ToolTLS, Name: "TLS", Kind: KindTLS, Checks: []Check{tlsGroups, tlsVersions, tlsCert}, Detection: Detection{
+		Scheme: SchemeTLS,
+		Ports: []PortHint{
+			{Port: 443, Proto: NetworkTCP, Hint: "https"}, {Port: 465, Proto: NetworkTCP, Hint: "smtps"},
+			{Port: 993, Proto: NetworkTCP, Hint: "imaps"}, {Port: 995, Proto: NetworkTCP, Hint: "pop3s"},
+			{Port: 8443, Proto: NetworkTCP, Hint: "https-alt"},
+		},
+		TLS:      true,
+		STARTTLS: UpgradeNone,
+		// The nginx package and binary share their name with the nginx coverage source.
+		Packages: []string{"openssl", "caddy", string(SourceNginx)},
+		Binaries: []string{"caddy", string(SourceNginx)},
+	}})
+	Register(Tool{ID: ToolSSH, Name: "SSH", Kind: KindSSH, Checks: []Check{sshKex, sshHost, sshVersion}, Detection: Detection{
+		Scheme:   SchemeSSH,
+		Ports:    []PortHint{{Port: 22, Proto: NetworkTCP, Hint: string(SchemeSSH)}, {Port: 2222, Proto: NetworkTCP, Hint: "ssh-alt"}},
+		Banners:  []string{"SSH-"},
+		STARTTLS: UpgradeNone,
+		Packages: []string{"openssh-server", "openssh"},
+		Binaries: []string{"sshd"},
+	}})
 }
 
 func AllReasons() map[Reason]ReasonSpec {

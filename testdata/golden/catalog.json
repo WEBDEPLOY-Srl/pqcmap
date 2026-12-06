@@ -3,16 +3,49 @@
     {
       "id": "tls",
       "detection": {
-        "scheme": "",
-        "ports": null,
+        "scheme": "tls",
+        "ports": [
+          {
+            "port": 443,
+            "proto": "tcp",
+            "hint": "https"
+          },
+          {
+            "port": 465,
+            "proto": "tcp",
+            "hint": "smtps"
+          },
+          {
+            "port": 993,
+            "proto": "tcp",
+            "hint": "imaps"
+          },
+          {
+            "port": 995,
+            "proto": "tcp",
+            "hint": "pop3s"
+          },
+          {
+            "port": 8443,
+            "proto": "tcp",
+            "hint": "https-alt"
+          }
+        ],
         "banners": null,
-        "tls": false,
+        "tls": true,
         "starttls": "",
         "configFiles": null,
         "rootOnly": null,
         "roots": null,
-        "packages": null,
-        "binaries": null
+        "packages": [
+          "openssl",
+          "caddy",
+          "nginx"
+        ],
+        "binaries": [
+          "caddy",
+          "nginx"
+        ]
       },
       "name": "TLS",
       "kind": "tls",
@@ -416,16 +449,34 @@
     {
       "id": "ssh",
       "detection": {
-        "scheme": "",
-        "ports": null,
-        "banners": null,
+        "scheme": "ssh",
+        "ports": [
+          {
+            "port": 22,
+            "proto": "tcp",
+            "hint": "ssh"
+          },
+          {
+            "port": 2222,
+            "proto": "tcp",
+            "hint": "ssh-alt"
+          }
+        ],
+        "banners": [
+          "SSH-"
+        ],
         "tls": false,
         "starttls": "",
         "configFiles": null,
         "rootOnly": null,
         "roots": null,
-        "packages": null,
-        "binaries": null
+        "packages": [
+          "openssh-server",
+          "openssh"
+        ],
+        "binaries": [
+          "sshd"
+        ]
       },
       "name": "SSH",
       "kind": "ssh",

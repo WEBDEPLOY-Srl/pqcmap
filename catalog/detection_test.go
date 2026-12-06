@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: Apache-2.0
+package catalog_test
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/discover"
+)
+
+// detectionGlobErrors lists every ConfigFiles or RootOnly glob that the
+// component-wise GlobUnderRoots would refuse (more than three wildcard
+// components, "**", relative or malformed patterns).
+func detectionGlobErrors(tools []catalog.Tool) []string {
+	var out []string
+	for _, tool := range tools {
+		for _, globs := range [][]string{tool.Detection.ConfigFiles, tool.Detection.RootOnly} {
+			for _, g := range globs {
+				if err := discover.CheckPattern(g); err != nil {
+					out = append(out, fmt.Sprintf("%s: %v", tool.ID, err))
+				}
+			}
+		}
+	}
+	return out
+}
+
+func TestDetectionGlobsAreBounded(t *testing.T) {
+	if errs := detectionGlobErrors(catalog.Default.Tools); len(errs) != 0 {
+		t.Fatalf("catalog globs rejected: %v", errs)
+	}
+	planted := []catalog.Tool{{ID: catalog.ToolCaddyfile, Detection: catalog.Detection{
+		ConfigFiles: []string{"/a/*/*/*/*.conf"},
+		RootOnly:    []string{"/var/lib/caddy/**/*.crt"},
+	}}}
+	if errs := detectionGlobErrors(planted); len(errs) != 2 {
+		t.Fatalf("planted globs: %v", errs)
+	}
+}
+
+func TestDetectionRootsAreAbsolute(t *testing.T) {
+	for _, tool := range catalog.Default.Tools {
+		for _, root := range tool.Detection.Roots {
+			if err := discover.CheckPattern(root); err != nil || root == "/" {
+				t.Errorf("%s: root %q", tool.ID, root)
+			}
+		}
+	}
+}

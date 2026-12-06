@@ -360,8 +360,8 @@ func TestCatalogDetectionAndCoverageJSONRoundTrip(t *testing.T) {
 		t.Fatalf("catalog roundtrip: %d tools, %d coverage rows", len(decoded.Tools), len(decoded.Coverage))
 	}
 	for i, tool := range decoded.Tools {
-		if !reflect.DeepEqual(tool.Detection, catalog.Detection{}) {
-			t.Fatalf("tool %s detection changed: %#v", tool.ID, tool.Detection)
+		if !reflect.DeepEqual(tool.Detection, catalog.Default.Tools[i].Detection) {
+			t.Fatalf("tool %s detection did not round-trip: %#v", tool.ID, tool.Detection)
 		}
 		if tool.ID != catalog.Default.Tools[i].ID {
 			t.Fatalf("tool order changed")
