@@ -198,14 +198,15 @@ func TestLocalDiscoveryNonRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	opt := Options{
-		Privilege: fakePrivilege{euid: 1000, proc: "/nonexistent"},
-		Files:     fa,
-		Sockets:   func(string) ([]RawSocket, []report.Unchecked, error) { return raw, nil, nil },
-		Sniffer:   &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
-		Names:     []names.Name{flag},
-		Tools:     append(append([]catalog.Tool{}, catalog.Default.Tools...), wireguardRootOnlyTool),
-		Schemes:   testSchemes(),
-		Hostname:  "testhost",
+		Privilege:  fakePrivilege{euid: 1000, proc: "/nonexistent"},
+		LocalAddrs: noLocalAddrs,
+		Files:      fa,
+		Sockets:    func(string) ([]RawSocket, []report.Unchecked, error) { return raw, nil, nil },
+		Sniffer:    &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
+		Names:      []names.Name{flag},
+		Tools:      append(append([]catalog.Tool{}, catalog.Default.Tools...), wireguardRootOnlyTool),
+		Schemes:    testSchemes(),
+		Hostname:   "testhost",
 	}
 	res := Local(context.Background(), opt)
 	if res.Privilege != report.PrivilegeDefault {
@@ -291,8 +292,9 @@ func TestLocalDiscoveryNonRoot(t *testing.T) {
 func TestLocalSniffAllNeverLiftsCaddyAdmin(t *testing.T) {
 	d := &redirectDialer{route: func(string) string { return "" }}
 	opt := Options{
-		Privilege: fakePrivilege{euid: 1000},
-		Files:     &prefixAccess{base: fixture(t)},
+		Privilege:  fakePrivilege{euid: 1000},
+		LocalAddrs: noLocalAddrs,
+		Files:      &prefixAccess{base: fixture(t)},
 		Sockets: func(string) ([]RawSocket, []report.Unchecked, error) {
 			return []RawSocket{loopback(2019), loopback(5432)}, nil, nil
 		},
@@ -323,6 +325,7 @@ func TestLocalTargetCap(t *testing.T) {
 		d := &redirectDialer{route: func(string) string { return ssh }}
 		res := Local(context.Background(), Options{
 			Privilege:  fakePrivilege{euid: 1000},
+			LocalAddrs: noLocalAddrs,
 			Files:      &prefixAccess{base: fixture(t)},
 			Sockets:    func(string) ([]RawSocket, []report.Unchecked, error) { return manySockets(300, 20000), nil, nil },
 			Sniffer:    &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
@@ -347,11 +350,12 @@ func TestLocalUncheckedOverflowMarker(t *testing.T) {
 	garbage := garbageFake(t)
 	d := &redirectDialer{route: func(string) string { return garbage }}
 	res := Local(context.Background(), Options{
-		Privilege: fakePrivilege{euid: 1000},
-		Files:     &prefixAccess{base: fixture(t)},
-		Sockets:   func(string) ([]RawSocket, []report.Unchecked, error) { return manySockets(600, 30000), nil, nil },
-		Sniffer:   &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
-		Schemes:   testSchemes(),
+		Privilege:  fakePrivilege{euid: 1000},
+		LocalAddrs: noLocalAddrs,
+		Files:      &prefixAccess{base: fixture(t)},
+		Sockets:    func(string) ([]RawSocket, []report.Unchecked, error) { return manySockets(600, 30000), nil, nil },
+		Sniffer:    &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
+		Schemes:    testSchemes(),
 	})
 	last := res.Unchecked[len(res.Unchecked)-1]
 	if len(res.Inventory.Sockets) != 500 || len(res.Unchecked) != MaxUnchecked || last.Kind != report.UncheckedKindUnchecked || last.Detail != "omitted 2" {
@@ -371,11 +375,12 @@ func TestLocalSANNamesCapped(t *testing.T) {
 	port := portOf(t, tlsAddr)
 	d := &redirectDialer{route: func(a string) string { return a }}
 	res := Local(context.Background(), Options{
-		Privilege: fakePrivilege{euid: 1000},
-		Files:     &prefixAccess{base: fixture(t)},
-		Sockets:   func(string) ([]RawSocket, []report.Unchecked, error) { return []RawSocket{loopback(port)}, nil, nil },
-		Sniffer:   &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
-		Schemes:   testSchemes(),
+		Privilege:  fakePrivilege{euid: 1000},
+		LocalAddrs: noLocalAddrs,
+		Files:      &prefixAccess{base: fixture(t)},
+		Sockets:    func(string) ([]RawSocket, []report.Unchecked, error) { return []RawSocket{loopback(port)}, nil, nil },
+		Sniffer:    &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
+		Schemes:    testSchemes(),
 	})
 	if len(res.Candidates) != 20 || res.Candidates[0].ID != TargetID(catalog.SchemeTLS, "s00.example.org", port) {
 		t.Fatalf("candidates %d %v", len(res.Candidates), candidateIDs(res.Candidates))
@@ -402,11 +407,12 @@ func TestLocalTLSWithoutNameAndOversizeConfig(t *testing.T) {
 	writeFile(t, base+"/etc/caddy/Caddyfile", strings.Repeat("# filler\n", (2<<20)/9), 0o644)
 	d := &redirectDialer{route: func(a string) string { return a }}
 	res := Local(context.Background(), Options{
-		Privilege: fakePrivilege{euid: 1000},
-		Files:     &prefixAccess{base: base},
-		Sockets:   func(string) ([]RawSocket, []report.Unchecked, error) { return []RawSocket{loopback(port)}, nil, nil },
-		Sniffer:   &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
-		Schemes:   testSchemes(),
+		Privilege:  fakePrivilege{euid: 1000},
+		LocalAddrs: noLocalAddrs,
+		Files:      &prefixAccess{base: base},
+		Sockets:    func(string) ([]RawSocket, []report.Unchecked, error) { return []RawSocket{loopback(port)}, nil, nil },
+		Sniffer:    &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
+		Schemes:    testSchemes(),
 	})
 	want := fmt.Sprintf("socket|tcp 127.0.0.1:%d|tls_name_unknown|server requires SNI; pass --name", port)
 	if got := strings.Join(uncheckedSet(res.Unchecked), "\n"); !strings.Contains(got, want) {
@@ -422,10 +428,11 @@ func TestLocalPermissionDeniedConfig(t *testing.T) {
 	base := fixture(t)
 	writeFile(t, base+"/etc/postfix/main.cf", "myhostname = mail.example.org\n", 0)
 	opt := Options{
-		Privilege: fakePrivilege{euid: 1000},
-		Files:     &prefixAccess{base: base},
-		Sockets:   func(string) ([]RawSocket, []report.Unchecked, error) { return nil, nil, nil },
-		Schemes:   testSchemes(),
+		Privilege:  fakePrivilege{euid: 1000},
+		LocalAddrs: noLocalAddrs,
+		Files:      &prefixAccess{base: base},
+		Sockets:    func(string) ([]RawSocket, []report.Unchecked, error) { return nil, nil, nil },
+		Schemes:    testSchemes(),
 	}
 	res := Local(context.Background(), opt)
 	want := "file|/etc/postfix/main.cf|root_required|" + base + "/etc/postfix/main.cf: " + RootRequiredHint
@@ -458,12 +465,13 @@ func TestLocalRootProcessMapAndNamespaces(t *testing.T) {
 		return ""
 	}}
 	res := Local(context.Background(), Options{
-		Privilege: fakePrivilege{euid: 0, proc: proc},
-		Files:     fa,
-		Sniffer:   &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
-		Tools:     []catalog.Tool{wireguardRootOnlyTool},
-		Schemes:   testSchemes(),
-		Hostname:  "testhost",
+		Privilege:  fakePrivilege{euid: 0, proc: proc},
+		LocalAddrs: noLocalAddrs,
+		Files:      fa,
+		Sniffer:    &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
+		Tools:      []catalog.Tool{wireguardRootOnlyTool},
+		Schemes:    testSchemes(),
+		Hostname:   "testhost",
 	})
 	if res.Privilege != report.PrivilegeRoot {
 		t.Fatalf("privilege %s", res.Privilege)
@@ -692,10 +700,11 @@ func TestOversizeConfigIsRecordedInCoverage(t *testing.T) {
 	writeFile(t, base+"/etc/nginx/conf.d/site.conf", "server_name ok.example.org;\n", 0o644)
 	writeFile(t, base+"/etc/postfix/main.cf", strings.Repeat("#", MaxConfigFileBytes), 0o644)
 	res := Local(context.Background(), Options{
-		Privilege: fakePrivilege{euid: 1000},
-		Files:     &prefixAccess{base: base},
-		Sockets:   func(string) ([]RawSocket, []report.Unchecked, error) { return nil, nil, nil },
-		Schemes:   testSchemes(),
+		Privilege:  fakePrivilege{euid: 1000},
+		LocalAddrs: noLocalAddrs,
+		Files:      &prefixAccess{base: base},
+		Sockets:    func(string) ([]RawSocket, []report.Unchecked, error) { return nil, nil, nil },
+		Schemes:    testSchemes(),
 	})
 	var skipped []string
 	for _, s := range res.Coverage.SourcesSkipped {
@@ -726,10 +735,11 @@ func TestOmittedCaddyImportsAreReported(t *testing.T) {
 	base := fixture(t)
 	writeFile(t, base+"/etc/caddy/Caddyfile", strings.Repeat("import /etc/caddy/none/*.caddy\n", 40), 0o644)
 	res := Local(context.Background(), Options{
-		Privilege: fakePrivilege{euid: 1000},
-		Files:     &prefixAccess{base: base},
-		Sockets:   func(string) ([]RawSocket, []report.Unchecked, error) { return nil, nil, nil },
-		Schemes:   testSchemes(),
+		Privilege:  fakePrivilege{euid: 1000},
+		LocalAddrs: noLocalAddrs,
+		Files:      &prefixAccess{base: base},
+		Sockets:    func(string) ([]RawSocket, []report.Unchecked, error) { return nil, nil, nil },
+		Schemes:    testSchemes(),
 	})
 	if got := strings.Join(uncheckedSet(res.Unchecked), "\n"); !strings.Contains(got, "file|/etc/caddy/Caddyfile|truncated|omitted 8 import directives") {
 		t.Fatalf("unchecked %s", got)
@@ -754,5 +764,73 @@ func TestNameSetDedupAndCap(t *testing.T) {
 	}
 	if elapsed := time.Since(start); elapsed > 5*time.Second {
 		t.Fatalf("100000 adds took %v", elapsed)
+	}
+}
+
+func TestLocalSkipsLinkLocalBinds(t *testing.T) {
+	v4 := netip.MustParseAddr("169.254.10.20")
+	v6 := netip.MustParseAddr("fe80::1")
+	d := &redirectDialer{route: func(string) string { return "" }}
+	res := Local(context.Background(), Options{
+		Privilege: fakePrivilege{euid: 1000},
+		Files:     &prefixAccess{base: fixture(t)},
+		Sockets: func(string) ([]RawSocket, []report.Unchecked, error) {
+			return []RawSocket{
+				{Proto: report.SocketTCP, Addr: v4, Port: 443, NetNS: NetNSHost},
+				{Proto: report.SocketTCP, Addr: v6, Port: 22, NetNS: NetNSHost},
+			}, nil, nil
+		},
+		LocalAddrs: func() ([]netip.Addr, error) { return []netip.Addr{v4, v6}, nil },
+		Sniffer:    &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
+		Schemes:    testSchemes(),
+	})
+	if len(d.asked) != 0 {
+		t.Fatalf("dialed %v", d.asked)
+	}
+	got := strings.Join(uncheckedSet(res.Unchecked), "\n")
+	for _, want := range []string{
+		"socket|tcp 169.254.10.20:443|unreachable|link-local address; not probed",
+		"socket|tcp [fe80::1]:22|unreachable|link-local address; not probed",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("unchecked %s\nwant %s", got, want)
+		}
+	}
+}
+
+func TestLocalInterfaceAddrsFailureDegrades(t *testing.T) {
+	ssh := sshFake(t)
+	port := portOf(t, ssh)
+	assigned := netip.MustParseAddr("192.0.2.5")
+	d := &redirectDialer{route: func(a string) string {
+		if a == "127.0.0.1:"+strconv.Itoa(port) || a == netip.AddrPortFrom(assigned, 22).String() {
+			return ssh
+		}
+		return ""
+	}}
+	res := Local(context.Background(), Options{
+		Privilege: fakePrivilege{euid: 1000},
+		Files:     &prefixAccess{base: fixture(t)},
+		Sockets: func(string) ([]RawSocket, []report.Unchecked, error) {
+			return []RawSocket{loopback(port), {Proto: report.SocketTCP, Addr: assigned, Port: 22, NetNS: NetNSHost}}, nil, nil
+		},
+		LocalAddrs: func() ([]netip.Addr, error) {
+			return nil, errors.New("route ip+net: netlinkrib: operation not permitted")
+		},
+		Sniffer:  &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
+		Schemes:  testSchemes(),
+		Hostname: "testhost",
+	})
+	if d.dialed(netip.AddrPortFrom(assigned, 22).String()) != 0 || d.dialed("127.0.0.1:"+strconv.Itoa(port)) != 1 {
+		t.Fatalf("dialed %v", d.asked)
+	}
+	if len(res.Candidates) != 1 || res.Candidates[0].ID != TargetID(catalog.SchemeSSH, "testhost", port) {
+		t.Fatalf("candidates %+v", res.Candidates)
+	}
+	if got := strings.Join(uncheckedSet(res.Unchecked), "\n"); !strings.Contains(got, "socket|tcp 192.0.2.5:22|unreachable|interface addresses unavailable; not probed") {
+		t.Fatalf("unchecked %s", got)
+	}
+	if len(res.Notices) != 1 || !strings.Contains(res.Notices[0], "interface addresses unavailable") || !strings.Contains(res.Notices[0], "operation not permitted") {
+		t.Fatalf("notices %q", res.Notices)
 	}
 }

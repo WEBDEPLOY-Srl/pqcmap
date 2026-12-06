@@ -138,7 +138,7 @@ func (o *Options) defaults() {
 		o.Sockets = ProcSockets
 	}
 	if o.LocalAddrs == nil {
-		o.LocalAddrs = InterfaceAddrs
+		o.LocalAddrs = defaultLocalAddrs
 	}
 	if o.Workers < 1 {
 		o.Workers = defaultWorkers
@@ -445,8 +445,12 @@ func Local(ctx context.Context, opt Options) Result {
 	rec.reading("")
 
 	assigned := map[netip.Addr]bool{}
+	addrsKnown := true
 	if addrs, err := opt.LocalAddrs(); err != nil {
-		log.notice("interface addresses: %v", err)
+		// A sandbox or seccomp filter can deny the interface listing; the run
+		// degrades to probing only loopback and any-address listeners.
+		addrsKnown = false
+		log.notice("interface addresses unavailable (%v); only loopback and any-address listeners are probed", err)
 	} else {
 		for _, a := range addrs {
 			assigned[a.Unmap()] = true
@@ -483,6 +487,12 @@ func Local(ctx context.Context, opt Options) Result {
 			// Unpublished container ports are never dialled from the host namespace;
 			// published ones are probed through their host-namespace listener.
 			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedUnreachable, "bound in network namespace "+s.NetNS+"; not probed from the host namespace"))
+		case s.Addr.Unmap().IsLinkLocalUnicast():
+			// A link-local address needs an interface zone to be dialled and
+			// may reach a neighbour instead of this host.
+			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedUnreachable, "link-local address; not probed"))
+		case !localBind(s.Addr, assigned) && !addrsKnown:
+			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedUnreachable, "interface addresses unavailable; not probed"))
 		case !localBind(s.Addr, assigned):
 			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedUnreachable, "bound address is not assigned to this host; not probed"))
 		case opt.Sniffer == nil:
@@ -661,6 +671,11 @@ func localBind(addr netip.Addr, assigned map[netip.Addr]bool) bool {
 	a := addr.Unmap()
 	return a.IsUnspecified() || a.IsLoopback() || assigned[a]
 }
+
+// defaultLocalAddrs is the LocalAddrs used when Options leaves it nil. The
+// discover tests replace it with a function that fails, so every test that
+// reaches the dial-target logic injects LocalAddrs and stays hermetic.
+var defaultLocalAddrs = InterfaceAddrs
 
 // InterfaceAddrs returns the addresses assigned to the host's interfaces.
 func InterfaceAddrs() ([]netip.Addr, error) {

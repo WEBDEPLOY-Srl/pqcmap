@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -35,27 +36,29 @@ func init() {
 // discoveryDeps are the process-facing dependencies of discover and check;
 // tests replace them with fixtures.
 type discoveryDeps struct {
-	privilege discover.Privilege
-	files     discover.FileAccess
-	sockets   func(string) ([]discover.RawSocket, []report.Unchecked, error)
-	dialer    discover.Dialer
-	clock     discover.Clock
-	stdin     io.Reader
-	hostname  func() (string, error)
-	scanners  map[catalog.Scheme]scannerEntry
-	tools     []catalog.Tool
+	privilege  discover.Privilege
+	files      discover.FileAccess
+	sockets    func(string) ([]discover.RawSocket, []report.Unchecked, error)
+	localAddrs func() ([]netip.Addr, error)
+	dialer     discover.Dialer
+	clock      discover.Clock
+	stdin      io.Reader
+	hostname   func() (string, error)
+	scanners   map[catalog.Scheme]scannerEntry
+	tools      []catalog.Tool
 }
 
 func defaultDiscoveryDeps() discoveryDeps {
 	return discoveryDeps{
-		privilege: discover.SystemPrivilege{},
-		files:     discover.WalkAccess{},
-		sockets:   discover.ProcSockets,
-		clock:     discover.SystemClock{},
-		stdin:     os.Stdin,
-		hostname:  os.Hostname,
-		scanners:  scanners,
-		tools:     catalog.Default.Tools,
+		privilege:  discover.SystemPrivilege{},
+		files:      discover.WalkAccess{},
+		sockets:    discover.ProcSockets,
+		localAddrs: discover.InterfaceAddrs,
+		clock:      discover.SystemClock{},
+		stdin:      os.Stdin,
+		hostname:   os.Hostname,
+		scanners:   scanners,
+		tools:      catalog.Default.Tools,
 	}
 }
 
@@ -228,6 +231,7 @@ func (d discoveryDeps) localOptions(o *discoveryFlagOptions, run discoveryRun, m
 		Privilege:  d.privilege,
 		Files:      d.files,
 		Sockets:    d.sockets,
+		LocalAddrs: d.localAddrs,
 		Sniffer:    &discover.Sniffer{Dialer: d.dialer, Clock: d.clock, Wait: *o.sniffTimeout, Interval: run.interval},
 		Names:      run.names,
 		SniffAll:   *o.sniffAll,

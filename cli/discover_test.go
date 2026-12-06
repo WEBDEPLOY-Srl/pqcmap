@@ -220,8 +220,14 @@ func checkFixture(t *testing.T) string {
 	return base
 }
 
+// noLocalAddrs keeps tests hermetic: no test reaches net.InterfaceAddrs.
+func noLocalAddrs() ([]netip.Addr, error) { return nil, nil }
+
 func runDiscoveryCLI(t *testing.T, fn func(string, []string, io.Writer, io.Writer, discoveryDeps) int, args []string, deps discoveryDeps) (int, report.Report, []byte, string) {
 	t.Helper()
+	if deps.sockets != nil && deps.localAddrs == nil {
+		t.Fatal("test deps must inject localAddrs")
+	}
 	var out, errOut bytes.Buffer
 	code := fn(string(ProgramPQGrade), args, &out, &errOut, deps)
 	var r report.Report
@@ -257,14 +263,15 @@ func goldenDeps(t *testing.T, route map[string]string) discoveryDeps {
 		t.Fatal(err)
 	}
 	return discoveryDeps{
-		privilege: testPrivilege{euid: 1000},
-		files:     fixtureFiles{base: base},
-		sockets:   func(string) ([]discover.RawSocket, []report.Unchecked, error) { return sockets, nil, nil },
-		dialer:    &routeDialer{route: route},
-		clock:     stillClock{},
-		hostname:  func() (string, error) { return "testhost", nil },
-		scanners:  fakeScanners(),
-		tools:     append(append([]catalog.Tool{}, catalog.Default.Tools...), auditTool),
+		privilege:  testPrivilege{euid: 1000},
+		files:      fixtureFiles{base: base},
+		sockets:    func(string) ([]discover.RawSocket, []report.Unchecked, error) { return sockets, nil, nil },
+		localAddrs: noLocalAddrs,
+		dialer:     &routeDialer{route: route},
+		clock:      stillClock{},
+		hostname:   func() (string, error) { return "testhost", nil },
+		scanners:   fakeScanners(),
+		tools:      append(append([]catalog.Tool{}, catalog.Default.Tools...), auditTool),
 	}
 }
 
@@ -363,6 +370,10 @@ func nmapDeps(t *testing.T, input string) discoveryDeps {
 			t.Fatal("--from-nmap read local sockets")
 			return nil, nil, nil
 		},
+		localAddrs: func() ([]netip.Addr, error) {
+			t.Fatal("--from-nmap read interface addresses")
+			return nil, nil
+		},
 		dialer:   &routeDialer{route: map[string]string{"192.0.2.10:22": ssh, "192.0.2.10:443": tlsAddr}},
 		clock:    stillClock{},
 		stdin:    strings.NewReader(input),
@@ -460,14 +471,15 @@ func TestCheckEndToEndWithRealProbes(t *testing.T) {
 	route := map[string]string{tlsAddr: tlsAddr, ssh: ssh, smtp: smtp}
 	registry, audited := withAuditScanner(scanners)
 	deps := discoveryDeps{
-		privilege: testPrivilege{euid: 1000},
-		files:     fixtureFiles{base: checkFixture(t)},
-		sockets:   func(string) ([]discover.RawSocket, []report.Unchecked, error) { return sockets, nil, nil },
-		dialer:    &routeDialer{route: route},
-		clock:     stillClock{},
-		hostname:  func() (string, error) { return "testhost", nil },
-		scanners:  registry,
-		tools:     append(append([]catalog.Tool{}, catalog.Default.Tools...), auditTool),
+		privilege:  testPrivilege{euid: 1000},
+		files:      fixtureFiles{base: checkFixture(t)},
+		sockets:    func(string) ([]discover.RawSocket, []report.Unchecked, error) { return sockets, nil, nil },
+		localAddrs: noLocalAddrs,
+		dialer:     &routeDialer{route: route},
+		clock:      stillClock{},
+		hostname:   func() (string, error) { return "testhost", nil },
+		scanners:   registry,
+		tools:      append(append([]catalog.Tool{}, catalog.Default.Tools...), auditTool),
 	}
 	args := []string{"--" + string(FlagFormat), string(FormatJSON), "--" + string(FlagTimeout) + "=2s", "--" + string(FlagSniffTimeout) + "=500ms", "--" + string(FlagTLSName), "example.org:" + strconv.Itoa(pTLS)}
 	code, r, _, stderr := runDiscoveryCLI(t, runCheck, args, deps)
