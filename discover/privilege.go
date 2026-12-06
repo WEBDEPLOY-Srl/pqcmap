@@ -2,6 +2,7 @@
 package discover
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"path"
@@ -60,23 +61,62 @@ func parseProcLink(target string, kind procLink) (uint64, bool) {
 	return inode, err == nil
 }
 
-// pids lists the numeric entries of the proc root in ascending order.
-func pids(proc string) []int {
-	entries, err := os.ReadDir(proc)
+// procBatch is the directory batch size for /proc listings.
+const procBatch = 256
+
+// readDirBatched lists dir in batches of procBatch. Entries that accept
+// admits are counted and passed to process until max have been processed;
+// truncated reports that a further admitted entry existed. The whole
+// directory is never loaded at once.
+func readDirBatched(dir string, max int, accept func(name string) bool, process func(name string)) (truncated bool, err error) {
+	f, err := os.Open(dir)
 	if err != nil {
-		return nil
+		return false, err
 	}
-	var out []int
-	for _, e := range entries {
-		if pid, err := strconv.Atoi(e.Name()); err == nil && pid > 0 {
-			out = append(out, pid)
-			if len(out) >= maxProcPIDs {
-				break
+	defer f.Close()
+	kept := 0
+	for {
+		batch, err := f.ReadDir(procBatch)
+		for _, e := range batch {
+			if !accept(e.Name()) {
+				continue
 			}
+			kept++
+			if kept > max {
+				return true, nil
+			}
+			process(e.Name())
+		}
+		if err != nil || len(batch) == 0 {
+			return false, nil
 		}
 	}
+}
+
+func isPID(name string) bool {
+	pid, err := strconv.Atoi(name)
+	return err == nil && pid > 0
+}
+
+func anyEntry(string) bool { return true }
+
+// pids lists up to max numeric entries of the proc root in ascending order;
+// the first ones in directory order are kept.
+func pids(proc string, max int) ([]int, bool) {
+	var out []int
+	truncated, err := readDirBatched(proc, max, isPID, func(name string) {
+		pid, _ := strconv.Atoi(name)
+		out = append(out, pid)
+	})
+	if err != nil {
+		return nil, false
+	}
 	sort.Ints(out)
-	return out
+	return out, truncated
+}
+
+func procTruncated(subject, detail string) report.Unchecked {
+	return NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedTruncated, detail)
 }
 
 func readComm(proc string, pid int) string {
@@ -91,37 +131,41 @@ func readComm(proc string, pid int) string {
 
 // ProcessMap maps socket inodes to the name of the first process holding
 // them, from /proc/<pid>/fd links. Only meaningful at euid 0.
-func ProcessMap(proc string) map[uint64]string {
+func ProcessMap(proc string) (map[uint64]string, []report.Unchecked) {
+	return processMap(proc, maxProcPIDs, maxFDsPerProcess)
+}
+
+func processMap(proc string, maxPIDs, maxFDs int) (map[uint64]string, []report.Unchecked) {
 	out := map[uint64]string{}
-	for _, pid := range pids(proc) {
+	list, truncated := pids(proc, maxPIDs)
+	var notes []report.Unchecked
+	if truncated {
+		notes = append(notes, procTruncated(proc, fmt.Sprintf("more than %d processes in %s", maxPIDs, proc)))
+	}
+	for _, pid := range list {
 		fdDir := path.Join(proc, strconv.Itoa(pid), "fd")
-		entries, err := os.ReadDir(fdDir)
-		if err != nil {
-			continue
-		}
 		name := ""
-		for i, e := range entries {
-			if i >= maxFDsPerProcess {
-				break
-			}
-			target, err := os.Readlink(path.Join(fdDir, e.Name()))
+		fdTruncated, err := readDirBatched(fdDir, maxFDs, anyEntry, func(entry string) {
+			target, err := os.Readlink(path.Join(fdDir, entry))
 			if err != nil {
-				continue
+				return
 			}
 			inode, ok := parseProcLink(target, procLinkSocket)
 			if !ok {
-				continue
+				return
 			}
-			if _, seen := out[inode]; seen {
-				continue
+			if _, seen := out[inode]; !seen {
+				if name == "" {
+					name = readComm(proc, pid)
+				}
+				out[inode] = name
 			}
-			if name == "" {
-				name = readComm(proc, pid)
-			}
-			out[inode] = name
+		})
+		if err == nil && fdTruncated {
+			notes = append(notes, procTruncated(fdDir, fmt.Sprintf("more than %d descriptors in %s", maxFDs, fdDir)))
 		}
 	}
-	return out
+	return out, notes
 }
 
 func netnsInode(proc, entry string) (uint64, bool) {
@@ -144,7 +188,11 @@ func NamespaceSockets(proc string) ([]RawSocket, []report.Unchecked) {
 	seen := map[uint64]bool{host: true}
 	var sockets []RawSocket
 	var unchecked []report.Unchecked
-	for _, pid := range pids(proc) {
+	list, truncated := pids(proc, maxProcPIDs)
+	if truncated {
+		unchecked = append(unchecked, procTruncated(proc, fmt.Sprintf("more than %d processes in %s", maxProcPIDs, proc)))
+	}
+	for _, pid := range list {
 		inode, ok := netnsInode(proc, strconv.Itoa(pid))
 		if !ok || seen[inode] {
 			continue

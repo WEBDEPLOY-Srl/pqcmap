@@ -403,7 +403,9 @@ func Local(ctx context.Context, opt Options) Result {
 	socketNotes = append(socketNotes, notes...)
 	var processes map[uint64]string
 	if isRoot {
-		processes = ProcessMap(proc)
+		var pmNotes []report.Unchecked
+		processes, pmNotes = ProcessMap(proc)
+		socketNotes = append(socketNotes, pmNotes...)
 		cov.examine(catalog.SourceProcessMap)
 		extra, nsNotes := NamespaceSockets(proc)
 		raw = append(raw, extra...)

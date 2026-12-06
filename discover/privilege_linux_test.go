@@ -5,8 +5,10 @@
 package discover
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"testing"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/report"
@@ -65,7 +67,10 @@ func TestTierIsEffectiveUID(t *testing.T) {
 func TestProcessMapAndNamespacesFromFixture(t *testing.T) {
 	skipBigEndian(t)
 	proc := procFixture(t, procHeader+procLine(0, "00000000:0016", string(procStateTCPListen), 0, 111), procHeader+procLine(0, "020011AC:0050", string(procStateTCPListen), 0, 222)+procLine(1, "0100007F:1F90", string(procStateTCPListen), 0, 223))
-	names := ProcessMap(proc)
+	names, notes := ProcessMap(proc)
+	if len(notes) != 0 {
+		t.Fatalf("notes %v", notes)
+	}
 	if names[111] != "sshd" || names[222] != "nginx\\u{1b}[2J" || len(names) != 2 {
 		t.Fatalf("process map %v", names)
 	}
@@ -76,5 +81,31 @@ func TestProcessMapAndNamespacesFromFixture(t *testing.T) {
 	other, _ := NamespaceSockets(proc)
 	if len(other) != 2 || other[0].NetNS != otherNetNS || other[0].Port != 80 || other[1].Port != 8080 {
 		t.Fatalf("namespace sockets %v", other)
+	}
+}
+
+func TestProcReadsAreBatchedAndCapped(t *testing.T) {
+	proc := filepath.Join(fixture(t), "proc")
+	for pid := 1; pid <= 5; pid++ {
+		writeFile(t, filepath.Join(proc, fmt.Sprint(pid), "comm"), fmt.Sprintf("p%d\n", pid), 0o444)
+	}
+	for fd := 0; fd < 600; fd++ {
+		symlink(t, fmt.Sprintf("%s%d]", procLinkSocket, 1000+fd), filepath.Join(proc, "1", "fd", fmt.Sprint(fd)))
+	}
+	all, notes := ProcessMap(proc)
+	if len(all) != 600 || len(notes) != 0 {
+		t.Fatalf("batched read mapped %d sockets, notes %v", len(all), notes)
+	}
+	capped, notes := processMap(proc, maxProcPIDs, 100)
+	if len(notes) != 1 || notes[0].Detail != "more than 100 descriptors in "+filepath.Join(proc, "1", "fd") || len(capped) != 100 {
+		t.Fatalf("mapped %d, notes %+v", len(capped), notes)
+	}
+	if _, notes := processMap(proc, 3, maxFDsPerProcess); len(notes) != 1 || notes[0].Detail != "more than 3 processes in "+proc {
+		t.Fatalf("pid cap notes %+v", notes)
+	}
+	// The first entries in directory order are kept, then sorted.
+	list, truncated := pids(proc, 3)
+	if !truncated || len(list) != 3 || !sort.IntsAreSorted(list) {
+		t.Fatalf("pids %v truncated %v", list, truncated)
 	}
 }
