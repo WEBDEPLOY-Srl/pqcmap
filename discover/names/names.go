@@ -43,6 +43,9 @@ type Result struct {
 	Wildcards []string
 	// Read is true when at least one input file of the source was read.
 	Read bool
+	// OmittedImports counts Caddyfile import directives that were not
+	// followed (per-file and total-file caps).
+	OmittedImports int
 }
 
 func (r *Result) add(name string, port int, source report.NameSource) {

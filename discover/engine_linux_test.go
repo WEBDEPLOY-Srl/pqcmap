@@ -721,3 +721,17 @@ func TestOversizeConfigIsRecordedInCoverage(t *testing.T) {
 		t.Fatalf("notices %q", res.Notices)
 	}
 }
+
+func TestOmittedCaddyImportsAreReported(t *testing.T) {
+	base := fixture(t)
+	writeFile(t, base+"/etc/caddy/Caddyfile", strings.Repeat("import /etc/caddy/none/*.caddy\n", 40), 0o644)
+	res := Local(context.Background(), Options{
+		Privilege: fakePrivilege{euid: 1000},
+		Files:     &prefixAccess{base: base},
+		Sockets:   func(string) ([]RawSocket, []report.Unchecked, error) { return nil, nil, nil },
+		Schemes:   testSchemes(),
+	})
+	if got := strings.Join(uncheckedSet(res.Unchecked), "\n"); !strings.Contains(got, "file|/etc/caddy/Caddyfile|truncated|omitted 8 import directives") {
+		t.Fatalf("unchecked %s", got)
+	}
+}

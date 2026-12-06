@@ -19,6 +19,9 @@ const (
 	dirBatch           = 256
 	maxGlobMatches     = 256
 	MaxConfigFileBytes = 1 << 20
+	// Per-glob work budget across all levels of one expansion.
+	maxGlobDirs    = 4096
+	maxGlobEntries = 65536
 )
 
 // ErrInvalidPath reports a path that is not absolute, contains a NUL byte or

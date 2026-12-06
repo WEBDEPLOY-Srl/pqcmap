@@ -21,6 +21,7 @@ import (
 type fakeOpener struct {
 	files map[string]string
 	reads []string
+	globs int
 }
 
 func (f *fakeOpener) under(p string, roots []string) bool {
@@ -42,6 +43,7 @@ func (f *fakeOpener) ReadFile(p string, roots []string) []byte {
 }
 
 func (f *fakeOpener) Glob(pattern string, roots []string) []string {
+	f.globs++
 	var out []string
 	for p := range f.files {
 		if ok, _ := path.Match(pattern, p); ok && f.under(p, roots) {
@@ -128,6 +130,27 @@ func TestCaddyfileImportLoopAndMissingFile(t *testing.T) {
 	}
 	if res := Caddyfile(&fakeOpener{files: map[string]string{}}); res.Read || len(res.Names) != 0 {
 		t.Fatalf("missing Caddyfile: %+v", res)
+	}
+}
+
+func TestCaddyfileImportBounds(t *testing.T) {
+	var many strings.Builder
+	for i := 0; i < 100; i++ {
+		many.WriteString(fmt.Sprintf("import /etc/caddy/none%d/*.caddy\n", i))
+	}
+	op := &fakeOpener{files: map[string]string{CaddyfilePath: many.String() + "site.example.org {\n}\n"}}
+	res := Caddyfile(op)
+	if op.globs != maxImportsPerFile || res.OmittedImports != 100-maxImportsPerFile || render(res.Names) != "site.example.org:443/caddyfile" {
+		t.Fatalf("globs=%d omitted=%d names=%s", op.globs, res.OmittedImports, render(res.Names))
+	}
+	files := map[string]string{CaddyfilePath: "import /etc/caddy/sites/*.caddy\n"}
+	for i := 0; i < 80; i++ {
+		files[fmt.Sprintf("/etc/caddy/sites/s%02d.caddy", i)] = fmt.Sprintf("import /etc/caddy/deeper/*.caddy\ns%02d.example.org {\n}\n", i)
+	}
+	op = &fakeOpener{files: files}
+	res = Caddyfile(op)
+	if op.globs > maxImportFiles || len(op.reads) > maxImportFiles || res.OmittedImports == 0 {
+		t.Fatalf("globs=%d reads=%d omitted=%d", op.globs, len(op.reads), res.OmittedImports)
 	}
 }
 

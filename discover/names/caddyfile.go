@@ -19,10 +19,12 @@ var (
 const (
 	maxImportDepth = 8
 	maxImportFiles = 64
-	caddyImport    = "import"
-	schemeHTTP     = "http://"
-	schemeHTTPS    = "https://"
-	httpPort       = 80
+	// maxImportsPerFile bounds the import directives followed in one file.
+	maxImportsPerFile = 32
+	caddyImport       = "import"
+	schemeHTTP        = "http://"
+	schemeHTTPS       = "https://"
+	httpPort          = 80
 )
 
 type caddyParser struct {
@@ -78,6 +80,7 @@ func (p *caddyParser) file(name string, depth int) {
 	}
 	level := 0
 	blocks := 0
+	imports := 0
 	var pending []string
 	sawHeader := false
 	var firstBare []string
@@ -89,6 +92,11 @@ func (p *caddyParser) file(name string, depth int) {
 		if level == 0 {
 			switch {
 			case t[0] == caddyImport && len(t) > 1:
+				imports++
+				if imports > maxImportsPerFile {
+					p.res.OmittedImports++
+					continue
+				}
 				p.importDirective(name, t[1], snippets, depth)
 				continue
 			case len(t) == 1 && t[0] == "{":
@@ -136,6 +144,12 @@ func (p *caddyParser) file(name string, depth int) {
 
 func (p *caddyParser) importDirective(from, pattern string, snippets map[string]bool, depth int) {
 	if snippets[pattern] {
+		return
+	}
+	// Checked before the glob runs, so a file of import lines costs nothing
+	// once the file cap is reached.
+	if len(p.seen) >= maxImportFiles || depth >= maxImportDepth {
+		p.res.OmittedImports++
 		return
 	}
 	if !strings.HasPrefix(pattern, "/") {

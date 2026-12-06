@@ -97,6 +97,8 @@ type walker struct {
 	hook       func(walkStep)
 	newLister  func(*os.File) dirLister
 	wrapReader func(io.Reader) io.Reader
+	// globDirs and globEntries override the per-glob work budget in tests.
+	globDirs, globEntries int
 }
 
 var defaultWalker = &walker{}
@@ -449,6 +451,9 @@ type globState struct {
 	roots []string
 	res   GlobResult
 	stop  bool
+	// dirs and entries count the work of this expansion across all levels.
+	dirs, entries       int
+	maxDirs, maxEntries int
 }
 
 func (g *globState) block(err *PathError) {
@@ -470,7 +475,13 @@ func (w *walker) glob(pattern string, roots []string) GlobResult {
 	if err != nil {
 		return GlobResult{Err: &PathError{Path: pattern, Component: pattern, Err: err}}
 	}
-	g := &globState{w: w, roots: normalizeRoots(roots)}
+	g := &globState{w: w, roots: normalizeRoots(roots), maxDirs: maxGlobDirs, maxEntries: maxGlobEntries}
+	if w.globDirs > 0 {
+		g.maxDirs = w.globDirs
+	}
+	if w.globEntries > 0 {
+		g.maxEntries = w.globEntries
+	}
 	first := len(comps) - 1
 	for i, c := range comps {
 		if hasMeta(c) {
@@ -506,6 +517,13 @@ func (g *globState) list(d *os.File, dirLex string) ([]fs.DirEntry, bool) {
 	for {
 		batch, err := l.ReadDir(dirBatch)
 		for _, entry := range batch {
+			g.entries++
+			if g.entries > g.maxEntries {
+				g.truncate(fmt.Sprintf("glob work budget: more than %d entries listed", g.maxEntries))
+				g.stop = true
+				sortEntries(names)
+				return names, true
+			}
 			seen++
 			if seen > maxDirEntries {
 				g.truncate(fmt.Sprintf("more than %d entries in %s", maxDirEntries, dirLex))
@@ -554,6 +572,12 @@ func (g *globState) addMatch(p string) {
 // from "/" (which carries its own re-walk) so that the approved roots and the
 // hop limit apply. Nothing below a directory is listed before it passes.
 func (g *globState) child(d *os.File, dirLex, name string, parent walkTrace) (*os.File, walkTrace) {
+	g.dirs++
+	if g.dirs > g.maxDirs {
+		g.truncate(fmt.Sprintf("glob work budget: more than %d directories descended", g.maxDirs))
+		g.stop = true
+		return nil, walkTrace{}
+	}
 	lexical := path.Join(dirLex, name)
 	dirfd := int(d.Fd())
 	fd, err := openatRetry(dirfd, name, dirFlags)

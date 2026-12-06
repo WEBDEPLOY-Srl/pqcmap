@@ -839,3 +839,43 @@ func TestGlobDescentsPassTheRewalkOnValidLinks(t *testing.T) {
 		t.Fatalf("matches=%v err=%v rewalks=%d", res.Matches, res.Err, rewalks)
 	}
 }
+
+func TestGlobWorkBudget(t *testing.T) {
+	base := fixture(t)
+	root := filepath.Join(base, "var/lib/caddy")
+	certs := filepath.Join(root, "certificates")
+	for i := 0; i < 4; i++ {
+		for j := 0; j < 5; j++ {
+			writeFile(t, filepath.Join(certs, fmt.Sprintf("i%d", i), fmt.Sprintf("s%d", j), "x.crt"), "x", 0o644)
+		}
+	}
+	pattern := filepath.Join(certs, "*", "*", "*.crt")
+	if res := Glob(pattern, []string{root}); res.Truncated || len(res.Matches) != 20 {
+		t.Fatalf("default budget: matches=%d truncated=%v", len(res.Matches), res.Truncated)
+	}
+	res := (&walker{globDirs: 10}).glob(pattern, []string{root})
+	if !res.Truncated || res.TruncatedDetail != "glob work budget: more than 10 directories descended" || len(res.Matches) >= 20 {
+		t.Fatalf("dirs budget: matches=%d truncated=%v detail=%q", len(res.Matches), res.Truncated, res.TruncatedDetail)
+	}
+	res = (&walker{globEntries: 12}).glob(pattern, []string{root})
+	if !res.Truncated || res.TruncatedDetail != "glob work budget: more than 12 entries listed" || len(res.Matches) >= 20 {
+		t.Fatalf("entries budget: matches=%d truncated=%v detail=%q", len(res.Matches), res.Truncated, res.TruncatedDetail)
+	}
+}
+
+func TestGlobDefaultDirectoryBudget(t *testing.T) {
+	base := fixture(t)
+	root := filepath.Join(base, "var/lib/caddy")
+	certs := filepath.Join(root, "certificates")
+	for i := 0; i < 70; i++ {
+		for j := 0; j < 70; j++ {
+			if err := os.MkdirAll(filepath.Join(certs, fmt.Sprintf("i%02d", i), fmt.Sprintf("s%02d", j)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	res := Glob(filepath.Join(certs, "*", "*", "*.crt"), []string{root})
+	if !res.Truncated || res.TruncatedDetail != fmt.Sprintf("glob work budget: more than %d directories descended", maxGlobDirs) {
+		t.Fatalf("truncated=%v detail=%q", res.Truncated, res.TruncatedDetail)
+	}
+}

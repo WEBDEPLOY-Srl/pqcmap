@@ -410,6 +410,9 @@ func Local(ctx context.Context, opt Options) Result {
 	var nameNotes []report.Unchecked
 	addSource := func(src catalog.CoverageSource, res names.Result) {
 		cov.source(src, res.Read)
+		if res.OmittedImports > 0 {
+			nameNotes = append(nameNotes, NewUnchecked(report.UncheckedKindFile, names.CaddyfilePath, report.UncheckedTruncated, omittedDetail(res.OmittedImports)+" import directives"))
+		}
 		for _, n := range res.Names {
 			ns.add(n)
 		}
