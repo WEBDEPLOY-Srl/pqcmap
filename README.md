@@ -96,8 +96,6 @@ pqgrade's role is host-side inventory, including sockets, network namespaces, an
 
 CBOM output (CycloneDX 1.6) is planned for 0.2.0.
 
-CBOM output (CycloneDX 1.6) is planned for 0.2.0.
-
 ## Exit codes
 
 - `0`: no finding at or above `--fail-on`.
