@@ -168,16 +168,17 @@ func checkGlobPolicy(sourcePath string, source []byte) []string {
 		return []string{"parse-error"}
 	}
 	aliases := map[string]bool{}
-	dotImport := false
+	dotImports := map[string]bool{}
+	forbidden := map[string]bool{"Glob": true, "Walk": true, "WalkDir": true}
 	for _, imp := range f.Imports {
 		value, _ := strconv.Unquote(imp.Path.Value)
-		if value == "path/filepath" {
-			name := "filepath"
+		if value == "path/filepath" || value == "io/fs" {
+			name := path.Base(value)
 			if imp.Name != nil {
 				name = imp.Name.Name
 			}
 			if name == "." {
-				dotImport = true
+				dotImports[value] = true
 			} else {
 				aliases[name] = true
 			}
@@ -185,14 +186,14 @@ func checkGlobPolicy(sourcePath string, source []byte) []string {
 	}
 	var violations []string
 	ast.Inspect(f, func(n ast.Node) bool {
-		if selector, ok := n.(*ast.SelectorExpr); ok && selector.Sel.Name == "Glob" {
+		if selector, ok := n.(*ast.SelectorExpr); ok && forbidden[selector.Sel.Name] {
 			if pkg, ok := selector.X.(*ast.Ident); ok && aliases[pkg.Name] {
-				violations = append(violations, "filepath-glob-in-discovery")
+				violations = append(violations, "forbidden-path-operation-in-discovery")
 			}
 		}
-		if dotImport {
-			if ident, ok := n.(*ast.Ident); ok && ident.Name == "Glob" {
-				violations = append(violations, "filepath-glob-in-discovery")
+		if ident, ok := n.(*ast.Ident); ok && forbidden[ident.Name] {
+			if dotImports["path/filepath"] || dotImports["io/fs"] {
+				violations = append(violations, "forbidden-path-operation-in-discovery")
 			}
 		}
 		return true
@@ -880,6 +881,31 @@ func TestPolicyRejectsFilepathGlobInDiscoveryAndLocal(t *testing.T) {
 		if got := checkGlobPolicy(tc.path, source); len(got) != 1 {
 			t.Fatalf("%s glob violations: %v", tc.path, got)
 		}
+	}
+}
+
+func TestPolicyRejectsDirectoryWalkersAndFSGlob(t *testing.T) {
+	for _, tc := range []struct{ path, importDecl, expression string }{
+		{"discover/walk.go", `"path/filepath"`, `filepath.Walk`},
+		{"discover/walkdir.go", `"path/filepath"`, `filepath.WalkDir`},
+		{"discover/fswalkdir.go", `"io/fs"`, `fs.WalkDir`},
+		{"discover/fsglob.go", `"io/fs"`, `fs.Glob`},
+		{"local/aliased.go", `f "io/fs"`, `f.WalkDir`},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			source := []byte("package planted\nimport " + tc.importDecl + "\nvar _ = " + tc.expression + "\n")
+			if got := checkGlobPolicy(tc.path, source); len(got) != 1 {
+				t.Fatalf("path operation violations: %v", got)
+			}
+		})
+	}
+	source := []byte("package planted\nimport . \"io/fs\"\nvar _ = WalkDir\n")
+	if got := checkGlobPolicy("local/dotimport.go", source); len(got) != 1 {
+		t.Fatalf("io/fs dot-import WalkDir violations: %v", got)
+	}
+	source = []byte("package planted\nimport . \"io/fs\"\nvar _ = Glob\n")
+	if got := checkGlobPolicy("local/dotimport-glob.go", source); len(got) != 1 {
+		t.Fatalf("io/fs dot-import Glob violations: %v", got)
 	}
 }
 
