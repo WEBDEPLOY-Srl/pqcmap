@@ -4,16 +4,70 @@ package tools_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/cli"
 	"github.com/WEBDEPLOY-Srl/pqgrade/discover"
 	"github.com/WEBDEPLOY-Srl/pqgrade/report"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
+
+func TestRenderLimitsMatchReportSchema(t *testing.T) {
+	data, err := os.ReadFile("../docs/schema/report-v1.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema any
+	if err := json.Unmarshal(data, &schema); err != nil {
+		t.Fatal(err)
+	}
+	schemaBounds := map[string]int{}
+	collectSchemaBounds(schema, "", schemaBounds)
+	renderBounds := cli.StoredReportRenderBounds()
+	if len(renderBounds) != len(schemaBounds) {
+		t.Fatalf("render bound count %d, schema bound count %d", len(renderBounds), len(schemaBounds))
+	}
+	for _, bound := range renderBounds {
+		want, ok := schemaBounds[bound.JSONPointer]
+		if !ok {
+			t.Errorf("render bound %s is absent from schema", bound.JSONPointer)
+			continue
+		}
+		if bound.Value != want {
+			t.Errorf("render bound %s = %d, schema = %d", bound.JSONPointer, bound.Value, want)
+		}
+		delete(schemaBounds, bound.JSONPointer)
+	}
+	for pointer, value := range schemaBounds {
+		t.Errorf("schema bound %s=%d is not enforced by render", pointer, value)
+	}
+}
+
+func collectSchemaBounds(value any, pointer string, bounds map[string]int) {
+	switch node := value.(type) {
+	case map[string]any:
+		for key, child := range node {
+			childPointer := pointer + "/" + key
+			if key == "maxLength" || key == "maxItems" || key == "maximum" {
+				number, ok := child.(float64)
+				if !ok || number != float64(int(number)) {
+					continue
+				}
+				bounds[childPointer] = int(number)
+			}
+			collectSchemaBounds(child, childPointer, bounds)
+		}
+	case []any:
+		for i, child := range node {
+			collectSchemaBounds(child, fmt.Sprintf("%s/%d", pointer, i), bounds)
+		}
+	}
+}
 
 func TestGoldenReportsValidate(t *testing.T) {
 	schemaBytes, err := os.ReadFile("../docs/schema/report-v1.schema.json")

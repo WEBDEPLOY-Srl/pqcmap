@@ -336,8 +336,8 @@ func TestReportEnumParsers(t *testing.T) {
 	}{
 		{"schema version", func(s string) error { _, err := ParseReportSchemaVersion(s); return err }, string(ReportSchemaV1)},
 		{"scanner name", func(s string) error { _, err := ParseScannerName(s); return err }, string(ScannerPQGrade)},
-		{"mode", func(s string) error { _, err := ParseMode(s); return err }, string(ModeDiscover)},
-		{"privilege", func(s string) error { _, err := ParsePrivilege(s); return err }, string(PrivilegeRoot)},
+		{"mode parser", func(s string) error { _, err := ParseMode(s); return err }, string(ModeDiscover)},
+		{"privilege parser", func(s string) error { _, err := ParsePrivilege(s); return err }, string(PrivilegeRoot)},
 		{"target source", func(s string) error { _, err := ParseTargetSource(s); return err }, string(TargetSourceNmap)},
 		{"socket proto", func(s string) error { _, err := ParseSocketProto(s); return err }, string(SocketTCP)},
 		{"socket scope", func(s string) error { _, err := ParseSocketScope(s); return err }, string(ScopeLoopback)},

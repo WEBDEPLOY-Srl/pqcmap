@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/report"
 )
 
 type CommandName string
@@ -34,6 +35,7 @@ const (
 	CommandExplain CommandName = "explain"
 	CommandVersion CommandName = "version"
 	CommandHelp    CommandName = "help"
+	CommandRender  CommandName = "render"
 )
 
 func ParseFlagName(raw string) (FlagName, error) {
@@ -95,33 +97,22 @@ func (name *CommandName) UnmarshalText(data []byte) error {
 	return err
 }
 
-type OutputFormat string
+type OutputFormat = report.Format
 
 const (
 	FormatAuto       OutputFormat = ""
-	FormatText       OutputFormat = "text"
-	FormatJSON       OutputFormat = "json"
-	FormatMarkdown   OutputFormat = "markdown"
-	FormatPrometheus OutputFormat = "prom"
+	FormatText                    = report.FormatText
+	FormatJSON                    = report.FormatJSON
+	FormatMarkdown                = report.FormatMarkdown
+	FormatPrometheus              = report.FormatPrometheus
 )
 
 func ParseOutputFormat(raw string) (OutputFormat, error) {
-	format := OutputFormat(raw)
-	switch format {
-	case FormatAuto, FormatText, FormatJSON, FormatMarkdown, FormatPrometheus:
-		return format, nil
-	default:
-		return FormatAuto, fmt.Errorf("unknown output format %q", raw)
+	if raw == string(FormatAuto) {
+		return FormatAuto, nil
 	}
+	return report.ParseFormat(raw)
 }
-func (format *OutputFormat) UnmarshalText(data []byte) error {
-	parsed, err := ParseOutputFormat(string(data))
-	if err == nil {
-		*format = parsed
-	}
-	return err
-}
-
 func ParseTargetScheme(raw string) (catalog.Scheme, error) {
 	scheme, err := catalog.ParseScheme(raw)
 	if err == nil {

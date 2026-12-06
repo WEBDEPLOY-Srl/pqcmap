@@ -1,0 +1,33 @@
+# HELP pqgrade_info Scanner build and run information.
+# TYPE pqgrade_info gauge
+pqgrade_info{version="0.1.0",commit="development",catalogVersion="2026.12",profile="pragmatic",mode=""} 1
+# HELP pqgrade_scan_timestamp_seconds Report generation time in Unix seconds.
+# TYPE pqgrade_scan_timestamp_seconds gauge
+pqgrade_scan_timestamp_seconds 1.7963784e+09
+# HELP pqgrade_scan_duration_seconds Sum of target probe durations in seconds.
+# TYPE pqgrade_scan_duration_seconds gauge
+pqgrade_scan_duration_seconds 0
+# HELP pqgrade_targets Target count by verdict.
+# TYPE pqgrade_targets gauge
+pqgrade_targets{verdict="pass"} 0
+pqgrade_targets{verdict="warn"} 1
+pqgrade_targets{verdict="fail"} 0
+pqgrade_targets{verdict="error"} 0
+# HELP pqgrade_target_verdict One active verdict per target identity.
+# TYPE pqgrade_target_verdict gauge
+pqgrade_target_verdict{target="tls://127.0.0.1:<port>",tool="tls",host="",name="example.org",verdict="pass"} 0
+pqgrade_target_verdict{target="tls://127.0.0.1:<port>",tool="tls",host="",name="example.org",verdict="warn"} 1
+pqgrade_target_verdict{target="tls://127.0.0.1:<port>",tool="tls",host="",name="example.org",verdict="fail"} 0
+pqgrade_target_verdict{target="tls://127.0.0.1:<port>",tool="tls",host="",name="example.org",verdict="error"} 0
+# HELP pqgrade_finding Reported finding per target.
+# TYPE pqgrade_finding gauge
+pqgrade_finding{target="tls://127.0.0.1:<port>",tool="tls",host="",name="example.org",check="tls.certificate",reason="tls.certificate.key_p256",outcome="warn",anchor="advisory-1"} 1
+pqgrade_finding{target="tls://127.0.0.1:<port>",tool="tls",host="",name="example.org",check="tls.groups",reason="tls.groups.classical_accepted_alone",outcome="warn",anchor="advisory-2"} 1
+pqgrade_finding{target="tls://127.0.0.1:<port>",tool="tls",host="",name="example.org",check="tls.groups",reason="tls.groups.default_hybrid",outcome="pass",anchor="valsorda"} 1
+pqgrade_finding{target="tls://127.0.0.1:<port>",tool="tls",host="",name="example.org",check="tls.groups",reason="tls.groups.no_interim_fallback",outcome="info",anchor="local-policy"} 1
+pqgrade_finding{target="tls://127.0.0.1:<port>",tool="tls",host="",name="example.org",check="tls.versions",reason="tls.versions.tls12_accepted",outcome="warn",anchor="advisory-2"} 1
+# HELP pqgrade_target_errors Error count per target.
+# TYPE pqgrade_target_errors gauge
+pqgrade_target_errors{target="tls://127.0.0.1:<port>",tool="tls",host="",name="example.org"} 0
+# HELP pqgrade_unchecked Unchecked item count by host, kind, and reason.
+# TYPE pqgrade_unchecked gauge

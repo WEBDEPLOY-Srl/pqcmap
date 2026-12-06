@@ -342,6 +342,9 @@ func (r Report) Text(w io.Writer) error {
 		id := sanitize.Remote([]byte(t.ID), 1024)
 		name := sanitize.Remote([]byte(t.Name), 256)
 		header := id + "  " + strings.ToUpper(string(t.Verdict))
+		if t.Host != nil {
+			header += "  host=" + sanitize.Remote([]byte(*t.Host), 256)
+		}
 		if name != "" && !strings.EqualFold(name, addressHost(t.Address)) {
 			header += "  " + name
 		}
@@ -402,6 +405,9 @@ func (r Report) Text(w io.Writer) error {
 				return err
 			}
 		}
+	}
+	if err := r.writeTextSections(w); err != nil {
+		return err
 	}
 	if showHint {
 		if _, err := io.WriteString(w, "Run \"pqgrade explain <reason>\" for what it means and how to fix it.\n"); err != nil {

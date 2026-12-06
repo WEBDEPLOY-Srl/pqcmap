@@ -269,7 +269,7 @@ func normalizeGolden(data []byte) []byte {
 }
 
 func TestCommandRegistryIncludesPhaseTwoCommands(t *testing.T) {
-	for _, name := range []CommandName{CommandScan, CommandCatalog, CommandExplain, CommandVersion, CommandHelp} {
+	for _, name := range []CommandName{CommandScan, CommandCatalog, CommandExplain, CommandVersion, CommandHelp, CommandRender} {
 		c, ok := commands[name]
 		if !ok {
 			t.Errorf("command registry missing %q", name)

@@ -140,7 +140,7 @@ func newScanFlagSet(prog string) (*flag.FlagSet, scanFlagOptions) {
 	fs := flagSet(string(CommandScan), fmt.Sprintf("usage: %s %s [flags] TARGET...", prog, CommandScan))
 	options := scanFlagOptions{
 		profile:     fs.String(string(FlagProfile), string(catalog.Pragmatic), fmt.Sprintf("grading profile: %s or %s", catalog.Pragmatic, catalog.CNSA)),
-		format:      fs.String(string(FlagFormat), string(FormatAuto), fmt.Sprintf("output format: %s or %s", FormatText, FormatJSON)),
+		format:      fs.String(string(FlagFormat), string(FormatAuto), "output format: "+formatHelp(report.Formats())),
 		out:         fs.String(string(FlagOut), "", "write report to file"),
 		sni:         fs.String(string(FlagSNI), "", "TLS SNI name"),
 		timeout:     fs.Duration(string(FlagTimeout), 10*time.Second, "timeout per handshake"),
@@ -187,6 +187,10 @@ func versionUsage(prog string, w io.Writer) {
 }
 
 func scan(prog string, args []string, out, errOut io.Writer) int {
+	return scanWithScanners(prog, args, out, errOut, scanners)
+}
+
+func scanWithScanners(prog string, args []string, out, errOut io.Writer, registry map[catalog.Scheme]scannerEntry) int {
 	fs, options := newScanFlagSet(prog)
 	if e := parseFlags(fs, args, out, errOut); e != nil {
 		if errors.Is(e, flag.ErrHelp) {
@@ -237,7 +241,7 @@ func scan(prog string, args []string, out, errOut io.Writer) int {
 		out = f
 	}
 	r := report.New(profile, version, commit)
-	targets, runErr := runTargets(context.Background(), ts, scanOpts)
+	targets, runErr := runTargetsWithScanners(context.Background(), ts, scanOpts, registry)
 	if runErr != nil {
 		if reportFile != nil {
 			_ = reportFile.Close()

@@ -294,6 +294,7 @@
                     },
                     "ehloExtensions": {
                       "type": "array",
+                      "maxItems": 64,
                       "items": {
                         "type": "string",
                         "maxLength": 128
@@ -301,6 +302,7 @@
                     },
                     "capabilities": {
                       "type": "array",
+                      "maxItems": 64,
                       "items": {
                         "type": "string",
                         "maxLength": 128
