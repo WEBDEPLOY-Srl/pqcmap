@@ -632,7 +632,7 @@ func TestRemotePortlessNameAttachesTo443Only(t *testing.T) {
 		8443: "[www.example.org alt.example.org]",
 		9443: "[www.example.org]",
 	} {
-		if got := fmt.Sprint(remoteNames(h, port, flags)); got != want {
+		if got := fmt.Sprint(newHostNames(h, flags).forPort(port)); got != want {
 			t.Errorf("port %d: %s; want %s", port, got, want)
 		}
 	}

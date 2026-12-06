@@ -760,7 +760,9 @@ func Remote(ctx context.Context, scan *NmapScan, opt Options) Result {
 	var refs []portRef
 	var jobs []sniffJob
 	perPort := map[int][]report.Unchecked{}
+	perHost := make([]hostNames, len(scan.Hosts))
 	for hi, h := range scan.Hosts {
+		perHost[hi] = newHostNames(h, opt.Names)
 		s := opt.NewSniffer()
 		for _, p := range h.Ports {
 			idx := len(refs)
@@ -773,7 +775,7 @@ func Remote(ctx context.Context, scan *NmapScan, opt Options) Result {
 				perPort[idx] = append(perPort[idx], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, joinDetail("on the skip list; pass --sniff-all to probe", p.Hint)))
 			default:
 				sni := ""
-				if list := remoteNames(h, p.Port, opt.Names); len(list) > 0 {
+				if list := perHost[hi].forPort(p.Port); len(list) > 0 {
 					sni = list[0]
 				}
 				jobs = append(jobs, sniffJob{idx: idx, dial: netip.AddrPortFrom(h.Addr, uint16(p.Port)).String(), sni: sni, s: s})
@@ -799,7 +801,7 @@ func Remote(ctx context.Context, scan *NmapScan, opt Options) Result {
 		}
 		switch r.Identified {
 		case report.IdentifiedTLS:
-			list := remoteNames(h, port, opt.Names)
+			list := perHost[ref.host].forPort(port)
 			if len(list) == 0 {
 				list = r.SANs
 			}
@@ -830,7 +832,7 @@ func Remote(ctx context.Context, scan *NmapScan, opt Options) Result {
 				continue
 			}
 			sni := ""
-			if list := remoteNames(h, port, opt.Names); len(list) > 0 {
+			if list := perHost[ref.host].forPort(port); len(list) > 0 {
 				sni = list[0]
 			}
 			tb.add(Candidate{ID: TargetID(scheme, keyName, port), Scheme: scheme, SNI: sni, Dial: dial, Source: report.TargetSourceNmap, Host: host}, -1)
@@ -859,22 +861,44 @@ func Remote(ctx context.Context, scan *NmapScan, opt Options) Result {
 	}
 }
 
-// remoteNames are the SNI candidates for a remote port: the host's user
-// hostnames, then PTR names, then the --name values that attach to the port
-// (a --name without a port attaches to 443 only, as in local mode).
-func remoteNames(h NmapHost, port int, flags []names.Name) []string {
-	out := append([]string{}, h.Names...)
+// hostNames holds one remote host's SNI candidates, computed once per host:
+// its user hostnames, then PTR names, then the --name values that attach to
+// a port (a --name without a port attaches to 443 only, as in local mode).
+type hostNames struct {
+	base   []string
+	seen   map[string]bool
+	byPort map[int][]string
+}
+
+func newHostNames(h NmapHost, flags []names.Name) hostNames {
+	hn := hostNames{seen: map[string]bool{}, byPort: map[int][]string{}}
+	for _, n := range h.Names {
+		if !hn.seen[n] {
+			hn.seen[n] = true
+			hn.base = append(hn.base, n)
+		}
+	}
 	for _, f := range flags {
-		if f.Port != port {
+		if hn.seen[f.Name] {
 			continue
 		}
 		dup := false
-		for _, have := range out {
+		for _, have := range hn.byPort[f.Port] {
 			dup = dup || have == f.Name
 		}
 		if !dup {
-			out = append(out, f.Name)
+			hn.byPort[f.Port] = append(hn.byPort[f.Port], f.Name)
 		}
 	}
-	return out
+	return hn
+}
+
+// forPort returns the candidates for one port without copying the host's
+// list unless --name values attach to that port.
+func (hn hostNames) forPort(port int) []string {
+	extra := hn.byPort[port]
+	if len(extra) == 0 {
+		return hn.base
+	}
+	return append(append(make([]string, 0, len(hn.base)+len(extra)), hn.base...), extra...)
 }

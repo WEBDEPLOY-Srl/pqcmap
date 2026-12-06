@@ -22,6 +22,8 @@ const (
 	maxNmapDepth = 16
 	MaxNmapHosts = 256
 	MaxNmapPorts = 1024
+	// MaxNmapHostnames bounds the hostname elements kept per host.
+	MaxNmapHostnames = 64
 )
 
 // ErrInvalidNmap wraps every parse failure; the CLI maps it to exit 2.
@@ -196,6 +198,12 @@ type nmapHostState struct {
 	ports     []NmapPort
 	omitted   int
 	unchecked []report.Unchecked
+	// hostnames counts hostname elements; the ones past the cap are omitted.
+	hostnames        int
+	omittedHostnames int
+	// portRows counts the open|filtered and UDP rows; past MaxNmapPorts they are omitted.
+	portRows        int
+	omittedPortRows int
 }
 
 type nmapPortState struct {
@@ -293,6 +301,11 @@ func ReadNmapXML(r io.Reader) (*NmapScan, error) {
 				if err != nil {
 					return nil, invalidNmap("%v", err)
 				}
+				host.hostnames++
+				if host.hostnames > MaxNmapHostnames {
+					host.omittedHostnames++
+					continue
+				}
 				raw := attr(t, attrName)
 				if kind == NmapHostnameUser && host.label == "" {
 					host.label = sanitize.Remote([]byte(raw), maxName)
@@ -310,7 +323,7 @@ func ReadNmapXML(r io.Reader) (*NmapScan, error) {
 					return nil, invalidNmap("%v", err)
 				}
 				n, err := strconv.Atoi(attr(t, attrPortID))
-				if err != nil || n < 0 || n > 65535 {
+				if err != nil || n < 1 || n > 65535 {
 					return nil, invalidNmap("invalid portid")
 				}
 				port = &nmapPortState{protocol: proto, port: n}
@@ -395,11 +408,25 @@ func (h *nmapHostState) addPort(p nmapPortState) {
 		}
 		h.ports = append(h.ports, NmapPort{Port: p.port, Hint: p.service})
 	case p.protocol == NmapTCP && p.state == NmapOpenFiltered:
-		h.unchecked = append(h.unchecked, NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedSniffInconclusive, joinDetail("nmap "+string(NmapOpenFiltered), p.service)))
+		if h.portRow() {
+			h.unchecked = append(h.unchecked, NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedSniffInconclusive, joinDetail("nmap "+string(NmapOpenFiltered), p.service)))
+		}
 	case p.protocol == NmapUDP && (p.state == NmapOpen || p.state == NmapOpenFiltered):
-		subject = SocketSubject(report.SocketUDP, h.addr, p.port)
-		h.unchecked = append(h.unchecked, NewUnchecked(report.UncheckedKindUDP, subject, report.UncheckedUDPNotProbeable, p.service))
+		if h.portRow() {
+			subject = SocketSubject(report.SocketUDP, h.addr, p.port)
+			h.unchecked = append(h.unchecked, NewUnchecked(report.UncheckedKindUDP, subject, report.UncheckedUDPNotProbeable, p.service))
+		}
 	}
+}
+
+// portRow admits one open|filtered or UDP row, counting those past the cap.
+func (h *nmapHostState) portRow() bool {
+	h.portRows++
+	if h.portRows > MaxNmapPorts {
+		h.omittedPortRows++
+		return false
+	}
+	return true
 }
 
 func joinDetail(a, b string) string {
@@ -417,6 +444,12 @@ func (h *nmapHostState) finish() NmapHost {
 	out.Names = append(append([]string(nil), h.userNames...), h.ptrNames...)
 	if h.omitted > 0 {
 		h.unchecked = append(h.unchecked, NewUnchecked(report.UncheckedKindSocket, h.addr.String(), report.UncheckedTruncated, omittedDetail(h.omitted)))
+	}
+	if h.omittedPortRows > 0 {
+		h.unchecked = append(h.unchecked, NewUnchecked(report.UncheckedKindSocket, h.addr.String(), report.UncheckedTruncated, omittedDetail(h.omittedPortRows)+" open|filtered or UDP ports"))
+	}
+	if h.omittedHostnames > 0 {
+		h.unchecked = append(h.unchecked, NewUnchecked(report.UncheckedKindName, h.addr.String(), report.UncheckedTruncated, omittedDetail(h.omittedHostnames)+" hostnames"))
 	}
 	return out
 }

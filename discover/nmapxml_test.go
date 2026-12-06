@@ -85,6 +85,8 @@ func TestNmapXMLEmptyAndInvalid(t *testing.T) {
 		"host no status":  nmapDoc(`<host><address addr="192.0.2.1" addrtype="ipv4"/></host>`),
 		"status no state": nmapDoc(`<host><status reason="syn-ack"/><address addr="192.0.2.1" addrtype="ipv4"/></host>`),
 		"port no state":   nmapDoc(nmapHost("192.0.2.1", NmapHostUp, "", `<port protocol="tcp" portid="22"><service name="ssh"/></port>`)),
+		"portid zero":     nmapDoc(nmapHost("192.0.2.1", NmapHostUp, "", nmapPort(NmapTCP, 0, NmapOpen, ""))),
+		"portid too big":  nmapDoc(nmapHost("192.0.2.1", NmapHostUp, "", nmapPort(NmapTCP, 65536, NmapOpen, ""))),
 		"state no value":  nmapDoc(nmapHost("192.0.2.1", NmapHostUp, "", `<port protocol="tcp" portid="22"><state reason="syn-ack"/></port>`)),
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -223,6 +225,36 @@ func TestNmapHostCapCountsEveryHostElement(t *testing.T) {
 	scan, err = ReadNmapXML(strings.NewReader(nmapDoc(mixed.String())))
 	if err != nil || len(scan.Hosts) != 0 || scan.Unchecked[len(scan.Unchecked)-1].Detail != "omitted 9" {
 		t.Fatalf("mixed: err=%v hosts=%d last=%+v", err, len(scan.Hosts), scan.Unchecked[len(scan.Unchecked)-1])
+	}
+}
+
+func TestNmapPerHostCaps(t *testing.T) {
+	var hostnames strings.Builder
+	for i := 0; i < 100; i++ {
+		hostnames.WriteString(fmt.Sprintf(`<hostname name="h%03d.example.org" type="user"/>`, i))
+	}
+	var udp strings.Builder
+	for i := 1; i <= 2000; i++ {
+		udp.WriteString(nmapPort(NmapUDP, i, NmapOpenFiltered, ""))
+	}
+	scan, err := ReadNmapXML(strings.NewReader(nmapDoc(nmapHost("192.0.2.3", NmapHostUp, hostnames.String(), udp.String()+nmapPort(NmapTCP, 443, NmapOpen, "")))))
+	if err != nil || len(scan.Hosts) != 1 {
+		t.Fatalf("err=%v hosts=%d", err, len(scan.Hosts))
+	}
+	if h := scan.Hosts[0]; len(h.Names) != MaxNmapHostnames || h.Label != "h000.example.org" || len(h.Ports) != 1 {
+		t.Fatalf("names=%d label=%q ports=%d", len(h.Names), h.Label, len(h.Ports))
+	}
+	rows, tail := 0, map[string]report.Unchecked{}
+	for _, u := range scan.Unchecked {
+		if u.Reason == report.UncheckedUDPNotProbeable {
+			rows++
+		}
+		if u.Reason == report.UncheckedTruncated {
+			tail[string(u.Kind)] = u
+		}
+	}
+	if rows != MaxNmapPorts || tail[string(report.UncheckedKindSocket)].Detail != "omitted 976 open|filtered or UDP ports" || tail[string(report.UncheckedKindName)].Detail != "omitted 36 hostnames" {
+		t.Fatalf("rows=%d tail=%+v", rows, tail)
 	}
 }
 
