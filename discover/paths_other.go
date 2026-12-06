@@ -21,6 +21,16 @@ func OpenDirUnderRoots(p string, roots []string) (*os.File, DirStat, Reason, err
 	return nil, DirStat{}, ReasonUnsupportedPlatform, &PathError{Path: p, Component: p, Reason: ReasonUnsupportedPlatform, Err: errUnsupportedPlatform}
 }
 
+// OpenDirChainUnderRoots is unsupported outside Linux in phase 2.
+func OpenDirChainUnderRoots(p string, roots []string) (*os.File, []ChainStat, Reason, error) {
+	return nil, nil, ReasonUnsupportedPlatform, &PathError{Path: p, Component: p, Reason: ReasonUnsupportedPlatform, Err: errUnsupportedPlatform}
+}
+
+// OpenFileChainUnderRoots is unsupported outside Linux in phase 2.
+func OpenFileChainUnderRoots(p string, roots []string) (*os.File, []ChainStat, Reason, error) {
+	return nil, nil, ReasonUnsupportedPlatform, &PathError{Path: p, Component: p, Reason: ReasonUnsupportedPlatform, Err: errUnsupportedPlatform}
+}
+
 // Glob is unsupported outside Linux in phase 2.
 func Glob(pattern string, roots []string) GlobResult {
 	return GlobResult{Reason: ReasonUnsupportedPlatform, Err: &PathError{Path: pattern, Component: pattern, Reason: ReasonUnsupportedPlatform, Err: errUnsupportedPlatform}}

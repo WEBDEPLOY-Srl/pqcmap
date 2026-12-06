@@ -106,6 +106,14 @@ type DirStat struct {
 	Mode, Uid, Gid uint32
 }
 
+// ChainStat is one component a walk opened: its lexical path and the mode
+// and owner fstat reported on the walk's descriptor.
+type ChainStat struct {
+	Path string
+	Mode uint32
+	Uid  uint32
+}
+
 // GlobResult is the detailed form of GlobUnderRoots. Err names the first
 // directory that blocked the expansion; Matches still holds everything found
 // elsewhere.

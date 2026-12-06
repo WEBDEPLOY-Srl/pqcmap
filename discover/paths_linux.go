@@ -35,16 +35,28 @@ type walkTrace struct {
 	links []string
 	paths []string
 	modes []uint32
+	uids  []uint32
 }
 
 // extend returns a copy of t with one more opened component.
-func (t walkTrace) extend(id fileID, lexical string, mode uint32) walkTrace {
+func (t walkTrace) extend(id fileID, lexical string, mode, uid uint32) walkTrace {
 	return walkTrace{
 		ids:   append(append([]fileID{}, t.ids...), id),
 		links: append([]string{}, t.links...),
 		paths: append(append([]string{}, t.paths...), lexical),
 		modes: append(append([]uint32{}, t.modes...), mode),
+		uids:  append(append([]uint32{}, t.uids...), uid),
 	}
+}
+
+// chain lists the opened components with the stats their descriptors
+// returned.
+func (t walkTrace) chain() []ChainStat {
+	out := make([]ChainStat, len(t.paths))
+	for i := range t.paths {
+		out[i] = ChainStat{Path: t.paths[i], Mode: t.modes[i], Uid: t.uids[i]}
+	}
+	return out
 }
 
 func (t walkTrace) equal(o walkTrace) bool {
@@ -234,6 +246,7 @@ restart:
 		trace.ids = append(trace.ids, fileIDOf(&st))
 		trace.paths = append(trace.paths, "/")
 		trace.modes = append(trace.modes, st.Mode)
+		trace.uids = append(trace.uids, st.Uid)
 		w.step(phase, stepOpened, "/", "")
 		if len(comps) == 0 {
 			if wantDir {
@@ -313,6 +326,7 @@ restart:
 			trace.ids = append(trace.ids, fileIDOf(&nst))
 			trace.paths = append(trace.paths, lexical)
 			trace.modes = append(trace.modes, nst.Mode)
+			trace.uids = append(trace.uids, nst.Uid)
 			kind := nst.Mode & syscall.S_IFMT
 			wantKind := uint32(syscall.S_IFDIR)
 			if last && !wantDir {
@@ -410,6 +424,32 @@ func OpenUnderRoots(p string, roots []string) (f *os.File, resolved string, reas
 func OpenDirUnderRoots(p string, roots []string) (d *os.File, st DirStat, reason Reason, err error) {
 	d, st, _, reason, err = defaultWalker.openDir(p, roots)
 	return d, st, reason, err
+}
+
+// OpenDirChainUnderRoots is OpenDirUnderRoots that also returns the stat of
+// every component the verified walk opened, in order: "/", each ancestor,
+// the components of any symlink target it re-entered, and the directory
+// itself last. The stats come from the walk's own descriptors, so a caller's
+// ownership check binds to what was opened, not to a later lookup by name.
+func OpenDirChainUnderRoots(p string, roots []string) (*os.File, []ChainStat, Reason, error) {
+	d, _, trace, reason, err := defaultWalker.openDir(p, roots)
+	if err != nil {
+		return nil, nil, reason, err
+	}
+	return d, trace.chain(), ReasonNone, nil
+}
+
+// OpenFileChainUnderRoots is OpenUnderRoots that also returns the component
+// stats of the verified walk, the regular file last.
+func OpenFileChainUnderRoots(p string, roots []string) (*os.File, []ChainStat, Reason, error) {
+	res, perr, err := defaultWalker.open(p, roots, false)
+	if err != nil {
+		return nil, nil, ReasonNone, err
+	}
+	if perr != nil {
+		return nil, nil, perr.Reason, perr
+	}
+	return os.NewFile(uintptr(res.fd), path.Clean(p)), res.trace.chain(), ReasonNone, nil
 }
 
 // ValidateOperatorRoot accepts an --allow-root directory only when it opens
@@ -583,7 +623,7 @@ func (g *globState) child(d *os.File, dirLex, name string, parent walkTrace) (*o
 			closeFD(fd)
 			return nil, walkTrace{}
 		}
-		first := parent.extend(fileIDOf(&st), lexical, st.Mode)
+		first := parent.extend(fileIDOf(&st), lexical, st.Mode, st.Uid)
 		g.w.step(phaseFirst, stepOpened, lexical, "")
 		second, perr := g.w.walk(phaseRewalk, lexical, g.roots, true)
 		closeFD(second.fd)
