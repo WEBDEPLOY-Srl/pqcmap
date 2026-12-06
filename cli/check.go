@@ -61,6 +61,7 @@ func runCheck(prog string, args []string, out, errOut io.Writer, deps discoveryD
 		fmt.Fprintln(errOut, err)
 		return 2
 	}
+	targets, ctx, audits := prepareAudits(ctx, targets, run.allowRoots, deps.privilege, deps.files)
 	r := report.New(run.profile, version, commit)
 	applyDiscovery(&r, report.ModeCheck, res)
 	graded, err := runTargetsWithScanners(ctx, targets, run.scanOptions, deps.scanners)
@@ -68,7 +69,7 @@ func runCheck(prog string, args []string, out, errOut io.Writer, deps discoveryD
 		fmt.Fprintln(errOut, err)
 		return 2
 	}
-	r.Targets = graded
+	r.Targets, r.Unchecked = audits.apply(graded, r.Unchecked)
 	r.Recount()
 	if code := writeDiscoveryReport(r, run.format, *o.out, out, errOut); code != 0 {
 		return code

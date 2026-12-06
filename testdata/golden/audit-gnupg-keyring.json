@@ -1,0 +1,95 @@
+{
+  "privilege": "default",
+  "schemaVersion": "pqgrade-report/v1",
+  "scanner": {
+    "name": "pqgrade",
+    "version": "0.1.0",
+    "commit": "development",
+    "catalogVersion": "2026.12"
+  },
+  "profile": "pragmatic",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "audit://gnupg-keyring/home/alice/.gnupg",
+      "tool": "gnupg-keyring",
+      "address": "/home/alice/.gnupg",
+      "name": "/home/alice/.gnupg",
+      "host": null,
+      "verdict": "warn",
+      "findings": [
+        {
+          "check": "gnupg.keys",
+          "reason": "gnupg.keys.rsa_3072_or_more",
+          "outcome": "pass",
+          "anchor": "cnsa-1.0",
+          "title": "RSA key with at least 3072 bits",
+          "observed": {
+            "algorithmId": 1,
+            "capabilities": "scESC",
+            "keyId": "0000000000000001",
+            "keyLength": 3072,
+            "keyRole": "pub"
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/gnupg.keys.md#gnupgkeysrsa_3072_or_more"
+        },
+        {
+          "check": "gnupg.keys",
+          "reason": "gnupg.keys.no_expiry",
+          "outcome": "info",
+          "title": "Key has no expiry date",
+          "observed": {
+            "keyId": "0000000000000001",
+            "keyRole": "pub"
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/gnupg.keys.md#gnupgkeysno_expiry"
+        },
+        {
+          "check": "gnupg.keys",
+          "reason": "gnupg.keys.pq_composite_mlkem768",
+          "outcome": "pass",
+          "anchor": "valsorda",
+          "title": "Encryption composite with ML-KEM-768",
+          "observed": {
+            "algorithmId": 8,
+            "capabilities": "e",
+            "curveName": "ky768_cv25519",
+            "keyId": "0000000000000002",
+            "keyLength": 768,
+            "keyRole": "sub"
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/gnupg.keys.md#gnupgkeyspq_composite_mlkem768"
+        },
+        {
+          "check": "gnupg.keys",
+          "reason": "gnupg.keys.curve25519",
+          "outcome": "warn",
+          "anchor": "advisory-1",
+          "title": "Ed25519 or Curve25519 key",
+          "observed": {
+            "algorithmId": 18,
+            "capabilities": "e",
+            "curveName": "cv25519",
+            "keyId": "0000000000000003",
+            "keyLength": 255,
+            "keyRole": "sub"
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/gnupg.keys.md#gnupgkeyscurve25519"
+        }
+      ],
+      "observations": {
+        "tls": null,
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 1,
+    "pass": 0,
+    "warn": 1,
+    "fail": 0,
+    "error": 0
+  }
+}

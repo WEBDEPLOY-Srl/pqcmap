@@ -1,0 +1,69 @@
+{
+  "privilege": "default",
+  "schemaVersion": "pqgrade-report/v1",
+  "scanner": {
+    "name": "pqgrade",
+    "version": "0.1.0",
+    "commit": "development",
+    "catalogVersion": "2026.12"
+  },
+  "profile": "pragmatic",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "audit://x509-file/etc/letsencrypt/live/example.org/cert.pem",
+      "tool": "x509-file",
+      "address": "/etc/letsencrypt/live/example.org/cert.pem",
+      "name": "/etc/letsencrypt/live/example.org/cert.pem",
+      "host": null,
+      "source": "argument",
+      "verdict": "pass",
+      "findings": [
+        {
+          "check": "tls.certificate",
+          "reason": "tls.certificate.key_p384",
+          "outcome": "pass",
+          "anchor": "cnsa-1.0",
+          "title": "Leaf uses ECDSA P-384",
+          "observed": {
+            "keyAlgorithm": "ECDSA P-384",
+            "source": "certificate-file",
+            "verifiedWithSystemRoots": false
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.certificate.md#tlscertificatekey_p384"
+        }
+      ],
+      "observations": {
+        "tls": {
+          "baseline": {
+            "result": "",
+            "helloRetryRequest": false
+          },
+          "probes": null,
+          "leaf": {
+            "subject": "CN=example.org",
+            "issuer": "CN=example.org",
+            "keyAlgorithm": "ECDSA P-384",
+            "signatureAlgorithm": "ECDSA-SHA384",
+            "notAfter": "2026-12-04T10:00:00Z",
+            "sha256": "normalized"
+          },
+          "verifiedWithSystemRoots": false,
+          "hybridsAcceptedAlone": null,
+          "classicalAcceptedAlone": null,
+          "rejectedAlone": null
+        },
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 1,
+    "pass": 1,
+    "warn": 0,
+    "fail": 0,
+    "error": 0
+  }
+}

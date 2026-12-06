@@ -1,0 +1,118 @@
+{
+  "privilege": "default",
+  "unchecked": [
+    {
+      "kind": "file",
+      "subject": "/var/lib/caddy/.config/caddy/autosave.json",
+      "reason": "root_required",
+      "detail": "read only at euid 0; rerun with sudo"
+    }
+  ],
+  "schemaVersion": "pqgrade-report/v1",
+  "scanner": {
+    "name": "pqgrade",
+    "version": "0.1.0",
+    "commit": "development",
+    "catalogVersion": "2026.12"
+  },
+  "profile": "cnsa",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "audit://caddyfile/etc/caddy/Caddyfile",
+      "tool": "caddyfile",
+      "address": "/etc/caddy/Caddyfile",
+      "name": "/etc/caddy/Caddyfile",
+      "host": null,
+      "verdict": "fail",
+      "findings": [
+        {
+          "check": "caddy.tls",
+          "reason": "caddy.tls.curves_unset",
+          "outcome": "fail",
+          "anchor": "advisory-2",
+          "title": "No curves set; the default list accepts X25519 and P-256 alone",
+          "observed": {
+            "sites": [
+              "legacy.example.org"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/caddy.tls.md#caddytlscurves_unset"
+        },
+        {
+          "check": "caddy.tls",
+          "reason": "caddy.tls.curves_hybrid_p384_only",
+          "outcome": "warn",
+          "anchor": "cnsa-2.0",
+          "title": "x25519mlkem768 listed with no classical curve weaker than P-384",
+          "observed": {
+            "curves": [
+              "x25519mlkem768",
+              "secp384r1"
+            ],
+            "sites": [
+              "site.example.org"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/caddy.tls.md#caddytlscurves_hybrid_p384_only"
+        },
+        {
+          "check": "caddy.tls",
+          "reason": "caddy.tls.key_type_p384_or_rsa4096",
+          "outcome": "warn",
+          "anchor": "cnsa-1.0",
+          "title": "Certificates use P-384 or RSA-4096 keys",
+          "observed": {
+            "keyType": [
+              "p384"
+            ],
+            "sites": [
+              "legacy.example.org",
+              "site.example.org"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/caddy.tls.md#caddytlskey_type_p384_or_rsa4096"
+        },
+        {
+          "check": "caddy.tls",
+          "reason": "caddy.tls.protocols_allow_tls12",
+          "outcome": "warn",
+          "anchor": "cnsa-1.0",
+          "title": "TLS 1.2 allowed",
+          "observed": {
+            "sites": [
+              "legacy.example.org"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/caddy.tls.md#caddytlsprotocols_allow_tls12"
+        },
+        {
+          "check": "caddy.tls",
+          "reason": "caddy.tls.protocols_tls13_only",
+          "outcome": "pass",
+          "anchor": "advisory-2",
+          "title": "TLS 1.3 only",
+          "observed": {
+            "sites": [
+              "site.example.org"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/caddy.tls.md#caddytlsprotocols_tls13_only"
+        }
+      ],
+      "observations": {
+        "tls": null,
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 1,
+    "pass": 0,
+    "warn": 0,
+    "fail": 1,
+    "error": 0
+  }
+}

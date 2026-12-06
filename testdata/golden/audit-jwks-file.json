@@ -1,0 +1,66 @@
+{
+  "privilege": "default",
+  "schemaVersion": "pqgrade-report/v1",
+  "scanner": {
+    "name": "pqgrade",
+    "version": "0.1.0",
+    "commit": "development",
+    "catalogVersion": "2026.12"
+  },
+  "profile": "pragmatic",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "audit://jwks-file/srv/jwks/keys.json",
+      "tool": "jwks-file",
+      "address": "/srv/jwks/keys.json",
+      "name": "/srv/jwks/keys.json",
+      "host": null,
+      "source": "argument",
+      "verdict": "warn",
+      "findings": [
+        {
+          "check": "tls.certificate",
+          "reason": "tls.certificate.key_p256",
+          "outcome": "warn",
+          "anchor": "advisory-1",
+          "title": "Leaf uses ECDSA P-256",
+          "observed": {
+            "keyAlgorithm": "ECDSA P-256",
+            "kid": "signing-2026",
+            "source": "jwks",
+            "verifiedWithSystemRoots": false
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.certificate.md#tlscertificatekey_p256"
+        },
+        {
+          "check": "tls.certificate",
+          "reason": "tls.certificate.key_mldsa_87",
+          "outcome": "pass",
+          "anchor": "cnsa-2.0",
+          "title": "Leaf uses ML-DSA-87",
+          "observed": {
+            "keyAlgorithm": "ML-DSA-87",
+            "kid": "pq-2026",
+            "source": "jwks",
+            "verifiedWithSystemRoots": false
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.certificate.md#tlscertificatekey_mldsa_87"
+        }
+      ],
+      "observations": {
+        "tls": null,
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 1,
+    "pass": 0,
+    "warn": 1,
+    "fail": 0,
+    "error": 0
+  }
+}

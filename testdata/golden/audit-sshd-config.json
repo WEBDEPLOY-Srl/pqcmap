@@ -1,0 +1,152 @@
+{
+  "privilege": "default",
+  "schemaVersion": "pqgrade-report/v1",
+  "scanner": {
+    "name": "pqgrade",
+    "version": "0.1.0",
+    "commit": "development",
+    "catalogVersion": "2026.12"
+  },
+  "profile": "pragmatic",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "audit://sshd-config/etc/ssh/sshd_config",
+      "tool": "sshd-config",
+      "address": "/etc/ssh/sshd_config",
+      "name": "/etc/ssh/sshd_config",
+      "host": null,
+      "verdict": "warn",
+      "findings": [
+        {
+          "check": "sshd.config",
+          "reason": "sshd.config.explicit_lists",
+          "outcome": "info",
+          "title": "KexAlgorithms or HostKeyAlgorithms is set in the configuration files",
+          "observed": {
+            "directives": [
+              "KexAlgorithms"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/sshd.config.md#sshdconfigexplicit_lists"
+        },
+        {
+          "check": "sshd.config",
+          "reason": "sshd.config.defaults_assumed",
+          "outcome": "info",
+          "title": "Algorithm lists derived from the OpenSSH defaults for the detected version",
+          "observed": {
+            "defaultsVersion": "10.0",
+            "detectedVersion": "10.0",
+            "listsFromDefaults": [
+              "HostKeyAlgorithms"
+            ],
+            "versionDetected": true
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/sshd.config.md#sshdconfigdefaults_assumed"
+        },
+        {
+          "check": "sshd.config",
+          "reason": "sshd.config.unparsed_directive",
+          "outcome": "info",
+          "title": "A configuration directive could not be interpreted",
+          "observed": {
+            "configFile": "/etc/ssh/sshd_config",
+            "configLine": 5,
+            "directive": "HostKeyAlgorithms",
+            "problem": "not_allowed_in_match_block"
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/sshd.config.md#sshdconfigunparsed_directive"
+        },
+        {
+          "check": "ssh.kex",
+          "reason": "ssh.kex.mlkem_hybrid_offered",
+          "outcome": "pass",
+          "anchor": "valsorda",
+          "title": "ML-KEM hybrid key exchange offered",
+          "observed": {
+            "kexOffered": [
+              "mlkem768x25519-sha256",
+              "curve25519-sha256"
+            ],
+            "selectionNote": "server order; selection follows the client's list (RFC 4253 section 7.1)",
+            "serverOrder": [
+              "mlkem768x25519-sha256",
+              "curve25519-sha256"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/ssh.kex.md#sshkexmlkem_hybrid_offered"
+        },
+        {
+          "check": "ssh.kex",
+          "reason": "ssh.kex.weak_curve_kex_offered",
+          "outcome": "info",
+          "anchor": "advisory-1",
+          "title": "Curves flagged by the advisory offered",
+          "observed": {
+            "kexOffered": [
+              "mlkem768x25519-sha256",
+              "curve25519-sha256"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/ssh.kex.md#sshkexweak_curve_kex_offered"
+        },
+        {
+          "check": "ssh.hostkeys",
+          "reason": "ssh.hostkeys.no_pq_hostkey_offered",
+          "outcome": "warn",
+          "anchor": "valsorda",
+          "title": "No post-quantum host key offered",
+          "observed": {
+            "hostKeysOffered": [
+              "ssh-ed25519",
+              "ecdsa-sha2-nistp256"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/ssh.hostkeys.md#sshhostkeysno_pq_hostkey_offered"
+        },
+        {
+          "check": "ssh.hostkeys",
+          "reason": "ssh.hostkeys.ecdsa_p256_offered",
+          "outcome": "warn",
+          "anchor": "advisory-1",
+          "title": "ECDSA P-256 host key offered",
+          "observed": {
+            "hostKeysOffered": [
+              "ssh-ed25519",
+              "ecdsa-sha2-nistp256"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/ssh.hostkeys.md#sshhostkeysecdsa_p256_offered"
+        },
+        {
+          "check": "ssh.hostkeys",
+          "reason": "ssh.hostkeys.ed25519_offered",
+          "outcome": "info",
+          "anchor": "advisory-1",
+          "title": "Ed25519 host key offered",
+          "observed": {
+            "hostKeysOffered": [
+              "ssh-ed25519",
+              "ecdsa-sha2-nistp256"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/ssh.hostkeys.md#sshhostkeysed25519_offered"
+        }
+      ],
+      "observations": {
+        "tls": null,
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 1,
+    "pass": 0,
+    "warn": 1,
+    "fail": 0,
+    "error": 0
+  }
+}

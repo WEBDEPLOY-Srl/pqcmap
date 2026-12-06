@@ -236,7 +236,7 @@ func scanKnownTarget(ctx context.Context, t targetArg, o scanOptions) report.Tar
 			target.Errors = append(target.Errors, report.Error{Stage: codes.StageBaseline, Code: defaultCode(o.ErrorCode), Message: "TLS baseline handshake was inconclusive"})
 			target.Verdict = catalog.Error
 		} else {
-			findings = runChecks(catalog.ToolTLS, catalog.Observations{catalog.ObservationTLS: o})
+			findings = catalog.RunChecks(catalog.ToolTLS, catalog.Observations{catalog.ObservationTLS: o})
 			for _, probe := range o.Inconclusive {
 				target.Errors = append(target.Errors, report.Error{Stage: codes.StageTLSGroup, Code: defaultCode(probe.ErrorCode), Message: "TLS group probe was inconclusive"})
 			}
@@ -251,7 +251,7 @@ func scanKnownTarget(ctx context.Context, t targetArg, o scanOptions) report.Tar
 			target.Errors = append(target.Errors, report.Error{Stage: codes.StageSSH, Code: defaultCode(o.ErrorCode), Message: sanitize.Remote([]byte(e.Error()), 256)})
 			target.Verdict = catalog.Error
 		} else {
-			findings = runChecks(catalog.ToolSSH, catalog.Observations{catalog.ObservationSSH: o})
+			findings = catalog.RunChecks(catalog.ToolSSH, catalog.Observations{catalog.ObservationSSH: o})
 		}
 	}
 	appendReportFindings(&target, findings, o.profile)
@@ -299,61 +299,24 @@ func scanSTARTTLS(ctx context.Context, t targetArg, options scanOptions, tool ca
 			}
 		}
 	}
-	appendReportFindings(&target, runChecks(tool, observations), options.profile)
+	appendReportFindings(&target, catalog.RunChecks(tool, observations), options.profile)
 	target.DurationMS = time.Since(started).Milliseconds()
 	return target
 }
 
 func appendReportFindings(target *report.Target, findings []catalog.Finding, profile catalog.Profile) {
-	for _, finding := range findings {
-		spec, ok := catalog.ReasonFor(target.Tool, finding.Reason)
-		if !ok {
-			continue
-		}
-		anchor := strings.ReplaceAll(string(finding.Reason), ".", "")
-		reportFinding := report.Finding{
-			Check: finding.Check, Reason: finding.Reason, Outcome: spec.Outcomes[profile], Anchor: spec.Anchors[profile],
-			Title: spec.Summary, Observed: report.BoundObserved(finding.Observed),
-			DocURL: fmt.Sprintf("https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v%s/docs/checks/%s.md#%s", version, finding.Check, anchor),
-		}
-		target.Findings = append(target.Findings, reportFinding)
-		if severity(reportFinding.Outcome) > severity(target.Verdict) {
-			target.Verdict = reportFinding.Outcome
-		}
-	}
+	target.AppendFindings(findings, profile, checkDocURL)
 }
-func runChecks(id catalog.ToolID, observed catalog.Observations) []catalog.Finding {
-	var out []catalog.Finding
-	for _, tool := range catalog.Default.Tools {
-		if tool.ID != id {
-			continue
-		}
-		for _, check := range tool.Checks {
-			if check.Run != nil {
-				out = append(out, check.Run(observed)...)
-			}
-		}
-		break
-	}
-	return out
+
+// checkDocURL is the documentation link of a finding: the check guide of the
+// running release, anchored at the reason.
+func checkDocURL(check catalog.CheckID, reason catalog.Reason) string {
+	return fmt.Sprintf("https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v%s/docs/checks/%s.md#%s", version, check, strings.ReplaceAll(string(reason), ".", ""))
 }
+
 func defaultCode(s codes.ErrorCode) codes.ErrorCode {
 	if s == "" {
 		return codes.CodeProtocol
 	}
 	return s
-}
-func severity(o catalog.Outcome) int {
-	switch o {
-	case catalog.Fail:
-		return 4
-	case catalog.Warn:
-		return 3
-	case catalog.Error:
-		return 0
-	case catalog.Pass:
-		return 1
-	default:
-		return 0
-	}
 }

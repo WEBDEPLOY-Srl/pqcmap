@@ -494,8 +494,18 @@ func TestCheckEndToEndWithRealProbes(t *testing.T) {
 	sshID := "ssh://testhost:" + strconv.Itoa(pSSH)
 	smtpID := "smtp://testhost:" + strconv.Itoa(pSMTP)
 	auditID := "audit://x509-file/etc/ssl/certs/web.pem"
-	if len(r.Targets) != 4 || byID[tlsID].Address != "127.0.0.1:"+strconv.Itoa(pTLS) || byID[sshID].Address != "127.0.0.1:"+strconv.Itoa(pSSH) || byID[smtpID].Address != "127.0.0.1:"+strconv.Itoa(pSMTP) || byID[auditID].Tool != catalog.ToolX509File {
+	// The real caddyfile audit is registered and grades the fixture Caddyfile.
+	caddyID := discover.AuditTargetID(catalog.ToolCaddyfile, "/etc/caddy/Caddyfile")
+	if len(r.Targets) != 5 || byID[tlsID].Address != "127.0.0.1:"+strconv.Itoa(pTLS) || byID[sshID].Address != "127.0.0.1:"+strconv.Itoa(pSSH) || byID[smtpID].Address != "127.0.0.1:"+strconv.Itoa(pSMTP) || byID[auditID].Tool != catalog.ToolX509File || byID[caddyID].Tool != catalog.ToolCaddyfile {
 		t.Fatalf("targets %+v", r.Targets)
+	}
+	wantCaddy := map[catalog.Reason]catalog.Outcome{
+		catalog.ReasonCaddyTLSCurvesUnset:         catalog.Warn,
+		catalog.ReasonCaddyTLSKeyTypeDefault:      catalog.Warn,
+		catalog.ReasonCaddyTLSProtocolsAllowTLS12: catalog.Warn,
+	}
+	if got := reasonOutcomes(byID[caddyID]); fmt.Sprint(got) != fmt.Sprint(wantCaddy) {
+		t.Fatalf("caddy reasons %v", got)
 	}
 	wantTLS := map[catalog.Reason]catalog.Outcome{
 		catalog.ReasonTLSGroupsDefaultHybrid:          catalog.Pass,
@@ -541,7 +551,7 @@ func TestCheckEndToEndWithRealProbes(t *testing.T) {
 	if r.Coverage == nil || len(r.Coverage.ProtocolsNotSupported) != len(catalog.CoverageRows) {
 		t.Fatalf("coverage %+v", r.Coverage)
 	}
-	if code != 1 || r.Summary.Warn != 2 || r.Summary.Pass != 1 || r.Summary.Fail != 1 || r.Summary.Targets != 4 {
+	if code != 1 || r.Summary.Warn != 3 || r.Summary.Pass != 1 || r.Summary.Fail != 1 || r.Summary.Targets != 5 {
 		t.Fatalf("exit %d summary %+v", code, r.Summary)
 	}
 	if deps.dialer.(*routeDialer).count("127.0.0.1:2019") != 0 {

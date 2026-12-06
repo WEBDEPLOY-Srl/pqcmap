@@ -42,7 +42,7 @@ func ParseFlagName(raw string) (FlagName, error) {
 	value := FlagName(raw)
 	switch value {
 	case FlagHelpShort, FlagHelpLong, FlagProfile, FlagFormat, FlagOut, FlagSNI, FlagTimeout, FlagMinInterval, FlagConcurrency, FlagMaxTargets, FlagFailOn, FlagJSON, FlagTargets,
-		FlagTLSName, FlagSniffAll, FlagSkipPort, FlagSniffTimeout, FlagMaxNames, FlagAllowRoot, FlagFromNmap:
+		FlagTLSName, FlagSniffAll, FlagSkipPort, FlagSniffTimeout, FlagMaxNames, FlagAllowRoot, FlagFromNmap, FlagSSHDT:
 		return value, nil
 	default:
 		return "", fmt.Errorf("unknown flag name %q", raw)

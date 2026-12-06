@@ -1,0 +1,79 @@
+{
+  "privilege": "root",
+  "schemaVersion": "pqgrade-report/v1",
+  "scanner": {
+    "name": "pqgrade",
+    "version": "0.1.0",
+    "commit": "development",
+    "catalogVersion": "2026.12"
+  },
+  "profile": "pragmatic",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "audit://wireguard-config/etc/wireguard/wg0.conf",
+      "tool": "wireguard-config",
+      "address": "/etc/wireguard/wg0.conf",
+      "name": "/etc/wireguard/wg0.conf",
+      "host": null,
+      "verdict": "fail",
+      "findings": [
+        {
+          "check": "wireguard.psk",
+          "reason": "wireguard.psk.missing_on_peers",
+          "outcome": "fail",
+          "anchor": "local-policy",
+          "title": "One or more peers have no PresharedKey",
+          "observed": {
+            "peerCount": 2,
+            "peerIndexesWithoutPSK": [
+              1
+            ],
+            "peersWithoutPSK": 1
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/wireguard.psk.md#wireguardpskmissing_on_peers"
+        }
+      ],
+      "observations": {
+        "tls": null,
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    },
+    {
+      "id": "audit://wireguard-config/etc/wireguard/wg1.conf",
+      "tool": "wireguard-config",
+      "address": "/etc/wireguard/wg1.conf",
+      "name": "/etc/wireguard/wg1.conf",
+      "host": null,
+      "verdict": "pass",
+      "findings": [
+        {
+          "check": "wireguard.psk",
+          "reason": "wireguard.psk.all_peers_present",
+          "outcome": "pass",
+          "anchor": "local-policy",
+          "title": "PresharedKey configured on every peer (mitigation; strength and runtime use not verified)",
+          "observed": {
+            "peerCount": 1
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/wireguard.psk.md#wireguardpskall_peers_present"
+        }
+      ],
+      "observations": {
+        "tls": null,
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 2,
+    "pass": 1,
+    "warn": 0,
+    "fail": 1,
+    "error": 0
+  }
+}
