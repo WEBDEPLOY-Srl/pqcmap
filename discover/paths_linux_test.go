@@ -750,11 +750,11 @@ func TestPermissionDeniedIsRootRequired(t *testing.T) {
 	base := fixture(t)
 	ssh := filepath.Join(base, "etc/ssh")
 	writeFile(t, filepath.Join(ssh, "locked"), "x", 0)
-	writeFile(t, filepath.Join(ssh, "closed", "inner.conf"), "x", 0o644)
-	if err := os.Chmod(filepath.Join(ssh, "closed"), 0); err != nil {
+	writeFile(t, filepath.Join(ssh, "closed-dir", "inner.conf"), "x", 0o644)
+	if err := os.Chmod(filepath.Join(ssh, "closed-dir"), 0); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(filepath.Join(ssh, "closed"), 0o755) })
+	t.Cleanup(func() { _ = os.Chmod(filepath.Join(ssh, "closed-dir"), 0o755) })
 	anc := filepath.Join(base, "0000dir")
 	writeFile(t, filepath.Join(anc, "etc/ssh", "sshd_config"), "x", 0o644)
 	if err := os.Chmod(anc, 0); err != nil {
@@ -764,7 +764,7 @@ func TestPermissionDeniedIsRootRequired(t *testing.T) {
 	writeFile(t, filepath.Join(ssh, "group-readable"), "group content", 0o640)
 	for _, tc := range []struct{ path, root, component string }{
 		{filepath.Join(ssh, "locked"), ssh, filepath.Join(ssh, "locked")},
-		{filepath.Join(ssh, "closed", "inner.conf"), ssh, filepath.Join(ssh, "closed")},
+		{filepath.Join(ssh, "closed-dir", "inner.conf"), ssh, filepath.Join(ssh, "closed-dir")},
 		{filepath.Join(anc, "etc/ssh", "sshd_config"), filepath.Join(anc, "etc/ssh"), anc},
 	} {
 		_, reason, err := readAll(t, defaultWalker, tc.path, []string{tc.root})

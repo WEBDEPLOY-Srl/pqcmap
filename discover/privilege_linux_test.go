@@ -7,7 +7,6 @@ package discover
 import (
 	"os"
 	"path/filepath"
-	"strconv"
 	"testing"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/report"
@@ -77,8 +76,5 @@ func TestProcessMapAndNamespacesFromFixture(t *testing.T) {
 	other, _ := NamespaceSockets(proc)
 	if len(other) != 2 || other[0].NetNS != otherNetNS || other[0].Port != 80 || other[1].Port != 8080 {
 		t.Fatalf("namespace sockets %v", other)
-	}
-	if strconv.Itoa(other[0].Port) != "80" {
-		t.Fatal("port")
 	}
 }
