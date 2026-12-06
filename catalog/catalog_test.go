@@ -9,10 +9,18 @@ import (
 	"testing"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	caddychecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/caddy"
+	gnupgchecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/gnupg"
 	sshchecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/ssh"
+	sshdchecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/sshdconfig"
 	starttlschecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/starttls"
 	tlschecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/tls"
+	wireguardchecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/wireguard"
 	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqgrade/local/caddyfile"
+	"github.com/WEBDEPLOY-Srl/pqgrade/local/gnupg"
+	"github.com/WEBDEPLOY-Srl/pqgrade/local/sshdconfig"
+	"github.com/WEBDEPLOY-Srl/pqgrade/local/wireguard"
 	"github.com/WEBDEPLOY-Srl/pqgrade/probe/sshprobe"
 	"github.com/WEBDEPLOY-Srl/pqgrade/probe/starttls"
 	"github.com/WEBDEPLOY-Srl/pqgrade/probe/tlsprobe"
@@ -87,6 +95,9 @@ func TestEveryDeclaredReasonIsEmitted(t *testing.T) {
 		for _, f := range sshchecks.Version(sshprobe.Observation{Banner: banner}) {
 			got[f.Reason] = true
 		}
+	}
+	for _, f := range localCheckFindings() {
+		got[f.Reason] = true
 	}
 	for r := range catalog.AllReasons() {
 		if !got[r] {
@@ -342,4 +353,37 @@ func TestCatalogEnumParsers(t *testing.T) {
 			}
 		})
 	}
+}
+
+// localCheckFindings exercises every reason of the local audit checks.
+func localCheckFindings() []catalog.Finding {
+	var out []catalog.Finding
+	out = append(out, sshdchecks.Config(sshdconfig.Observation{
+		ExplicitDirectives: []sshdconfig.Directive{sshdconfig.DirectiveKexAlgorithms},
+		ListsFromDefaults:  []sshdconfig.Directive{sshdconfig.DirectiveHostKeyAlgorithms},
+		Unparsed:           []sshdconfig.Unparsed{{Directive: sshdconfig.DirectiveKexAlgorithms, Problem: sshdconfig.ProblemInMatchBlock}},
+	})...)
+	out = append(out, sshdchecks.Config(sshdconfig.Observation{FromSSHDT: true})...)
+	for _, s := range []wireguard.Summary{{}, {Peers: 2}, {Peers: 2, WithoutPSK: 1, IndexesNoPSK: []int{1}}} {
+		out = append(out, wireguardchecks.PSK(s)...)
+	}
+	sites := []caddyfile.Site{
+		{Label: "a"},
+		{Label: "b", CurvesSet: true, Curves: []caddyfile.Curve{caddyfile.CurveX25519MLKEM768, caddyfile.CurveSecp384r1}, MinProtocol: caddyfile.ProtocolTLS13},
+		{Label: "c", CurvesSet: true, Curves: []caddyfile.Curve{caddyfile.CurveX25519}},
+		{Label: "d", CurvesSet: true, Curves: []caddyfile.Curve{caddyfile.CurveSecp384r1}},
+	}
+	policies := []caddyfile.Site{
+		{Label: "a"}, {Label: "b", KeyType: caddyfile.KeyTypeP384}, {Label: "c", KeyType: caddyfile.KeyTypeEd25519}, {Label: "d", KeyType: caddyfile.KeyTypeRSA2048},
+	}
+	out = append(out, caddychecks.TLS(caddyfile.Config{Sites: sites, KeyTypePolicies: policies})...)
+	var keys []gnupg.Key
+	for _, c := range []gnupg.Class{
+		gnupg.ClassMLKEM1024, gnupg.ClassMLKEM768, gnupg.ClassMLDSA87, gnupg.ClassMLDSA65Or44, gnupg.ClassUnknown,
+		gnupg.ClassRSA3072Plus, gnupg.ClassRSABelow3072, gnupg.ClassP384, gnupg.ClassP521, gnupg.ClassCurve25519,
+		gnupg.ClassP256, gnupg.ClassDSAOrElgamal,
+	} {
+		keys = append(keys, gnupg.Key{Type: gnupg.RecordSubkey, Class: c, NoExpiry: c == gnupg.ClassP256})
+	}
+	return append(out, gnupgchecks.Keys(gnupg.Listing{Keys: keys})...)
 }

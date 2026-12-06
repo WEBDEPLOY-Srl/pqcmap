@@ -17,14 +17,16 @@ var requiredCheckSections = []string{"What it checks", "How it checks it", "Why 
 type serverSoftware string
 
 const (
-	serverCaddy    serverSoftware = "Caddy"
-	serverNginx    serverSoftware = "nginx"
-	serverHAProxy  serverSoftware = "HAProxy"
-	serverPostfix  serverSoftware = "Postfix"
-	serverDovecot  serverSoftware = "Dovecot"
-	serverStalwart serverSoftware = "Stalwart"
-	serverOpenSSH  serverSoftware = "OpenSSH"
-	serverGo       serverSoftware = "Go servers"
+	serverCaddy     serverSoftware = "Caddy"
+	serverNginx     serverSoftware = "nginx"
+	serverHAProxy   serverSoftware = "HAProxy"
+	serverPostfix   serverSoftware = "Postfix"
+	serverDovecot   serverSoftware = "Dovecot"
+	serverStalwart  serverSoftware = "Stalwart"
+	serverOpenSSH   serverSoftware = "OpenSSH"
+	serverGo        serverSoftware = "Go servers"
+	serverWireGuard serverSoftware = "WireGuard"
+	serverGnuPG     serverSoftware = "GnuPG"
 )
 
 var requiredSoftwareSections = map[catalog.CheckID][]string{
@@ -35,6 +37,10 @@ var requiredSoftwareSections = map[catalog.CheckID][]string{
 	catalog.CheckTLSGroups:       {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverStalwart), string(serverPostfix), string(serverDovecot), string(serverGo)},
 	catalog.CheckTLSVersions:     {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverPostfix), string(serverDovecot), string(serverStalwart)},
 	catalog.CheckSTARTTLSOffered: {string(serverPostfix), string(serverDovecot), string(serverStalwart)},
+	catalog.CheckSSHDConfig:      {string(serverOpenSSH)},
+	catalog.CheckWireGuardPSK:    {string(serverWireGuard)},
+	catalog.CheckCaddyTLS:        {string(serverCaddy)},
+	catalog.CheckGnuPGKeys:       {string(serverGnuPG)},
 }
 
 func TestCatalogDocsConsistent(t *testing.T) {

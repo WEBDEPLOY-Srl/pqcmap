@@ -811,6 +811,405 @@
       ]
     },
     {
+      "id": "caddyfile",
+      "detection": {
+        "scheme": "audit:caddyfile",
+        "ports": [
+          {
+            "port": 2019,
+            "proto": "tcp",
+            "hint": "caddy-admin"
+          }
+        ],
+        "banners": null,
+        "tls": false,
+        "starttls": "",
+        "configFiles": [
+          "/etc/caddy/Caddyfile",
+          "/etc/caddy/conf.d/*",
+          "/etc/caddy/*.json"
+        ],
+        "rootOnly": [
+          "/var/lib/caddy/.config/caddy/autosave.json"
+        ],
+        "roots": [
+          "/etc/caddy",
+          "/var/lib/caddy"
+        ],
+        "packages": [
+          "caddy"
+        ],
+        "binaries": [
+          "caddy"
+        ]
+      },
+      "name": "Caddy configuration",
+      "kind": "local",
+      "checks": [
+        {
+          "id": "caddy.tls",
+          "title": "Caddy TLS configuration",
+          "advisory": [
+            1,
+            2,
+            3,
+            5
+          ],
+          "reasons": [
+            {
+              "code": "caddy.tls.curves_unset",
+              "summary": "No curves set; the default list accepts X25519 and P-256 alone",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-5"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 2: remove weaker curves; the default list accepts X25519 and P-256 alone"
+              }
+            },
+            {
+              "code": "caddy.tls.curves_hybrid_p384_only",
+              "summary": "x25519mlkem768 listed with no classical curve weaker than P-384",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "advisory-2"
+              },
+              "notes": {
+                "cnsa": "CNSA 2.0 specifies ML-KEM-1024; x25519mlkem768 uses ML-KEM-768"
+              }
+            },
+            {
+              "code": "caddy.tls.curves_include_weak",
+              "summary": "x25519 or secp256r1 listed in curves",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 2: remove weaker curves; X25519 and P-256 are not CNSA-approved"
+              }
+            },
+            {
+              "code": "caddy.tls.curves_no_hybrid",
+              "summary": "curves set without x25519mlkem768",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "caddy.tls.key_type_default",
+              "summary": "Certificates use the default P-256 key type",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags curves other than P-384/P-521, including P-256"
+              }
+            },
+            {
+              "code": "caddy.tls.key_type_p384_or_rsa4096",
+              "summary": "Certificates use P-384 or RSA-4096 keys",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 permits P-384 and RSA-4096 keys; CNSA 2.0 specifies ML-DSA-87"
+              }
+            },
+            {
+              "code": "caddy.tls.key_type_ed25519",
+              "summary": "Certificates use Ed25519 keys",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags EdDSA, including Ed25519"
+              }
+            },
+            {
+              "code": "caddy.tls.key_type_rsa2048",
+              "summary": "Certificates use RSA-2048 keys",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "advisory-3"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies a 3072-bit RSA minimum; this key is smaller"
+              }
+            },
+            {
+              "code": "caddy.tls.protocols_allow_tls12",
+              "summary": "TLS 1.2 allowed",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "caddy.tls.protocols_tls13_only",
+              "summary": "TLS 1.3 only",
+              "outcomes": {
+                "cnsa": "pass",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gnupg-keyring",
+      "detection": {
+        "scheme": "audit:gnupg-keyring",
+        "ports": null,
+        "banners": null,
+        "tls": false,
+        "starttls": "",
+        "configFiles": null,
+        "rootOnly": null,
+        "roots": null,
+        "packages": [
+          "gnupg"
+        ],
+        "binaries": [
+          "gpg"
+        ]
+      },
+      "name": "GnuPG keyring",
+      "kind": "local",
+      "checks": [
+        {
+          "id": "gnupg.keys",
+          "title": "GnuPG key algorithms",
+          "advisory": [
+            1,
+            3,
+            4
+          ],
+          "reasons": [
+            {
+              "code": "gnupg.keys.pq_composite_mlkem1024",
+              "summary": "Encryption composite with ML-KEM-1024",
+              "outcomes": {
+                "cnsa": "pass",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "cnsa-2.0"
+              }
+            },
+            {
+              "code": "gnupg.keys.pq_composite_mlkem768",
+              "summary": "Encryption composite with ML-KEM-768",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              },
+              "notes": {
+                "cnsa": "CNSA 2.0 specifies ML-KEM-1024; this composite uses ML-KEM-768"
+              }
+            },
+            {
+              "code": "gnupg.keys.pq_composite_mldsa87",
+              "summary": "Signing composite with ML-DSA-87",
+              "outcomes": {
+                "cnsa": "pass",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "cnsa-2.0"
+              }
+            },
+            {
+              "code": "gnupg.keys.pq_composite_mldsa65_or_44",
+              "summary": "Signing composite with ML-DSA-65 or ML-DSA-44",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              },
+              "notes": {
+                "cnsa": "CNSA 2.0 specifies ML-DSA-87; this composite uses ML-DSA-65 or ML-DSA-44"
+              }
+            },
+            {
+              "code": "gnupg.keys.pq_composite_unknown",
+              "summary": "Algorithm or composite the mapping does not know",
+              "outcomes": {
+                "cnsa": "error",
+                "pragmatic": "error"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "gnupg.keys.rsa_3072_or_more",
+              "summary": "RSA key with at least 3072 bits",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 permits RSA at 3072 bits; CNSA 2.0 specifies ML-KEM-1024 and ML-DSA-87"
+              }
+            },
+            {
+              "code": "gnupg.keys.rsa_below_3072",
+              "summary": "RSA key below 3072 bits",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "advisory-3"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies a 3072-bit RSA minimum; this key is smaller"
+              }
+            },
+            {
+              "code": "gnupg.keys.p384",
+              "summary": "ECC key on NIST P-384",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-KEM-1024 and ML-DSA-87"
+              }
+            },
+            {
+              "code": "gnupg.keys.p521",
+              "summary": "ECC key on NIST P-521",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only"
+              }
+            },
+            {
+              "code": "gnupg.keys.curve25519",
+              "summary": "Ed25519 or Curve25519 key",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags curves other than P-384/P-521, including Ed25519 and Curve25519"
+              }
+            },
+            {
+              "code": "gnupg.keys.p256",
+              "summary": "ECC key on NIST P-256",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags curves other than P-384/P-521, including P-256"
+              }
+            },
+            {
+              "code": "gnupg.keys.dsa_or_elgamal",
+              "summary": "DSA or Elgamal key",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "gnupg.keys.no_expiry",
+              "summary": "Key has no expiry date",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "imap-starttls",
       "detection": {
         "scheme": "imap",
@@ -1076,6 +1475,221 @@
             }
           ]
         },
+        {
+          "id": "tls.certificate",
+          "title": "TLS certificate keys",
+          "advisory": [
+            3,
+            4
+          ],
+          "reasons": [
+            {
+              "code": "tls.certificate.key_mldsa_87",
+              "summary": "Leaf uses ML-DSA-87",
+              "outcomes": {
+                "cnsa": "pass",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "cnsa-2.0"
+              }
+            },
+            {
+              "code": "tls.certificate.key_mldsa_44_or_65",
+              "summary": "Leaf uses ML-DSA-44 or ML-DSA-65",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              },
+              "notes": {
+                "cnsa": "CNSA 2.0 requires ML-DSA-87"
+              }
+            },
+            {
+              "code": "tls.certificate.key_rsa_3072_or_more",
+              "summary": "Leaf uses RSA with at least 3072 bits",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 permits RSA at 3072 bits; CNSA 2.0 specifies ML-DSA-87"
+              }
+            },
+            {
+              "code": "tls.certificate.key_p384",
+              "summary": "Leaf uses ECDSA P-384",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-DSA-87"
+              }
+            },
+            {
+              "code": "tls.certificate.key_p521",
+              "summary": "Leaf uses ECDSA P-521",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only"
+              }
+            },
+            {
+              "code": "tls.certificate.key_p256",
+              "summary": "Leaf uses ECDSA P-256",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags curves other than P-384/P-521, including P-256"
+              }
+            },
+            {
+              "code": "tls.certificate.key_other_ecdsa",
+              "summary": "Leaf uses an ECDSA curve other than P-256, P-384, or P-521",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              }
+            },
+            {
+              "code": "tls.certificate.key_ed25519",
+              "summary": "Leaf uses Ed25519",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags EdDSA, including Ed25519"
+              }
+            },
+            {
+              "code": "tls.certificate.key_dsa",
+              "summary": "Leaf uses DSA",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "tls.certificate.key_rsa_2048_to_3071",
+              "summary": "Leaf uses RSA with 2048 through 3071 bits",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "advisory-3"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies a 3072-bit RSA minimum; this key is smaller"
+              }
+            },
+            {
+              "code": "tls.certificate.key_rsa_below_2048",
+              "summary": "Leaf uses RSA below 2048 bits",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "tls.certificate.signature_sha1",
+              "summary": "Leaf signature uses SHA-1",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "tls.certificate.signature_md5",
+              "summary": "Leaf signature uses MD5",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "tls.certificate.chain_below_leaf",
+              "summary": "Certificate chain key weaker than leaf",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jwks-file",
+      "detection": {
+        "scheme": "audit:jwks-file",
+        "ports": null,
+        "banners": null,
+        "tls": false,
+        "starttls": "",
+        "configFiles": null,
+        "rootOnly": null,
+        "roots": null,
+        "packages": null,
+        "binaries": null
+      },
+      "name": "JWKS file",
+      "kind": "local",
+      "checks": [
         {
           "id": "tls.certificate",
           "title": "TLS certificate keys",
@@ -1548,6 +2162,667 @@
             }
           ]
         },
+        {
+          "id": "tls.certificate",
+          "title": "TLS certificate keys",
+          "advisory": [
+            3,
+            4
+          ],
+          "reasons": [
+            {
+              "code": "tls.certificate.key_mldsa_87",
+              "summary": "Leaf uses ML-DSA-87",
+              "outcomes": {
+                "cnsa": "pass",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "cnsa-2.0"
+              }
+            },
+            {
+              "code": "tls.certificate.key_mldsa_44_or_65",
+              "summary": "Leaf uses ML-DSA-44 or ML-DSA-65",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              },
+              "notes": {
+                "cnsa": "CNSA 2.0 requires ML-DSA-87"
+              }
+            },
+            {
+              "code": "tls.certificate.key_rsa_3072_or_more",
+              "summary": "Leaf uses RSA with at least 3072 bits",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 permits RSA at 3072 bits; CNSA 2.0 specifies ML-DSA-87"
+              }
+            },
+            {
+              "code": "tls.certificate.key_p384",
+              "summary": "Leaf uses ECDSA P-384",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-DSA-87"
+              }
+            },
+            {
+              "code": "tls.certificate.key_p521",
+              "summary": "Leaf uses ECDSA P-521",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only"
+              }
+            },
+            {
+              "code": "tls.certificate.key_p256",
+              "summary": "Leaf uses ECDSA P-256",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags curves other than P-384/P-521, including P-256"
+              }
+            },
+            {
+              "code": "tls.certificate.key_other_ecdsa",
+              "summary": "Leaf uses an ECDSA curve other than P-256, P-384, or P-521",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              }
+            },
+            {
+              "code": "tls.certificate.key_ed25519",
+              "summary": "Leaf uses Ed25519",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags EdDSA, including Ed25519"
+              }
+            },
+            {
+              "code": "tls.certificate.key_dsa",
+              "summary": "Leaf uses DSA",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "tls.certificate.key_rsa_2048_to_3071",
+              "summary": "Leaf uses RSA with 2048 through 3071 bits",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "advisory-3"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies a 3072-bit RSA minimum; this key is smaller"
+              }
+            },
+            {
+              "code": "tls.certificate.key_rsa_below_2048",
+              "summary": "Leaf uses RSA below 2048 bits",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "tls.certificate.signature_sha1",
+              "summary": "Leaf signature uses SHA-1",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "tls.certificate.signature_md5",
+              "summary": "Leaf signature uses MD5",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "tls.certificate.chain_below_leaf",
+              "summary": "Certificate chain key weaker than leaf",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sshd-config",
+      "detection": {
+        "scheme": "audit:sshd-config",
+        "ports": null,
+        "banners": null,
+        "tls": false,
+        "starttls": "",
+        "configFiles": [
+          "/etc/ssh/sshd_config",
+          "/etc/ssh/sshd_config.d/*.conf",
+          "/etc/ssh/ssh_host_*_key.pub"
+        ],
+        "rootOnly": null,
+        "roots": [
+          "/etc/ssh",
+          "/usr/lib/systemd/sshd_config.d",
+          "/etc/crypto-policies/back-ends",
+          "/usr/share/crypto-policies"
+        ],
+        "packages": [
+          "openssh-server",
+          "openssh"
+        ],
+        "binaries": [
+          "sshd"
+        ]
+      },
+      "name": "OpenSSH server configuration",
+      "kind": "local",
+      "checks": [
+        {
+          "id": "sshd.config",
+          "title": "OpenSSH server configuration evidence",
+          "advisory": [
+            1,
+            2,
+            6
+          ],
+          "reasons": [
+            {
+              "code": "sshd.config.explicit_lists",
+              "summary": "KexAlgorithms or HostKeyAlgorithms is set in the configuration files",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "sshd.config.defaults_assumed",
+              "summary": "Algorithm lists derived from the OpenSSH defaults for the detected version",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "sshd.config.effective_from_sshd_t",
+              "summary": "Effective algorithm lists read from sshd -T",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "sshd.config.unparsed_directive",
+              "summary": "A configuration directive could not be interpreted",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            }
+          ]
+        },
+        {
+          "id": "ssh.kex",
+          "title": "SSH key exchange algorithms",
+          "advisory": [
+            1,
+            2,
+            6
+          ],
+          "reasons": [
+            {
+              "code": "ssh.kex.mlkem_hybrid_offered",
+              "summary": "ML-KEM hybrid key exchange offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              },
+              "notes": {
+                "cnsa": "CNSA 2.0 specifies ML-KEM-1024; offered hybrid uses ML-KEM-768"
+              }
+            },
+            {
+              "code": "ssh.kex.mlkem1024_p384_offered",
+              "summary": "ML-KEM-1024/P-384 key exchange offered",
+              "outcomes": {
+                "cnsa": "pass",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "cnsa-2.0"
+              }
+            },
+            {
+              "code": "ssh.kex.sntrup_only_pq_offered",
+              "summary": "sntrup is the only post-quantum key exchange offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "local-policy"
+              },
+              "notes": {
+                "cnsa": "CNSA 2.0 specifies ML-KEM-1024; sntrup is not a CNSA 2.0 algorithm"
+              }
+            },
+            {
+              "code": "ssh.kex.no_pq_kex_offered",
+              "summary": "No post-quantum key exchange offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "ssh.kex.weak_curve_kex_offered",
+              "summary": "Curves flagged by the advisory offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags curves other than P-384/P-521"
+              }
+            },
+            {
+              "code": "ssh.kex.ecdh_p384_offered",
+              "summary": "ECDH P-384 offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-KEM-1024"
+              }
+            },
+            {
+              "code": "ssh.kex.ecdh_p521_offered",
+              "summary": "ECDH P-521 offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only"
+              }
+            },
+            {
+              "code": "ssh.kex.ffdh_3072_or_more_offered",
+              "summary": "Finite-field DH with 3072 or more bits offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 permits 3072-bit DH; CNSA 2.0 specifies ML-KEM-1024"
+              }
+            },
+            {
+              "code": "ssh.kex.dh_gex_offered",
+              "summary": "DH group exchange offered; modulus not observed",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "local-policy",
+                "pragmatic": "local-policy"
+              },
+              "notes": {
+                "cnsa": "Local policy: cannot confirm CNSA 1.0 3072-bit DH minimum"
+              }
+            },
+            {
+              "code": "ssh.kex.weak_kex_offered",
+              "summary": "Weak or SHA-1 key exchange offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ssh.hostkeys",
+          "title": "SSH host key algorithms",
+          "advisory": [
+            3,
+            4
+          ],
+          "reasons": [
+            {
+              "code": "ssh.hostkeys.mldsa_hybrid_offered",
+              "summary": "ML-DSA hybrid host key offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              },
+              "notes": {
+                "cnsa": "CNSA 2.0 specifies ML-DSA-87; offered hybrid uses ML-DSA-44"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.no_pq_hostkey_offered",
+              "summary": "No post-quantum host key offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              },
+              "notes": {
+                "cnsa": "CNSA 2.0 requires ML-DSA-87"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.ecdsa_p256_offered",
+              "summary": "ECDSA P-256 host key offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags P-256 host keys"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.ecdsa_p384_offered",
+              "summary": "ECDSA P-384 host key offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-DSA-87"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.ecdsa_p521_offered",
+              "summary": "ECDSA P-521 host key offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.ed25519_offered",
+              "summary": "Ed25519 host key offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags EdDSA host keys, including Ed25519"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.rsa_offered",
+              "summary": "RSA host key offered; size unobserved",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "ssh.hostkeys.dsa_offered",
+              "summary": "DSA host key offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wireguard-config",
+      "detection": {
+        "scheme": "audit:wireguard-config",
+        "ports": [
+          {
+            "port": 51820,
+            "proto": "udp",
+            "hint": "wireguard"
+          }
+        ],
+        "banners": null,
+        "tls": false,
+        "starttls": "",
+        "configFiles": null,
+        "rootOnly": [
+          "/etc/wireguard/*.conf"
+        ],
+        "roots": [
+          "/etc/wireguard"
+        ],
+        "packages": [
+          "wireguard-tools"
+        ],
+        "binaries": [
+          "wg",
+          "wg-quick"
+        ]
+      },
+      "name": "WireGuard configuration",
+      "kind": "local",
+      "checks": [
+        {
+          "id": "wireguard.psk",
+          "title": "WireGuard preshared keys",
+          "advisory": [
+            2,
+            6
+          ],
+          "reasons": [
+            {
+              "code": "wireguard.psk.all_peers_present",
+              "summary": "PresharedKey configured on every peer (mitigation; strength and runtime use not verified)",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "local-policy",
+                "pragmatic": "local-policy"
+              },
+              "notes": {
+                "cnsa": "Local policy: X25519 is flagged by advisory action 1; a PSK is not a CNSA mechanism"
+              }
+            },
+            {
+              "code": "wireguard.psk.missing_on_peers",
+              "summary": "One or more peers have no PresharedKey",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "local-policy",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "wireguard.psk.no_peers",
+              "summary": "No peer sections found",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "x509-file",
+      "detection": {
+        "scheme": "audit:x509-file",
+        "ports": null,
+        "banners": null,
+        "tls": false,
+        "starttls": "",
+        "configFiles": null,
+        "rootOnly": [
+          "/etc/letsencrypt/live/*/cert.pem",
+          "/etc/ssl/private/*",
+          "/var/lib/caddy/.local/share/caddy/certificates/*/*/*.crt"
+        ],
+        "roots": [
+          "/etc/letsencrypt",
+          "/etc/ssl",
+          "/etc/nginx",
+          "/etc/caddy",
+          "/var/lib/caddy",
+          "/etc/ssh",
+          "/etc/postfix",
+          "/etc/dovecot"
+        ],
+        "packages": null,
+        "binaries": null
+      },
+      "name": "X.509 certificate file",
+      "kind": "local",
+      "checks": [
         {
           "id": "tls.certificate",
           "title": "TLS certificate keys",

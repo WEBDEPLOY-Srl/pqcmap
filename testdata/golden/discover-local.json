@@ -105,6 +105,11 @@
     },
     "files": [
       {
+        "path": "/etc/caddy/Caddyfile",
+        "tool": "caddyfile",
+        "readable": true
+      },
+      {
         "path": "/etc/ssl/certs/web.pem",
         "tool": "x509-file",
         "readable": true
@@ -171,6 +176,14 @@
       },
       {
         "source": "nginx",
+        "reason": "not_present"
+      },
+      {
+        "source": "sshd-config",
+        "reason": "not_present"
+      },
+      {
+        "source": "ssh-hostkeys-pub",
         "reason": "not_present"
       },
       {
