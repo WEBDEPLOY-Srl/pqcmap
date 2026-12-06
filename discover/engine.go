@@ -1,0 +1,841 @@
+// SPDX-License-Identifier: Apache-2.0
+package discover
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"net/netip"
+	"runtime"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/discover/names"
+	"github.com/WEBDEPLOY-Srl/pqgrade/discover/software"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+)
+
+// Defaults of the engine caps.
+const (
+	DefaultMaxNames   = 20
+	DefaultMaxTargets = 256
+	maxFiles          = 500
+	maxSocketTargets  = 20
+	defaultWorkers    = 8
+)
+
+// DefaultSkipPorts are inventoried but not connected to unless --sniff-all
+// is given (decision 3): databases and monitoring agents log protocol errors
+// on a ClientHello for no gain.
+var DefaultSkipPorts = []int{5432, 3306, 6379, 11211, 27017, 9090, 9100, 3100, 12345}
+
+// portHints label well-known ports that no catalog tool declares. A hint is
+// a label only and never identifies a service.
+var (
+	tcpPortHints = map[int]string{
+		25: string(catalog.SchemeSMTP), 110: string(report.IdentifiedPOP3), 143: string(catalog.SchemeIMAP), 587: "submission",
+		2019: "caddy-admin", 3100: "loki", 3306: "mysql", 5432: "postgresql", 6379: "redis", 9090: "prometheus",
+		9100: "node-exporter", 11211: "memcached", 12345: "alloy", 27017: "mongodb",
+	}
+	udpPortHints = map[int]string{
+		53: string(catalog.TransportDNS), 443: "quic", 500: string(catalog.ProtocolIPsecIKE), 1194: string(catalog.ProtocolOpenVPN),
+		4500: string(catalog.ProtocolIPsecIKE), 51820: "wireguard",
+	}
+)
+
+const wireGuardPort = 51820
+
+// Options configure one discovery run.
+type Options struct {
+	Privilege Privilege
+	Files     FileAccess
+	// Sockets lists the host's listening sockets; nil means ProcSockets.
+	Sockets func(proc string) ([]RawSocket, []report.Unchecked, error)
+	// Sniffer identifies local services; nil disables identification.
+	Sniffer *Sniffer
+	// NewSniffer returns the sniffer for one remote host (--from-nmap).
+	NewSniffer func() *Sniffer
+	Workers    int
+	Names      []names.Name
+	SniffAll   bool
+	SkipPorts  []int
+	MaxNames   int
+	MaxTargets int
+	AllowRoots []string
+	Tools      []catalog.Tool
+	// Schemes are the target schemes with a registered scanner.
+	Schemes  map[catalog.Scheme]bool
+	Hostname string
+}
+
+// Candidate is one target the caller turns into a scan target.
+type Candidate struct {
+	ID     string
+	Scheme catalog.Scheme
+	SNI    string
+	Dial   string
+	Path   string
+	Tool   catalog.ToolID
+	Source report.TargetSource
+	Host   *string
+}
+
+// Result is the outcome of one discovery run.
+type Result struct {
+	Privilege  report.Privilege
+	Inventory  *report.Inventory
+	Unchecked  []report.Unchecked
+	Coverage   report.Coverage
+	Candidates []Candidate
+	Notices    []string
+}
+
+// ParseNameFlag parses a --name value: a DNS name with an optional port.
+func ParseNameFlag(raw string) (names.Name, error) {
+	host, port, explicit := raw, names.HTTPSPort, false
+	if h, p, err := net.SplitHostPort(raw); err == nil {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 1 || n > 65535 {
+			return names.Name{}, fmt.Errorf("invalid --name %q: port must be in 1..65535", raw)
+		}
+		host, port, explicit = h, n, true
+	}
+	clean, ok := names.Clean(host)
+	if !ok {
+		return names.Name{}, fmt.Errorf("invalid --name %q: not a DNS name", raw)
+	}
+	if port == CaddyAdminPort {
+		return names.Name{}, fmt.Errorf("port 2019 (Caddy admin API) is never probed")
+	}
+	return names.Name{Name: clean, Port: port, Source: report.NameSourceFlag, Explicit: explicit}, nil
+}
+
+// TargetID renders a network target id as parseTarget does.
+func TargetID(scheme catalog.Scheme, host string, port int) string {
+	return fmt.Sprintf("%s://%s", scheme, net.JoinHostPort(host, strconv.Itoa(port)))
+}
+
+// AuditTargetID renders a local audit target id: audit://<tool><path>.
+func AuditTargetID(tool catalog.ToolID, path string) string {
+	return strings.TrimSuffix(string(catalog.SchemeAuditPrefix), ":") + "://" + string(tool) + path
+}
+
+func (o *Options) defaults() {
+	if o.Privilege == nil {
+		o.Privilege = SystemPrivilege{}
+	}
+	if o.Files == nil {
+		o.Files = WalkAccess{}
+	}
+	if o.Sockets == nil {
+		o.Sockets = ProcSockets
+	}
+	if o.Workers < 1 {
+		o.Workers = defaultWorkers
+	}
+	if o.MaxNames < 1 {
+		o.MaxNames = DefaultMaxNames
+	}
+	if o.MaxTargets < 1 {
+		o.MaxTargets = DefaultMaxTargets
+	}
+}
+
+func (o *Options) skipped(port int) bool {
+	if o.SniffAll {
+		return false
+	}
+	for _, p := range DefaultSkipPorts {
+		if p == port {
+			return true
+		}
+	}
+	for _, p := range o.SkipPorts {
+		if p == port {
+			return true
+		}
+	}
+	return false
+}
+
+// nameSet keeps names per port in insertion order without duplicates.
+type nameSet struct {
+	byPort  map[int][]names.Name
+	sources []report.NameSource
+	all     map[string]bool
+}
+
+func newNameSet() *nameSet {
+	return &nameSet{byPort: map[int][]names.Name{}, all: map[string]bool{}}
+}
+
+func (s *nameSet) add(n names.Name) {
+	for _, have := range s.byPort[n.Port] {
+		if have.Name == n.Name {
+			return
+		}
+	}
+	s.byPort[n.Port] = append(s.byPort[n.Port], n)
+	s.all[n.Name] = true
+	for _, src := range s.sources {
+		if src == n.Source {
+			return
+		}
+	}
+	s.sources = append(s.sources, n.Source)
+}
+
+func (s *nameSet) inventory() report.Names {
+	order := []report.NameSource{report.NameSourceFlag, report.NameSourceCaddyfile, report.NameSourceCaddyJSON, report.NameSourceNginx, report.NameSourcePostfix, report.NameSourceCertificateSANs, report.NameSourceHostname}
+	out := report.Names{Count: len(s.all)}
+	for _, o := range order {
+		for _, src := range s.sources {
+			if src == o {
+				out.Sources = append(out.Sources, o)
+			}
+		}
+	}
+	return out
+}
+
+type sniffJob struct {
+	idx  int
+	dial string
+	sni  string
+	s    *Sniffer
+}
+
+// runSniffs identifies the jobs with a bounded worker pool; each sniffer
+// paces its own connections.
+func runSniffs(ctx context.Context, jobs []sniffJob, workers int) map[int]SniffResult {
+	out := make(map[int]SniffResult, len(jobs))
+	var mu sync.Mutex
+	ch := make(chan sniffJob)
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := range ch {
+				r := j.s.Sniff(ctx, j.dial, j.sni)
+				mu.Lock()
+				out[j.idx] = r
+				mu.Unlock()
+			}
+		}()
+	}
+	for _, j := range jobs {
+		ch <- j
+	}
+	close(ch)
+	wg.Wait()
+	return out
+}
+
+type socketKey struct {
+	proto report.SocketProto
+	addr  netip.Addr
+	port  int
+	netns string
+}
+
+func sortSockets(raw []RawSocket) []RawSocket {
+	seen := map[socketKey]bool{}
+	var out []RawSocket
+	for _, s := range raw {
+		k := socketKey{s.Proto, s.Addr, s.Port, s.NetNS}
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, s)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if (a.NetNS == NetNSHost) != (b.NetNS == NetNSHost) {
+			return a.NetNS == NetNSHost
+		}
+		if a.NetNS != b.NetNS {
+			return a.NetNS < b.NetNS
+		}
+		if a.Proto != b.Proto {
+			return a.Proto == report.SocketTCP
+		}
+		if a.Port != b.Port {
+			return a.Port < b.Port
+		}
+		if a.Addr.Is4() != b.Addr.Is4() {
+			return a.Addr.Is4()
+		}
+		return a.Addr.Less(b.Addr)
+	})
+	return out
+}
+
+func (o *Options) portHint(proto report.SocketProto, port int) *string {
+	for _, tool := range o.Tools {
+		for _, h := range tool.Detection.Ports {
+			if h.Port == port && string(h.Proto) == string(proto) && h.Hint != "" {
+				hint := sanitize.Remote([]byte(h.Hint), maxHint)
+				return &hint
+			}
+		}
+	}
+	table := tcpPortHints
+	if proto == report.SocketUDP {
+		table = udpPortHints
+	}
+	if h, ok := table[port]; ok {
+		return &h
+	}
+	return nil
+}
+
+// targetBuilder collects candidates without duplicate ids and remembers which
+// socket each belongs to.
+type targetBuilder struct {
+	list    []Candidate
+	ids     map[string]int
+	sockets map[string][]int
+}
+
+func newTargetBuilder() *targetBuilder {
+	return &targetBuilder{ids: map[string]int{}, sockets: map[string][]int{}}
+}
+
+func (b *targetBuilder) add(c Candidate, socket int) {
+	if socket >= 0 {
+		b.sockets[c.ID] = append(b.sockets[c.ID], socket)
+	}
+	if _, ok := b.ids[c.ID]; ok {
+		return
+	}
+	b.ids[c.ID] = len(b.list)
+	b.list = append(b.list, c)
+}
+
+// capTargets keeps the first max candidates and reports the rest.
+func (b *targetBuilder) capTargets(max int, log *runLog) []Candidate {
+	if len(b.list) <= max {
+		return b.list
+	}
+	network, audits := 0, 0
+	for _, c := range b.list[max:] {
+		if c.Path != "" {
+			audits++
+		} else {
+			network++
+		}
+	}
+	if network > 0 {
+		log.add(NewUnchecked(report.UncheckedKindSocket, "targets", report.UncheckedTruncated, omittedDetail(network)+"; raise --max-targets"))
+	}
+	if audits > 0 {
+		log.add(NewUnchecked(report.UncheckedKindFile, "targets", report.UncheckedTruncated, omittedDetail(audits)+"; raise --max-targets"))
+	}
+	return b.list[:max]
+}
+
+func unsupportedPlatform(opt Options) Result {
+	cov := &coverageBuilder{schemes: opt.Schemes}
+	for _, s := range localSources {
+		cov.skip(s, catalog.CoverageUnsupportedPlatform)
+	}
+	return Result{
+		Privilege: Tier(opt.Privilege),
+		Unchecked: []report.Unchecked{NewUnchecked(report.UncheckedKindPlatform, runtime.GOOS, report.UncheckedUnsupportedPlatform, "discovery reads /proc and uses the Linux path walk; use scan with explicit targets")},
+		Coverage:  cov.build(),
+	}
+}
+
+// Local discovers what the host itself listens on and which configuration
+// and package data it has, identifies TCP services and builds candidates.
+func Local(ctx context.Context, opt Options) Result {
+	opt.defaults()
+	if runtime.GOOS != "linux" {
+		return unsupportedPlatform(opt)
+	}
+	log := &runLog{}
+	isRoot := opt.Privilege.EUID() == 0
+	rec := &recorder{fa: opt.Files, extra: opt.AllowRoots, root: isRoot, log: log}
+	cov := &coverageBuilder{schemes: opt.Schemes}
+	proc := opt.Privilege.ProcRoot()
+	inv := &report.Inventory{Hostname: sanitize.Remote([]byte(opt.Hostname), maxName), Platform: runtime.GOOS + "/" + runtime.GOARCH}
+	var hostLabel *string
+	if inv.Hostname != "" {
+		h := inv.Hostname
+		hostLabel = &h
+	}
+
+	raw, notes, err := opt.Sockets(proc)
+	if err != nil {
+		log.notice("listening sockets: %v", err)
+	} else {
+		cov.examine(catalog.SourceProcNetTCP)
+		cov.examine(catalog.SourceProcNetUDP)
+	}
+	var socketNotes []report.Unchecked
+	socketNotes = append(socketNotes, notes...)
+	var processes map[uint64]string
+	if isRoot {
+		processes = ProcessMap(proc)
+		cov.examine(catalog.SourceProcessMap)
+		extra, nsNotes := NamespaceSockets(proc)
+		raw = append(raw, extra...)
+		socketNotes = append(socketNotes, nsNotes...)
+		cov.examine(catalog.SourceNetNS)
+	} else {
+		cov.skip(catalog.SourceProcessMap, catalog.CoverageRootRequired)
+		cov.skip(catalog.SourceNetNS, catalog.CoverageRootRequired)
+	}
+	sockets := sortSockets(raw)
+	if len(sockets) > MaxSockets {
+		socketNotes = append(socketNotes, NewUnchecked(report.UncheckedKindSocket, "sockets", report.UncheckedTruncated, omittedDetail(len(sockets)-MaxSockets)))
+		sockets = sockets[:MaxSockets]
+	}
+
+	ns := newNameSet()
+	for _, n := range opt.Names {
+		ns.add(n)
+	}
+	var nameNotes []report.Unchecked
+	addSource := func(src catalog.CoverageSource, res names.Result) {
+		cov.source(src, res.Read)
+		for _, n := range res.Names {
+			ns.add(n)
+		}
+		for _, w := range res.Wildcards {
+			nameNotes = append(nameNotes, NewUnchecked(report.UncheckedKindName, w, report.UncheckedTLSNameUnknown, "wildcard"))
+		}
+	}
+	addSource(catalog.SourceCaddyfile, names.Caddyfile(rec))
+	addSource(catalog.SourceCaddyJSON, names.CaddyJSON(rec, isRoot))
+	addSource(catalog.SourceNginx, names.Nginx(rec))
+	addSource(catalog.SourcePostfix, names.Postfix(rec))
+
+	tb := newTargetBuilder()
+	invSockets := make([]report.Socket, len(sockets))
+	var jobs []sniffJob
+	perSocket := make([][]report.Unchecked, len(sockets))
+	for i, s := range sockets {
+		sock := report.Socket{Proto: s.Proto, Bind: s.Addr.String(), Port: s.Port, Scope: Scope(s.Addr), UID: s.UID, NetNS: s.NetNS, Hint: opt.portHint(s.Proto, s.Port), Identified: report.IdentifiedUnknown}
+		if name, ok := processes[s.Inode]; ok && s.Inode != 0 {
+			n := name
+			sock.Process = &n
+		}
+		subject := SocketSubject(s.Proto, s.Addr, s.Port)
+		otherNS := s.NetNS != NetNSHost
+		switch {
+		case s.Proto == report.SocketUDP:
+			sock.Identified = report.IdentifiedSkipped
+			hint := ""
+			if sock.Hint != nil {
+				hint = *sock.Hint
+			}
+			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindUDP, subject, report.UncheckedUDPNotProbeable, hint))
+		case s.Port == CaddyAdminPort:
+			sock.Identified = report.IdentifiedExcluded
+			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, CaddyAdminDetail))
+		case opt.skipped(s.Port):
+			sock.Identified = report.IdentifiedSkipped
+			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, "on the skip list; pass --sniff-all to probe"))
+		case otherNS && (s.Addr.IsLoopback() || s.Addr.IsUnspecified()):
+			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedUnreachable, "bound in network namespace "+s.NetNS+"; not reachable from the host namespace"))
+		case opt.Sniffer == nil:
+		default:
+			sni := ""
+			if list := ns.byPort[s.Port]; len(list) > 0 && !otherNS {
+				sni = list[0].Name
+			}
+			jobs = append(jobs, sniffJob{idx: i, dial: DialAddress(s.Addr, s.Port), sni: sni, s: opt.Sniffer})
+		}
+		invSockets[i] = sock
+	}
+	results := map[int]SniffResult{}
+	if len(jobs) > 0 {
+		cov.examine(catalog.SourceSniffTCP)
+		results = runSniffs(ctx, jobs, opt.Workers)
+	} else if opt.Sniffer != nil {
+		cov.examine(catalog.SourceSniffTCP)
+	}
+
+	hostnameRead := false
+	hostnameTried := false
+	sansUsed := false
+	for i, s := range sockets {
+		r, ok := results[i]
+		if !ok {
+			continue
+		}
+		sock := &invSockets[i]
+		sock.Identified = r.Identified
+		sock.BannerPrefix = r.BannerPrefix
+		subject := SocketSubject(s.Proto, s.Addr, s.Port)
+		dial := DialAddress(s.Addr, s.Port)
+		dialHost, _, _ := net.SplitHostPort(dial)
+		switch r.Identified {
+		case report.IdentifiedTLS:
+			list := ns.byPort[s.Port]
+			if s.NetNS != NetNSHost {
+				// Names from the host's configuration do not describe another namespace.
+				list = names.FromSANs(r.SANs, s.Port)
+				if len(r.SANs) > 0 {
+					sansUsed = true
+				}
+			}
+			if len(list) == 0 && len(r.SANs) > 0 && s.NetNS == NetNSHost {
+				sansUsed = true
+				for _, n := range names.FromSANs(r.SANs, s.Port) {
+					ns.add(n)
+				}
+				list = ns.byPort[s.Port]
+			}
+			if len(list) == 0 && s.Port == names.HTTPSPort && s.NetNS == NetNSHost && !hostnameTried {
+				hostnameTried = true
+				hres := names.Hostname(rec)
+				hostnameRead = hres.Read
+				for _, n := range hres.Names {
+					ns.add(n)
+				}
+				list = ns.byPort[s.Port]
+			}
+			if len(list) == 0 {
+				detail := "pass --name"
+				if r.SNIRequired {
+					detail = "server requires SNI; pass --name"
+				}
+				perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedTLSNameUnknown, detail))
+				continue
+			}
+			if len(list) > opt.MaxNames {
+				perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindName, subject, report.UncheckedTruncated, omittedDetail(len(list)-opt.MaxNames)))
+				list = list[:opt.MaxNames]
+			}
+			for _, n := range list {
+				tb.add(Candidate{ID: TargetID(catalog.SchemeTLS, n.Name, s.Port), Scheme: catalog.SchemeTLS, SNI: n.Name, Dial: dial, Source: report.TargetSourceDiscovery, Host: hostLabel}, i)
+			}
+		case report.IdentifiedSSH:
+			tb.add(Candidate{ID: TargetID(catalog.SchemeSSH, localKeyHost(s, dialHost, opt.Hostname), s.Port), Scheme: catalog.SchemeSSH, Dial: dial, Source: report.TargetSourceDiscovery, Host: hostLabel}, i)
+		case report.IdentifiedSMTP, report.IdentifiedIMAP:
+			scheme := catalog.SchemeSMTP
+			if r.Identified == report.IdentifiedIMAP {
+				scheme = catalog.SchemeIMAP
+			}
+			if !opt.Schemes[scheme] {
+				perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, string(r.Identified)+"; no tool is registered for it"))
+				continue
+			}
+			name, sni := localKeyHost(s, dialHost, opt.Hostname), ""
+			if list := ns.byPort[s.Port]; len(list) > 0 {
+				name, sni = list[0].Name, list[0].Name
+			}
+			tb.add(Candidate{ID: TargetID(scheme, name, s.Port), Scheme: scheme, SNI: sni, Dial: dial, Source: report.TargetSourceDiscovery, Host: hostLabel}, i)
+		default:
+			if u, ok := r.Reason.Unchecked(); ok {
+				detail := r.Detail
+				if r.BannerPrefix != "" {
+					detail = joinDetail("banner "+r.BannerPrefix, detail)
+				}
+				perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, u, detail))
+			}
+		}
+	}
+	if sansUsed {
+		cov.examine(catalog.SourceCertificateSANs)
+	}
+	if hostnameTried {
+		cov.source(catalog.SourceHostname, hostnameRead)
+	}
+
+	files, audited := auditFiles(&opt, rec, cov, isRoot, tb, hostLabel)
+	inv.Files = files
+	if len(inv.Files) > maxFiles {
+		log.add(NewUnchecked(report.UncheckedKindFile, "files", report.UncheckedTruncated, omittedDetail(len(inv.Files)-maxFiles)))
+		inv.Files = inv.Files[:maxFiles]
+	}
+	if !isRoot {
+		for _, s := range rootOnlySources {
+			cov.skip(s, catalog.CoverageRootRequired)
+		}
+	}
+
+	inv.Software = inventorySoftware(&opt, rec, cov, log)
+
+	candidates := tb.capTargets(opt.MaxTargets, log)
+	kept := map[string]bool{}
+	for _, c := range candidates {
+		kept[c.ID] = true
+	}
+	for id, idxs := range tb.sockets {
+		if !kept[id] {
+			continue
+		}
+		for _, i := range idxs {
+			if len(invSockets[i].Targets) < maxSocketTargets {
+				invSockets[i].Targets = append(invSockets[i].Targets, id)
+			}
+		}
+	}
+	for i := range invSockets {
+		sort.Strings(invSockets[i].Targets)
+	}
+	inv.Sockets = invSockets
+	inv.Names = ns.inventory()
+
+	unchecked := append([]report.Unchecked{}, socketNotes...)
+	for i := range sockets {
+		for _, u := range perSocket[i] {
+			if audited[catalog.ToolWireGuardConfig] && u.Reason == report.UncheckedUDPNotProbeable && sockets[i].Port == wireGuardPort {
+				continue
+			}
+			unchecked = append(unchecked, u)
+		}
+	}
+	unchecked = append(unchecked, nameNotes...)
+	unchecked = append(unchecked, log.unchecked...)
+	return Result{
+		Privilege:  Tier(opt.Privilege),
+		Inventory:  inv,
+		Unchecked:  CapUnchecked(unchecked),
+		Coverage:   cov.build(),
+		Candidates: candidates,
+		Notices:    log.notices,
+	}
+}
+
+// localKeyHost names a non-TLS local target. Sockets of the host namespace
+// use the host's own name, so the IPv4 and IPv6 listeners of one daemon
+// become one target; sockets of other namespaces use their bound address.
+func localKeyHost(s RawSocket, dialHost, hostName string) string {
+	if s.NetNS != NetNSHost {
+		return dialHost
+	}
+	if clean, ok := names.Clean(hostName); ok {
+		return clean
+	}
+	return localhostName
+}
+
+const localhostName = "localhost"
+
+// auditFiles finds the configuration files of local audit tools, inventories
+// them and adds audit candidates for tools with a registered scanner.
+func auditFiles(opt *Options, rec *recorder, cov *coverageBuilder, isRoot bool, tb *targetBuilder, host *string) ([]report.File, map[catalog.ToolID]bool) {
+	var files []report.File
+	audited := map[catalog.ToolID]bool{}
+	for _, tool := range opt.Tools {
+		globs := append([]string{}, tool.Detection.ConfigFiles...)
+		if isRoot {
+			globs = append(globs, tool.Detection.RootOnly...)
+		} else {
+			for _, g := range tool.Detection.RootOnly {
+				if src, ok := sourceForGlob(tool.ID, g); ok {
+					cov.skip(src, catalog.CoverageRootRequired)
+				}
+			}
+		}
+		for _, g := range globs {
+			read := false
+			for _, m := range rec.Glob(g, tool.Detection.Roots) {
+				f, resolved := rec.open(m, tool.Detection.Roots)
+				readable := f != nil
+				if f != nil {
+					_ = f.Close()
+					read = true
+				}
+				file := report.File{Path: sanitize.Remote([]byte(m), maxPathBytes), Tool: tool.ID, Readable: readable}
+				if resolved != "" && resolved != m {
+					file.Resolved = sanitize.Remote([]byte(resolved), maxPathBytes)
+				}
+				files = append(files, file)
+				scheme := catalog.AuditScheme(tool.ID)
+				if readable && opt.Schemes[scheme] {
+					audited[tool.ID] = true
+					tb.add(Candidate{ID: AuditTargetID(tool.ID, m), Scheme: scheme, Dial: m, Path: m, Tool: tool.ID, Source: report.TargetSourceDiscovery, Host: host}, -1)
+				}
+			}
+			if src, ok := sourceForGlob(tool.ID, g); ok {
+				cov.source(src, read)
+			}
+		}
+	}
+	return files, audited
+}
+
+func inventorySoftware(opt *Options, rec *recorder, cov *coverageBuilder, log *runLog) []report.Software {
+	wanted := map[string]bool{}
+	var ordered []string
+	for _, tool := range opt.Tools {
+		for _, p := range tool.Detection.Packages {
+			if !wanted[p] {
+				wanted[p] = true
+				ordered = append(ordered, p)
+			}
+		}
+	}
+	dpkg, dpkgPresent, truncated := software.DPKG(rec, wanted)
+	pacman, pacmanPresent := software.Pacman(rec, ordered)
+	cov.source(catalog.SourceDPKG, dpkgPresent)
+	cov.source(catalog.SourcePacman, pacmanPresent)
+	if truncated {
+		log.add(NewUnchecked(report.UncheckedKindPackage, software.DPKGStatus, report.UncheckedTruncated, "larger than 64 MiB"))
+	}
+	if !dpkgPresent && !pacmanPresent {
+		log.add(NewUnchecked(report.UncheckedKindPackage, "package manager", report.UncheckedUnsupportedPackageManager, "no dpkg or pacman database found"))
+	}
+	out := append(dpkg, pacman...)
+	if len(out) > software.MaxPackages {
+		out = out[:software.MaxPackages]
+	}
+	return out
+}
+
+// RemoteInterval raises a --min-interval below the 1 s floor for remote
+// hosts; raised reports whether the operator's value was changed.
+func RemoteInterval(flag time.Duration) (interval time.Duration, raised bool) {
+	if flag < RemoteMinInterval {
+		return RemoteMinInterval, true
+	}
+	return flag, false
+}
+
+// Remote identifies the open TCP ports of an nmap file with pqgrade's own
+// sniff and builds candidates; it performs no local discovery.
+func Remote(ctx context.Context, scan *NmapScan, opt Options) Result {
+	opt.defaults()
+	cov := &coverageBuilder{schemes: opt.Schemes}
+	cov.examine(catalog.SourceNmapXML)
+	cov.examine(catalog.SourceSniffTCP)
+	cov.examine(catalog.SourceCertificateSANs)
+	for _, s := range localSources {
+		cov.skip(s, catalog.CoverageDisabledByFlag)
+	}
+	log := &runLog{}
+	type portRef struct {
+		host int
+		port NmapPort
+	}
+	var refs []portRef
+	var jobs []sniffJob
+	perPort := map[int][]report.Unchecked{}
+	for hi, h := range scan.Hosts {
+		s := opt.NewSniffer()
+		for _, p := range h.Ports {
+			idx := len(refs)
+			refs = append(refs, portRef{hi, p})
+			subject := SocketSubject(report.SocketTCP, h.Addr, p.Port)
+			switch {
+			case p.Port == CaddyAdminPort:
+				perPort[idx] = append(perPort[idx], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, CaddyAdminDetail))
+			case opt.skipped(p.Port):
+				perPort[idx] = append(perPort[idx], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, joinDetail("on the skip list; pass --sniff-all to probe", p.Hint)))
+			default:
+				sni := ""
+				if list := remoteNames(h, p.Port, opt.Names); len(list) > 0 {
+					sni = list[0]
+				}
+				jobs = append(jobs, sniffJob{idx: idx, dial: netip.AddrPortFrom(h.Addr, uint16(p.Port)).String(), sni: sni, s: s})
+			}
+		}
+	}
+	results := runSniffs(ctx, jobs, opt.Workers)
+	tb := newTargetBuilder()
+	for idx, ref := range refs {
+		r, ok := results[idx]
+		if !ok {
+			continue
+		}
+		h := scan.Hosts[ref.host]
+		port := ref.port.Port
+		subject := SocketSubject(report.SocketTCP, h.Addr, port)
+		dial := netip.AddrPortFrom(h.Addr, uint16(port)).String()
+		label := h.Label
+		host := &label
+		keyName := h.Addr.String()
+		if len(h.Names) > 0 {
+			keyName = h.Names[0]
+		}
+		switch r.Identified {
+		case report.IdentifiedTLS:
+			list := remoteNames(h, port, opt.Names)
+			if len(list) == 0 {
+				list = r.SANs
+			}
+			if len(list) == 0 {
+				detail := "pass --name"
+				if r.SNIRequired {
+					detail = "server requires SNI; pass --name"
+				}
+				perPort[idx] = append(perPort[idx], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedTLSNameUnknown, joinDetail(detail, ref.port.Hint)))
+				continue
+			}
+			if len(list) > opt.MaxNames {
+				perPort[idx] = append(perPort[idx], NewUnchecked(report.UncheckedKindName, subject, report.UncheckedTruncated, omittedDetail(len(list)-opt.MaxNames)))
+				list = list[:opt.MaxNames]
+			}
+			for _, n := range list {
+				tb.add(Candidate{ID: TargetID(catalog.SchemeTLS, n, port), Scheme: catalog.SchemeTLS, SNI: n, Dial: dial, Source: report.TargetSourceNmap, Host: host}, -1)
+			}
+		case report.IdentifiedSSH:
+			tb.add(Candidate{ID: TargetID(catalog.SchemeSSH, keyName, port), Scheme: catalog.SchemeSSH, Dial: dial, Source: report.TargetSourceNmap, Host: host}, -1)
+		case report.IdentifiedSMTP, report.IdentifiedIMAP:
+			scheme := catalog.SchemeSMTP
+			if r.Identified == report.IdentifiedIMAP {
+				scheme = catalog.SchemeIMAP
+			}
+			if !opt.Schemes[scheme] {
+				perPort[idx] = append(perPort[idx], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, joinDetail(string(r.Identified)+"; no tool is registered for it", ref.port.Hint)))
+				continue
+			}
+			sni := ""
+			if list := remoteNames(h, port, opt.Names); len(list) > 0 {
+				sni = list[0]
+			}
+			tb.add(Candidate{ID: TargetID(scheme, keyName, port), Scheme: scheme, SNI: sni, Dial: dial, Source: report.TargetSourceNmap, Host: host}, -1)
+		default:
+			if u, ok := r.Reason.Unchecked(); ok {
+				detail := r.Detail
+				if r.BannerPrefix != "" {
+					detail = joinDetail("banner "+r.BannerPrefix, detail)
+				}
+				perPort[idx] = append(perPort[idx], NewUnchecked(report.UncheckedKindSocket, subject, u, joinDetail(detail, ref.port.Hint)))
+			}
+		}
+	}
+	candidates := tb.capTargets(opt.MaxTargets, log)
+	unchecked := append([]report.Unchecked{}, scan.Unchecked...)
+	for idx := range refs {
+		unchecked = append(unchecked, perPort[idx]...)
+	}
+	unchecked = append(unchecked, log.unchecked...)
+	return Result{
+		Privilege:  Tier(opt.Privilege),
+		Unchecked:  CapUnchecked(unchecked),
+		Coverage:   cov.build(),
+		Candidates: candidates,
+		Notices:    log.notices,
+	}
+}
+
+// remoteNames are the SNI candidates for a remote port: the host's user
+// hostnames, then PTR names, then --name values for that port or without
+// a port.
+func remoteNames(h NmapHost, port int, flags []names.Name) []string {
+	out := append([]string{}, h.Names...)
+	for _, f := range flags {
+		if f.Port == port || !f.Explicit {
+			dup := false
+			for _, have := range out {
+				dup = dup || have == f.Name
+			}
+			if !dup {
+				out = append(out, f.Name)
+			}
+		}
+	}
+	return out
+}

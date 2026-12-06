@@ -1,0 +1,616 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//go:build linux
+
+package discover
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/netip"
+	"os"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/discover/names"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+)
+
+// redirectDialer records every address asked for and connects only to the
+// addresses its route function maps to a fake; everything else is refused
+// without touching the network.
+type redirectDialer struct {
+	mu    sync.Mutex
+	asked []string
+	route func(string) string
+}
+
+var errRefused = errors.New("refused by test dialer")
+
+func (d *redirectDialer) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	d.mu.Lock()
+	d.asked = append(d.asked, address)
+	d.mu.Unlock()
+	to := d.route(address)
+	if to == "" {
+		return nil, errRefused
+	}
+	var nd net.Dialer
+	return nd.DialContext(ctx, network, to)
+}
+
+func (d *redirectDialer) dialed(address string) int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	n := 0
+	for _, a := range d.asked {
+		if a == address {
+			n++
+		}
+	}
+	return n
+}
+
+// prefixAccess runs the real walk on a fixture tree mounted under base and
+// records every path the engine asked to open.
+type prefixAccess struct {
+	base   string
+	mu     sync.Mutex
+	opened []string
+	globs  []string
+}
+
+func (p *prefixAccess) prefixed(roots []string) []string {
+	out := make([]string, len(roots))
+	for i, r := range roots {
+		out[i] = p.base + r
+	}
+	return out
+}
+
+func (p *prefixAccess) Open(path string, roots []string) (*os.File, string, Reason, error) {
+	p.mu.Lock()
+	p.opened = append(p.opened, path)
+	p.mu.Unlock()
+	f, resolved, reason, err := OpenUnderRoots(p.base+path, p.prefixed(roots))
+	return f, strings.TrimPrefix(resolved, p.base), reason, err
+}
+
+func (p *prefixAccess) Glob(pattern string, roots []string) GlobResult {
+	p.mu.Lock()
+	p.globs = append(p.globs, pattern)
+	p.mu.Unlock()
+	res := Glob(p.base+pattern, p.prefixed(roots))
+	for i, m := range res.Matches {
+		res.Matches[i] = strings.TrimPrefix(m, p.base)
+	}
+	if res.Err != nil {
+		res.Err.Component = strings.TrimPrefix(res.Err.Component, p.base)
+	}
+	return res
+}
+
+func (p *prefixAccess) touched(prefix string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, s := range append(append([]string{}, p.opened...), p.globs...) {
+		if strings.HasPrefix(s, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func portOf(t *testing.T, addr string) int {
+	t.Helper()
+	_, p, err := net.SplitHostPort(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, _ := strconv.Atoi(p)
+	return n
+}
+
+func sshFake(t *testing.T) string {
+	return fakeServer(t, func(_ int, c net.Conn) {
+		_, _ = io.WriteString(c, "SSH-2.0-OpenSSH_10.2\r\n")
+		_ = c.SetDeadline(time.Now().Add(time.Second))
+		_, _ = io.Copy(io.Discard, c)
+	})
+}
+
+func garbageFake(t *testing.T) string {
+	return fakeServer(t, func(_ int, c net.Conn) { _, _ = io.WriteString(c, "?? hello\r\n") })
+}
+
+func loopback(port int) RawSocket {
+	return RawSocket{Proto: report.SocketTCP, Addr: netip.AddrFrom4([4]byte{127, 0, 0, 1}), Port: port, NetNS: NetNSHost}
+}
+
+func uncheckedSet(us []report.Unchecked) []string {
+	var out []string
+	for _, u := range us {
+		out = append(out, fmt.Sprintf("%s|%s|%s|%s", u.Kind, u.Subject, u.Reason, u.Detail))
+	}
+	sort.Strings(out)
+	return out
+}
+
+func candidateIDs(cs []Candidate) []string {
+	var out []string
+	for _, c := range cs {
+		out = append(out, c.ID)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func testSchemes() map[catalog.Scheme]bool {
+	return map[catalog.Scheme]bool{catalog.SchemeTLS: true, catalog.SchemeSSH: true}
+}
+
+var wireguardRootOnlyTool = catalog.Tool{ID: catalog.ToolWireGuardConfig, Kind: catalog.KindLocal, Detection: catalog.Detection{
+	RootOnly: []string{"/etc/wireguard/*.conf"}, Roots: []string{"/etc/wireguard"},
+}}
+
+func TestLocalDiscoveryNonRoot(t *testing.T) {
+	ssh := sshFake(t)
+	tlsAddr := tlsFake(t, "example.org", "www.example.org")
+	smtpRec := &lineRecorder{}
+	smtp := smtpFake(t, "220 mail.example.org ESMTP\r\n", "250 mail.example.org\r\n", smtpRec)
+	garbage := garbageFake(t)
+	pSSH, pTLS, pSMTP, pGarbage := portOf(t, ssh), portOf(t, tlsAddr), portOf(t, smtp), portOf(t, garbage)
+
+	base := fixture(t)
+	writeFile(t, base+"/etc/caddy/Caddyfile", fmt.Sprintf("www.example.org:%d {\n}\n*.wild.example.org {\n}\n", pTLS), 0o644)
+	writeFile(t, base+"/etc/wireguard/wg0.conf", "[Interface]\n", 0o600)
+	writeFile(t, base+"/etc/hostname", "testhost\n", 0o644)
+	fa := &prefixAccess{base: base}
+
+	any6 := RawSocket{Proto: report.SocketTCP, Addr: netip.IPv6Loopback(), Port: pSSH, NetNS: NetNSHost}
+	raw := []RawSocket{
+		loopback(pSSH), any6,
+		{Proto: report.SocketTCP, Addr: netip.IPv4Unspecified(), Port: pTLS, NetNS: NetNSHost},
+		loopback(pSMTP), loopback(pGarbage), loopback(2019), loopback(5432),
+		{Proto: report.SocketUDP, Addr: netip.IPv4Unspecified(), Port: 51820, NetNS: NetNSHost},
+		loopback(pSSH),
+	}
+	d := &redirectDialer{route: func(a string) string {
+		if a == netip.AddrPortFrom(netip.IPv6Loopback(), uint16(pSSH)).String() {
+			return ssh
+		}
+		if strings.HasPrefix(a, "127.0.0.1:") && a != "127.0.0.1:2019" && a != "127.0.0.1:5432" {
+			return a
+		}
+		return ""
+	}}
+	flag, err := ParseNameFlag("example.org:" + strconv.Itoa(pTLS))
+	if err != nil {
+		t.Fatal(err)
+	}
+	opt := Options{
+		Privilege: fakePrivilege{euid: 1000, proc: "/nonexistent"},
+		Files:     fa,
+		Sockets:   func(string) ([]RawSocket, []report.Unchecked, error) { return raw, nil, nil },
+		Sniffer:   &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
+		Names:     []names.Name{flag},
+		Tools:     append(append([]catalog.Tool{}, catalog.Default.Tools...), wireguardRootOnlyTool),
+		Schemes:   testSchemes(),
+		Hostname:  "testhost",
+	}
+	res := Local(context.Background(), opt)
+	if res.Privilege != report.PrivilegeDefault {
+		t.Fatalf("privilege %s", res.Privilege)
+	}
+	wantIDs := []string{
+		TargetID(catalog.SchemeSSH, "testhost", pSSH),
+		TargetID(catalog.SchemeTLS, "example.org", pTLS),
+		TargetID(catalog.SchemeTLS, "www.example.org", pTLS),
+	}
+	sort.Strings(wantIDs)
+	if got := candidateIDs(res.Candidates); fmt.Sprint(got) != fmt.Sprint(wantIDs) {
+		t.Fatalf("candidates %v\nwant %v", got, wantIDs)
+	}
+	for _, c := range res.Candidates {
+		if c.Source != report.TargetSourceDiscovery || c.Host == nil || *c.Host != "testhost" {
+			t.Fatalf("candidate %+v", c)
+		}
+		if c.Scheme == catalog.SchemeTLS && c.Dial != "127.0.0.1:"+strconv.Itoa(pTLS) {
+			t.Fatalf("tls dial %s", c.Dial)
+		}
+	}
+	want := []string{
+		fmt.Sprintf("socket|tcp 127.0.0.1:%d|no_tool|smtp; no tool is registered for it", pSMTP),
+		fmt.Sprintf("socket|tcp 127.0.0.1:%d|unknown_protocol|banner ?? hello", pGarbage),
+		"socket|tcp 127.0.0.1:2019|no_tool|" + CaddyAdminDetail,
+		"socket|tcp 127.0.0.1:5432|no_tool|on the skip list; pass --sniff-all to probe",
+		"udp|udp 0.0.0.0:51820|udp_not_probeable|wireguard",
+		"name|*.wild.example.org|tls_name_unknown|wildcard",
+		"package|package manager|unsupported_package_manager|no dpkg or pacman database found",
+	}
+	sort.Strings(want)
+	if got := uncheckedSet(res.Unchecked); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("unchecked\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if d.dialed("127.0.0.1:2019") != 0 || d.dialed("127.0.0.1:5432") != 0 {
+		t.Fatalf("dialed an excluded port: %v", d.asked)
+	}
+	waitLines(t, smtpRec, 2)
+	if lines := smtpRec.get(); len(lines) != 2 || lines[1] != "QUIT" {
+		t.Fatalf("smtp lines %q", lines)
+	}
+	inv := res.Inventory
+	if len(inv.Sockets) != 8 || inv.Hostname != "testhost" || inv.Names.Count != 2 || fmt.Sprint(inv.Names.Sources) != "[flag caddyfile]" {
+		t.Fatalf("inventory sockets=%d names=%+v", len(inv.Sockets), inv.Names)
+	}
+	ident := map[string]report.SocketIdentified{}
+	for _, s := range inv.Sockets {
+		ident[fmt.Sprintf("%s %s", s.Bind, strconv.Itoa(s.Port))] = s.Identified
+		if s.Port == pTLS && len(s.Targets) != 2 {
+			t.Fatalf("tls socket targets %v", s.Targets)
+		}
+		if s.Process != nil {
+			t.Fatal("process mapped in a non-root run")
+		}
+	}
+	if ident["127.0.0.1 2019"] != report.IdentifiedExcluded || ident["127.0.0.1 5432"] != report.IdentifiedSkipped || ident["0.0.0.0 51820"] != report.IdentifiedSkipped || ident["::1 "+strconv.Itoa(pSSH)] != report.IdentifiedSSH {
+		t.Fatalf("identified %v", ident)
+	}
+	if fa.touched("/etc/wireguard") {
+		t.Fatal("non-root run opened a RootOnly path")
+	}
+	skipped := map[catalog.CoverageSource]catalog.SkippedReason{}
+	for _, s := range res.Coverage.SourcesSkipped {
+		skipped[s.Source] = s.Reason
+	}
+	for _, s := range []catalog.CoverageSource{catalog.SourceProcessMap, catalog.SourceNetNS, catalog.SourceWireGuardConfig, catalog.SourceLetsEncrypt, catalog.SourceSSLPrivate, catalog.SourceCaddyData} {
+		if skipped[s] != catalog.CoverageRootRequired {
+			t.Fatalf("source %s skipped as %q", s, skipped[s])
+		}
+	}
+	if skipped[catalog.SourceNginx] != catalog.CoverageNotPresent || skipped[catalog.SourceDPKG] != catalog.CoverageNotPresent {
+		t.Fatalf("skipped %v", skipped)
+	}
+	if fmt.Sprint(res.Coverage.SourcesExamined) != "[proc-net-tcp proc-net-udp caddyfile sniff-tcp]" {
+		t.Fatalf("examined %v", res.Coverage.SourcesExamined)
+	}
+	if fmt.Sprint(res.Coverage.ProtocolsSupported) != "[tls ssh]" || len(res.Coverage.ProtocolsNotSupported) != len(catalog.CoverageRows) || len(res.Coverage.Notes) != 5 {
+		t.Fatalf("coverage %+v", res.Coverage)
+	}
+}
+
+func TestLocalSniffAllNeverLiftsCaddyAdmin(t *testing.T) {
+	d := &redirectDialer{route: func(string) string { return "" }}
+	opt := Options{
+		Privilege: fakePrivilege{euid: 1000},
+		Files:     &prefixAccess{base: fixture(t)},
+		Sockets: func(string) ([]RawSocket, []report.Unchecked, error) {
+			return []RawSocket{loopback(2019), loopback(5432)}, nil, nil
+		},
+		Sniffer:  &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
+		SniffAll: true,
+		Schemes:  testSchemes(),
+	}
+	res := Local(context.Background(), opt)
+	if d.dialed("127.0.0.1:2019") != 0 || d.dialed("127.0.0.1:5432") != 1 {
+		t.Fatalf("dialed %v", d.asked)
+	}
+	if len(res.Candidates) != 0 {
+		t.Fatalf("candidates %v", res.Candidates)
+	}
+}
+
+func manySockets(n, first int) []RawSocket {
+	out := make([]RawSocket, n)
+	for i := range out {
+		out[i] = loopback(first + i)
+	}
+	return out
+}
+
+func TestLocalTargetCap(t *testing.T) {
+	ssh := sshFake(t)
+	for _, tc := range []struct{ max, want int }{{0, 256}, {400, 300}} {
+		d := &redirectDialer{route: func(string) string { return ssh }}
+		res := Local(context.Background(), Options{
+			Privilege:  fakePrivilege{euid: 1000},
+			Files:      &prefixAccess{base: fixture(t)},
+			Sockets:    func(string) ([]RawSocket, []report.Unchecked, error) { return manySockets(300, 20000), nil, nil },
+			Sniffer:    &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
+			Schemes:    testSchemes(),
+			MaxTargets: tc.max,
+			Hostname:   "testhost",
+		})
+		if len(res.Candidates) != tc.want {
+			t.Fatalf("max %d: %d candidates", tc.max, len(res.Candidates))
+		}
+		capped := false
+		for _, u := range res.Unchecked {
+			capped = capped || (u.Reason == report.UncheckedTruncated && u.Detail == "omitted 44; raise --max-targets")
+		}
+		if capped != (tc.want == 256) {
+			t.Fatalf("max %d: truncated entry present=%v %v", tc.max, capped, uncheckedSet(res.Unchecked))
+		}
+	}
+}
+
+func TestLocalUncheckedOverflowMarker(t *testing.T) {
+	garbage := garbageFake(t)
+	d := &redirectDialer{route: func(string) string { return garbage }}
+	res := Local(context.Background(), Options{
+		Privilege: fakePrivilege{euid: 1000},
+		Files:     &prefixAccess{base: fixture(t)},
+		Sockets:   func(string) ([]RawSocket, []report.Unchecked, error) { return manySockets(600, 30000), nil, nil },
+		Sniffer:   &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
+		Schemes:   testSchemes(),
+	})
+	last := res.Unchecked[len(res.Unchecked)-1]
+	if len(res.Inventory.Sockets) != 500 || len(res.Unchecked) != MaxUnchecked || last.Kind != report.UncheckedKindUnchecked || last.Detail != "omitted 2" {
+		t.Fatalf("sockets=%d unchecked=%d last=%+v first=%+v", len(res.Inventory.Sockets), len(res.Unchecked), last, res.Unchecked[0])
+	}
+	if res.Unchecked[0].Detail != "omitted 100" || res.Unchecked[0].Kind != report.UncheckedKindSocket {
+		t.Fatalf("socket cap entry %+v", res.Unchecked[0])
+	}
+}
+
+func TestLocalSANNamesCapped(t *testing.T) {
+	var sans []string
+	for i := 0; i < 30; i++ {
+		sans = append(sans, fmt.Sprintf("s%02d.example.org", i))
+	}
+	tlsAddr := tlsFake(t, sans...)
+	port := portOf(t, tlsAddr)
+	d := &redirectDialer{route: func(a string) string { return a }}
+	res := Local(context.Background(), Options{
+		Privilege: fakePrivilege{euid: 1000},
+		Files:     &prefixAccess{base: fixture(t)},
+		Sockets:   func(string) ([]RawSocket, []report.Unchecked, error) { return []RawSocket{loopback(port)}, nil, nil },
+		Sniffer:   &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
+		Schemes:   testSchemes(),
+	})
+	if len(res.Candidates) != 20 || res.Candidates[0].ID != TargetID(catalog.SchemeTLS, "s00.example.org", port) {
+		t.Fatalf("candidates %d %v", len(res.Candidates), candidateIDs(res.Candidates))
+	}
+	want := fmt.Sprintf("name|tcp 127.0.0.1:%d|truncated|omitted 10", port)
+	if got := uncheckedSet(res.Unchecked); len(got) == 0 || !strings.Contains(strings.Join(got, "\n"), want) {
+		t.Fatalf("unchecked %v", got)
+	}
+	if res.Inventory.Names.Count != 30 || fmt.Sprint(res.Inventory.Names.Sources) != "[certificate-sans]" {
+		t.Fatalf("names %+v", res.Inventory.Names)
+	}
+}
+
+func TestLocalTLSWithoutNameAndOversizeConfig(t *testing.T) {
+	tlsAddr := fakeServer(t, func(_ int, c net.Conn) {
+		_ = c.SetDeadline(time.Now().Add(time.Second))
+		buf := make([]byte, 5)
+		if _, err := io.ReadFull(c, buf); err == nil {
+			_, _ = c.Write([]byte{0x15, 0x03, 0x03, 0x00, 0x02, 0x02, alertUnrecognizedName})
+		}
+	})
+	port := portOf(t, tlsAddr)
+	base := fixture(t)
+	writeFile(t, base+"/etc/caddy/Caddyfile", strings.Repeat("# filler\n", (2<<20)/9), 0o644)
+	d := &redirectDialer{route: func(a string) string { return a }}
+	res := Local(context.Background(), Options{
+		Privilege: fakePrivilege{euid: 1000},
+		Files:     &prefixAccess{base: base},
+		Sockets:   func(string) ([]RawSocket, []report.Unchecked, error) { return []RawSocket{loopback(port)}, nil, nil },
+		Sniffer:   &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
+		Schemes:   testSchemes(),
+	})
+	want := fmt.Sprintf("socket|tcp 127.0.0.1:%d|tls_name_unknown|server requires SNI; pass --name", port)
+	if got := strings.Join(uncheckedSet(res.Unchecked), "\n"); !strings.Contains(got, want) {
+		t.Fatalf("unchecked %s", got)
+	}
+	if len(res.Notices) != 1 || res.Notices[0] != "/etc/caddy/Caddyfile: parse_error: larger than 1 MiB" {
+		t.Fatalf("notices %q", res.Notices)
+	}
+}
+
+func TestLocalPermissionDeniedConfig(t *testing.T) {
+	skipIfRoot(t)
+	base := fixture(t)
+	writeFile(t, base+"/etc/postfix/main.cf", "myhostname = mail.example.org\n", 0)
+	opt := Options{
+		Privilege: fakePrivilege{euid: 1000},
+		Files:     &prefixAccess{base: base},
+		Sockets:   func(string) ([]RawSocket, []report.Unchecked, error) { return nil, nil, nil },
+		Schemes:   testSchemes(),
+	}
+	res := Local(context.Background(), opt)
+	want := "file|/etc/postfix/main.cf|root_required|" + base + "/etc/postfix/main.cf: " + RootRequiredHint
+	if got := strings.Join(uncheckedSet(res.Unchecked), "\n"); !strings.Contains(got, want) {
+		t.Fatalf("unchecked %s", got)
+	}
+	opt.Privilege = fakePrivilege{euid: 0, proc: "/nonexistent"}
+	res = Local(context.Background(), opt)
+	if got := strings.Join(uncheckedSet(res.Unchecked), "\n"); strings.Contains(got, string(report.UncheckedRootRequired)) {
+		t.Fatalf("root run reported root_required: %s", got)
+	}
+	if len(res.Notices) != 1 || !strings.Contains(res.Notices[0], string(codes.CodePermissionDenied)) {
+		t.Fatalf("notices %q", res.Notices)
+	}
+}
+
+func TestLocalRootProcessMapAndNamespaces(t *testing.T) {
+	skipBigEndian(t)
+	ssh := sshFake(t)
+	proc := procFixture(t,
+		procHeader+procLine(0, "00000000:0016", string(procStateTCPListen), 0, 111),
+		procHeader+procLine(0, "070200C0:0050", string(procStateTCPListen), 33, 222)+procLine(1, "0100007F:1F90", string(procStateTCPListen), 0, 223))
+	base := fixture(t)
+	writeFile(t, base+"/etc/wireguard/wg0.conf", "[Interface]\n", 0o600)
+	fa := &prefixAccess{base: base}
+	d := &redirectDialer{route: func(a string) string {
+		if a == "127.0.0.1:22" {
+			return ssh
+		}
+		return ""
+	}}
+	res := Local(context.Background(), Options{
+		Privilege: fakePrivilege{euid: 0, proc: proc},
+		Files:     fa,
+		Sniffer:   &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
+		Tools:     []catalog.Tool{wireguardRootOnlyTool},
+		Schemes:   testSchemes(),
+		Hostname:  "testhost",
+	})
+	if res.Privilege != report.PrivilegeRoot {
+		t.Fatalf("privilege %s", res.Privilege)
+	}
+	socks := res.Inventory.Sockets
+	if len(socks) != 3 || socks[0].Process == nil || *socks[0].Process != "sshd" || socks[0].Identified != report.IdentifiedSSH {
+		t.Fatalf("host socket %+v", socks[0])
+	}
+	if socks[1].NetNS != otherNetNS || socks[1].Bind != "192.0.2.7" || socks[1].Process == nil || socks[2].Bind != "127.0.0.1" {
+		t.Fatalf("namespace sockets %+v %+v", socks[1], socks[2])
+	}
+	if d.dialed("192.0.2.7:80") != 1 || d.dialed("127.0.0.1:8080") != 0 {
+		t.Fatalf("dialed %v", d.asked)
+	}
+	got := strings.Join(uncheckedSet(res.Unchecked), "\n")
+	if !strings.Contains(got, "socket|tcp 192.0.2.7:80|unreachable|connection failed") || !strings.Contains(got, "socket|tcp 127.0.0.1:8080|unreachable|bound in network namespace "+otherNetNS) {
+		t.Fatalf("unchecked %s", got)
+	}
+	if !fa.touched("/etc/wireguard") {
+		t.Fatal("root run did not attempt the RootOnly glob")
+	}
+	examined := fmt.Sprint(res.Coverage.SourcesExamined)
+	if !strings.Contains(examined, string(catalog.SourceProcessMap)) || !strings.Contains(examined, string(catalog.SourceNetNS)) || !strings.Contains(examined, string(catalog.SourceWireGuardConfig)) {
+		t.Fatalf("examined %s", examined)
+	}
+	if len(res.Inventory.Files) != 1 || !res.Inventory.Files[0].Readable || res.Inventory.Files[0].Path != "/etc/wireguard/wg0.conf" {
+		t.Fatalf("files %+v", res.Inventory.Files)
+	}
+}
+
+func TestParseNameFlag(t *testing.T) {
+	n, err := ParseNameFlag("Example.org:8443")
+	if err != nil || n.Name != "example.org" || n.Port != 8443 || !n.Explicit || n.Source != report.NameSourceFlag {
+		t.Fatalf("%+v %v", n, err)
+	}
+	n, err = ParseNameFlag("example.org")
+	if err != nil || n.Port != 443 || n.Explicit {
+		t.Fatalf("%+v %v", n, err)
+	}
+	for _, bad := range []string{"bad name", "example.org:0", "example.org:2019", "*.example.org", "192.0.2.1"} {
+		if _, err := ParseNameFlag(bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
+func remoteScan(addr netip.Addr, label string, hostNames []string, ports ...NmapPort) *NmapScan {
+	return &NmapScan{Hosts: []NmapHost{{Addr: addr, Label: label, Names: hostNames, Ports: ports}}}
+}
+
+func TestRemoteIdentifiesWithOwnSniff(t *testing.T) {
+	ssh := sshFake(t)
+	tlsAddr := tlsFake(t, "example.org")
+	pSSH, pTLS := portOf(t, ssh), portOf(t, tlsAddr)
+	remote := netip.MustParseAddr("192.0.2.10")
+	scan := remoteScan(remote, "www.example.org", []string{"www.example.org"},
+		NmapPort{Port: pSSH, Hint: "nmap: ssh"}, NmapPort{Port: pTLS, Hint: "nmap: http"},
+		NmapPort{Port: 2019, Hint: "nmap: http"}, NmapPort{Port: 5432, Hint: "nmap: postgresql"})
+	for _, sniffAll := range []bool{false, true} {
+		d := &redirectDialer{route: func(a string) string {
+			switch a {
+			case netip.AddrPortFrom(remote, uint16(pSSH)).String():
+				return ssh
+			case netip.AddrPortFrom(remote, uint16(pTLS)).String():
+				return tlsAddr
+			}
+			return ""
+		}}
+		interval, raised := RemoteInterval(0)
+		res := Remote(context.Background(), scan, Options{
+			NewSniffer: func() *Sniffer {
+				return &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait, Interval: interval}
+			},
+			SniffAll: sniffAll,
+			Schemes:  testSchemes(),
+		})
+		if !raised || interval != time.Second {
+			t.Fatalf("interval %v raised %v", interval, raised)
+		}
+		want := []string{TargetID(catalog.SchemeSSH, "www.example.org", pSSH), TargetID(catalog.SchemeTLS, "www.example.org", pTLS)}
+		if got := candidateIDs(res.Candidates); fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Fatalf("candidates %v", got)
+		}
+		for _, c := range res.Candidates {
+			if c.Source != report.TargetSourceNmap || *c.Host != "www.example.org" || !strings.HasPrefix(c.Dial, "192.0.2.10:") {
+				t.Fatalf("candidate %+v", c)
+			}
+		}
+		if d.dialed("192.0.2.10:2019") != 0 {
+			t.Fatal("dialed 2019")
+		}
+		if got := d.dialed("192.0.2.10:5432"); (got > 0) != sniffAll {
+			t.Fatalf("sniffAll=%v: dialed 5432 %d times", sniffAll, got)
+		}
+		if res.Inventory != nil || fmt.Sprint(res.Coverage.SourcesExamined) != "[nmap-xml sniff-tcp certificate-sans]" || len(res.Coverage.SourcesSkipped) != len(localSources) {
+			t.Fatalf("coverage %+v", res.Coverage)
+		}
+		for _, s := range res.Coverage.SourcesSkipped {
+			if s.Reason != catalog.CoverageDisabledByFlag {
+				t.Fatalf("skipped %+v", s)
+			}
+		}
+	}
+}
+
+func TestRemoteIntervalFloorWithFakeClock(t *testing.T) {
+	ssh := sshFake(t)
+	clock := &fakeClock{now: time.Unix(5000, 0)}
+	interval, _ := RemoteInterval(250 * time.Millisecond)
+	d := &redirectDialer{route: func(string) string { return ssh }}
+	scan := remoteScan(netip.MustParseAddr("192.0.2.20"), "192.0.2.20", nil, NmapPort{Port: 22}, NmapPort{Port: 2222}, NmapPort{Port: 22022})
+	res := Remote(context.Background(), scan, Options{
+		NewSniffer: func() *Sniffer { return &Sniffer{Dialer: d, Clock: clock, Wait: testWait, Interval: interval} },
+		Workers:    1,
+		Schemes:    testSchemes(),
+	})
+	if len(res.Candidates) != 3 || len(clock.sleeps) != 2 {
+		t.Fatalf("candidates %d sleeps %v", len(res.Candidates), clock.sleeps)
+	}
+	for _, s := range clock.sleeps {
+		if s < time.Second {
+			t.Fatalf("remote interval %v below the 1 s floor", s)
+		}
+	}
+	if v, raised := RemoteInterval(2 * time.Second); raised || v != 2*time.Second {
+		t.Fatal("interval above the floor changed")
+	}
+}
+
+func TestRemoteTargetCap(t *testing.T) {
+	ssh := sshFake(t)
+	var ports []NmapPort
+	for i := 0; i < 300; i++ {
+		ports = append(ports, NmapPort{Port: 40000 + i})
+	}
+	scan := remoteScan(netip.MustParseAddr("192.0.2.30"), "192.0.2.30", nil, ports...)
+	for _, tc := range []struct{ max, want int }{{0, 256}, {400, 300}} {
+		d := &redirectDialer{route: func(string) string { return ssh }}
+		res := Remote(context.Background(), scan, Options{
+			NewSniffer: func() *Sniffer {
+				return &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait, Interval: time.Second}
+			},
+			MaxTargets: tc.max,
+			Schemes:    testSchemes(),
+		})
+		if len(res.Candidates) != tc.want {
+			t.Fatalf("max %d: %d candidates", tc.max, len(res.Candidates))
+		}
+	}
+}

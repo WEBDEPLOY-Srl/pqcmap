@@ -34,6 +34,8 @@ type Name struct {
 	Name   string
 	Port   int
 	Source report.NameSource
+	// Explicit is set when the port was given with the name (--name host:port).
+	Explicit bool
 }
 
 // Result is the output of one name source.
