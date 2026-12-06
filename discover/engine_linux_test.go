@@ -496,11 +496,11 @@ func TestLocalRootProcessMapAndNamespaces(t *testing.T) {
 
 func TestParseNameFlag(t *testing.T) {
 	n, err := ParseNameFlag("Example.org:8443")
-	if err != nil || n.Name != "example.org" || n.Port != 8443 || !n.Explicit || n.Source != report.NameSourceFlag {
+	if err != nil || n.Name != "example.org" || n.Port != 8443 || n.Source != report.NameSourceFlag {
 		t.Fatalf("%+v %v", n, err)
 	}
 	n, err = ParseNameFlag("example.org")
-	if err != nil || n.Port != 443 || n.Explicit {
+	if err != nil || n.Port != 443 {
 		t.Fatalf("%+v %v", n, err)
 	}
 	for _, bad := range []string{"bad name", "example.org:0", "example.org:2019", "*.example.org", "192.0.2.1"} {
@@ -565,6 +565,28 @@ func TestRemoteIdentifiesWithOwnSniff(t *testing.T) {
 			if s.Reason != catalog.CoverageDisabledByFlag {
 				t.Fatalf("skipped %+v", s)
 			}
+		}
+	}
+}
+
+func TestRemotePortlessNameAttachesTo443Only(t *testing.T) {
+	flag443, err := ParseNameFlag("flag.example.org")
+	if err != nil {
+		t.Fatal(err)
+	}
+	flag8443, err := ParseNameFlag("alt.example.org:8443")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := NmapHost{Names: []string{"www.example.org"}}
+	flags := []names.Name{flag443, flag8443}
+	for port, want := range map[int]string{
+		443:  "[www.example.org flag.example.org]",
+		8443: "[www.example.org alt.example.org]",
+		9443: "[www.example.org]",
+	} {
+		if got := fmt.Sprint(remoteNames(h, port, flags)); got != want {
+			t.Errorf("port %d: %s; want %s", port, got, want)
 		}
 	}
 }

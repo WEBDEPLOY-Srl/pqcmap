@@ -97,13 +97,13 @@ type Result struct {
 
 // ParseNameFlag parses a --name value: a DNS name with an optional port.
 func ParseNameFlag(raw string) (names.Name, error) {
-	host, port, explicit := raw, names.HTTPSPort, false
+	host, port := raw, names.HTTPSPort
 	if h, p, err := net.SplitHostPort(raw); err == nil {
 		n, err := strconv.Atoi(p)
 		if err != nil || n < 1 || n > 65535 {
 			return names.Name{}, fmt.Errorf("invalid --name %q: port must be in 1..65535", raw)
 		}
-		host, port, explicit = h, n, true
+		host, port = h, n
 	}
 	clean, ok := names.Clean(host)
 	if !ok {
@@ -112,7 +112,7 @@ func ParseNameFlag(raw string) (names.Name, error) {
 	if port == CaddyAdminPort {
 		return names.Name{}, fmt.Errorf("port 2019 (Caddy admin API) is never probed")
 	}
-	return names.Name{Name: clean, Port: port, Source: report.NameSourceFlag, Explicit: explicit}, nil
+	return names.Name{Name: clean, Port: port, Source: report.NameSourceFlag}, nil
 }
 
 // TargetID renders a network target id as parseTarget does.
@@ -830,19 +830,20 @@ func Remote(ctx context.Context, scan *NmapScan, opt Options) Result {
 }
 
 // remoteNames are the SNI candidates for a remote port: the host's user
-// hostnames, then PTR names, then --name values for that port or without
-// a port.
+// hostnames, then PTR names, then the --name values that attach to the port
+// (a --name without a port attaches to 443 only, as in local mode).
 func remoteNames(h NmapHost, port int, flags []names.Name) []string {
 	out := append([]string{}, h.Names...)
 	for _, f := range flags {
-		if f.Port == port || !f.Explicit {
-			dup := false
-			for _, have := range out {
-				dup = dup || have == f.Name
-			}
-			if !dup {
-				out = append(out, f.Name)
-			}
+		if f.Port != port {
+			continue
+		}
+		dup := false
+		for _, have := range out {
+			dup = dup || have == f.Name
+		}
+		if !dup {
+			out = append(out, f.Name)
 		}
 	}
 	return out
