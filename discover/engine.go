@@ -404,10 +404,17 @@ func Local(ctx context.Context, opt Options) Result {
 	var processes map[uint64]string
 	if isRoot {
 		var pmNotes []report.Unchecked
-		processes, pmNotes = ProcessMap(proc)
+		var pmErr error
+		processes, pmNotes, pmErr = ProcessMap(proc)
 		socketNotes = append(socketNotes, pmNotes...)
+		if pmErr != nil {
+			log.notice("process map incomplete: %v", pmErr)
+		}
 		cov.examine(catalog.SourceProcessMap)
-		extra, nsNotes := NamespaceSockets(proc)
+		extra, nsNotes, nsErr := NamespaceSockets(proc)
+		if nsErr != nil {
+			log.notice("network namespace enumeration incomplete: %v", nsErr)
+		}
 		raw = append(raw, extra...)
 		socketNotes = append(socketNotes, nsNotes...)
 		cov.examine(catalog.SourceNetNS)

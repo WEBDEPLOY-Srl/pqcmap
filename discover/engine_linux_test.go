@@ -439,7 +439,7 @@ func TestLocalPermissionDeniedConfig(t *testing.T) {
 	if got := strings.Join(uncheckedSet(res.Unchecked), "\n"); !strings.Contains(got, want) {
 		t.Fatalf("unchecked %s", got)
 	}
-	opt.Privilege = fakePrivilege{euid: 0, proc: "/nonexistent"}
+	opt.Privilege = fakePrivilege{euid: 0, proc: t.TempDir()}
 	res = Local(context.Background(), opt)
 	if got := strings.Join(uncheckedSet(res.Unchecked), "\n"); strings.Contains(got, string(report.UncheckedRootRequired)) {
 		t.Fatalf("root run reported root_required: %s", got)

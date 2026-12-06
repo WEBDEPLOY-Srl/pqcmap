@@ -2,8 +2,10 @@
 package discover
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"sort"
@@ -64,19 +66,53 @@ func parseProcLink(target string, kind procLink) (uint64, bool) {
 // procBatch is the directory batch size for /proc listings.
 const procBatch = 256
 
+// dirReader is a directory opened for batched listing.
+type dirReader interface {
+	ReadDir(n int) ([]fs.DirEntry, error)
+	Close() error
+}
+
+// procDirs opens /proc directories; tests inject readers that record the
+// batch sizes or fail mid-listing.
+type procDirs struct {
+	open func(dir string) (dirReader, error)
+}
+
+func openProcDir(dir string) (dirReader, error) {
+	f, err := os.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+var systemProcDirs = procDirs{open: openProcDir}
+
+// listingError is a directory listing that failed part-way, as opposed to a
+// directory that could not be opened at all.
+type listingError struct {
+	dir string
+	err error
+}
+
+func (e *listingError) Error() string { return "listing " + e.dir + ": " + e.err.Error() }
+func (e *listingError) Unwrap() error { return e.err }
+
 // readDirBatched lists dir in batches of procBatch. Entries that accept
 // admits are counted and passed to process until max have been processed;
 // truncated reports that a further admitted entry existed. The whole
-// directory is never loaded at once.
-func readDirBatched(dir string, max int, accept func(name string) bool, process func(name string)) (truncated bool, err error) {
-	f, err := os.Open(dir)
+// directory is never loaded at once. A listing error other than the end of
+// the directory is returned, so an incomplete listing is never mistaken for
+// a complete one.
+func (pd procDirs) readDirBatched(dir string, max int, accept func(name string) bool, process func(name string)) (truncated bool, err error) {
+	d, err := pd.open(dir)
 	if err != nil {
 		return false, err
 	}
-	defer f.Close()
+	defer d.Close()
 	kept := 0
 	for {
-		batch, err := f.ReadDir(procBatch)
+		batch, err := d.ReadDir(procBatch)
 		for _, e := range batch {
 			if !accept(e.Name()) {
 				continue
@@ -87,7 +123,13 @@ func readDirBatched(dir string, max int, accept func(name string) bool, process 
 			}
 			process(e.Name())
 		}
-		if err != nil || len(batch) == 0 {
+		if err == io.EOF {
+			return false, nil
+		}
+		if err != nil {
+			return false, &listingError{dir: dir, err: err}
+		}
+		if len(batch) == 0 {
 			return false, nil
 		}
 	}
@@ -101,18 +143,16 @@ func isPID(name string) bool {
 func anyEntry(string) bool { return true }
 
 // pids lists up to max numeric entries of the proc root in ascending order;
-// the first ones in directory order are kept.
-func pids(proc string, max int) ([]int, bool) {
+// the first ones in directory order are kept. On a listing error the PIDs
+// read so far are returned with the error.
+func (pd procDirs) pids(proc string, max int) ([]int, bool, error) {
 	var out []int
-	truncated, err := readDirBatched(proc, max, isPID, func(name string) {
+	truncated, err := pd.readDirBatched(proc, max, isPID, func(name string) {
 		pid, _ := strconv.Atoi(name)
 		out = append(out, pid)
 	})
-	if err != nil {
-		return nil, false
-	}
 	sort.Ints(out)
-	return out, truncated
+	return out, truncated, err
 }
 
 func procTruncated(subject, detail string) report.Unchecked {
@@ -130,22 +170,24 @@ func readComm(proc string, pid int) string {
 }
 
 // ProcessMap maps socket inodes to the name of the first process holding
-// them, from /proc/<pid>/fd links. Only meaningful at euid 0.
-func ProcessMap(proc string) (map[uint64]string, []report.Unchecked) {
-	return processMap(proc, maxProcPIDs, maxFDsPerProcess)
+// them, from /proc/<pid>/fd links. Only meaningful at euid 0. A non-nil error
+// means the map is incomplete: a listing failed part-way.
+func ProcessMap(proc string) (map[uint64]string, []report.Unchecked, error) {
+	return systemProcDirs.processMap(proc, maxProcPIDs, maxFDsPerProcess)
 }
 
-func processMap(proc string, maxPIDs, maxFDs int) (map[uint64]string, []report.Unchecked) {
+func (pd procDirs) processMap(proc string, maxPIDs, maxFDs int) (map[uint64]string, []report.Unchecked, error) {
 	out := map[uint64]string{}
-	list, truncated := pids(proc, maxPIDs)
+	list, truncated, listErr := pd.pids(proc, maxPIDs)
 	var notes []report.Unchecked
 	if truncated {
 		notes = append(notes, procTruncated(proc, fmt.Sprintf("more than %d processes in %s", maxPIDs, proc)))
 	}
+	var fdErr error
 	for _, pid := range list {
 		fdDir := path.Join(proc, strconv.Itoa(pid), "fd")
 		name := ""
-		fdTruncated, err := readDirBatched(fdDir, maxFDs, anyEntry, func(entry string) {
+		fdTruncated, err := pd.readDirBatched(fdDir, maxFDs, anyEntry, func(entry string) {
 			target, err := os.Readlink(path.Join(fdDir, entry))
 			if err != nil {
 				return
@@ -161,11 +203,17 @@ func processMap(proc string, maxPIDs, maxFDs int) (map[uint64]string, []report.U
 				out[inode] = name
 			}
 		})
-		if err == nil && fdTruncated {
+		// An fd directory that does not open belongs to a process that exited
+		// or is not readable; only a listing that failed part-way is incomplete.
+		var partial *listingError
+		if errors.As(err, &partial) && fdErr == nil {
+			fdErr = err
+		}
+		if fdTruncated {
 			notes = append(notes, procTruncated(fdDir, fmt.Sprintf("more than %d descriptors in %s", maxFDs, fdDir)))
 		}
 	}
-	return out, notes
+	return out, notes, errors.Join(listErr, fdErr)
 }
 
 func netnsInode(proc, entry string) (uint64, bool) {
@@ -180,15 +228,19 @@ func netnsInode(proc, entry string) (uint64, bool) {
 // tool runs in (distinct /proc/<pid>/ns/net inodes) and reads each one's
 // listening sockets through the first process found in it. Only meaningful
 // at euid 0.
-func NamespaceSockets(proc string) ([]RawSocket, []report.Unchecked) {
+func NamespaceSockets(proc string) ([]RawSocket, []report.Unchecked, error) {
+	return systemProcDirs.namespaceSockets(proc)
+}
+
+func (pd procDirs) namespaceSockets(proc string) ([]RawSocket, []report.Unchecked, error) {
 	host, ok := netnsInode(proc, "self")
 	if !ok {
-		return nil, nil
+		return nil, nil, nil
 	}
 	seen := map[uint64]bool{host: true}
 	var sockets []RawSocket
 	var unchecked []report.Unchecked
-	list, truncated := pids(proc, maxProcPIDs)
+	list, truncated, listErr := pd.pids(proc, maxProcPIDs)
 	if truncated {
 		unchecked = append(unchecked, procTruncated(proc, fmt.Sprintf("more than %d processes in %s", maxProcPIDs, proc)))
 	}
@@ -205,5 +257,5 @@ func NamespaceSockets(proc string) ([]RawSocket, []report.Unchecked) {
 		sockets = append(sockets, got...)
 		unchecked = append(unchecked, notes...)
 	}
-	return sockets, unchecked
+	return sockets, unchecked, listErr
 }
