@@ -778,3 +778,64 @@ func TestPermissionDeniedIsRootRequired(t *testing.T) {
 		t.Fatalf("0640 file: %q %v", got, err)
 	}
 }
+
+func TestGlobDescentMovedOutIsChangedDuringWalk(t *testing.T) {
+	base := fixture(t)
+	root := filepath.Join(base, "var/lib/caddy")
+	certs := filepath.Join(root, "certificates")
+	writeFile(t, filepath.Join(certs, "issuer-a", "site", "site.crt"), "a", 0o644)
+	writeFile(t, filepath.Join(certs, "issuer-b", "site", "site.crt"), "b", 0o644)
+	if err := os.MkdirAll(filepath.Join(base, "outside"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	moved := false
+	var listed []string
+	w := &walker{
+		hook: func(s walkStep) {
+			if s.phase == phaseFirst && s.kind == stepOpened && s.lexical == filepath.Join(certs, "issuer-a") && !moved {
+				moved = true
+				if err := os.Rename(filepath.Join(certs, "issuer-a"), filepath.Join(base, "outside", "issuer-a")); err != nil {
+					t.Error(err)
+				}
+			}
+		},
+		newLister: func(f *os.File) dirLister {
+			listed = append(listed, f.Name())
+			return f
+		},
+	}
+	res := w.glob(filepath.Join(certs, "*", "*", "*.crt"), []string{root})
+	if !moved {
+		t.Fatal("hook did not run")
+	}
+	if res.Reason != ReasonChangedDuringWalk || res.Err == nil || res.Err.Component != filepath.Join(certs, "issuer-a") {
+		t.Fatalf("reason=%q err=%+v", res.Reason, res.Err)
+	}
+	want := []string{filepath.Join(certs, "issuer-b", "site", "site.crt")}
+	if fmt.Sprint(res.Matches) != fmt.Sprint(want) {
+		t.Fatalf("matches %v", res.Matches)
+	}
+	for _, l := range listed {
+		if strings.Contains(l, "issuer-a") {
+			t.Fatalf("listed the moved directory %s", l)
+		}
+	}
+}
+
+func TestGlobDescentsPassTheRewalkOnValidLinks(t *testing.T) {
+	base := fixture(t)
+	le := filepath.Join(base, "etc/letsencrypt")
+	writeFile(t, filepath.Join(le, "archive", "a.example.org", "cert.pem"), "a", 0o644)
+	symlink(t, "../archive/a.example.org", filepath.Join(le, "live", "a.example.org"))
+	writeFile(t, filepath.Join(le, "live", "b.example.org", "cert.pem"), "b", 0o644)
+	var rewalks int
+	w := &walker{hook: func(s walkStep) {
+		if s.phase == phaseRewalk && s.kind == stepOpened && strings.HasSuffix(s.lexical, ".example.org") {
+			rewalks++
+		}
+	}}
+	res := w.glob(filepath.Join(le, "live", "*", "cert.pem"), []string{le})
+	if res.Err != nil || len(res.Matches) != 2 || rewalks < 2 {
+		t.Fatalf("matches=%v err=%v rewalks=%d", res.Matches, res.Err, rewalks)
+	}
+}

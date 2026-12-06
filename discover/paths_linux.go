@@ -38,6 +38,16 @@ type walkTrace struct {
 	modes []uint32
 }
 
+// extend returns a copy of t with one more opened component.
+func (t walkTrace) extend(id fileID, lexical string, mode uint32) walkTrace {
+	return walkTrace{
+		ids:   append(append([]fileID{}, t.ids...), id),
+		links: append([]string{}, t.links...),
+		paths: append(append([]string{}, t.paths...), lexical),
+		modes: append(append([]uint32{}, t.modes...), mode),
+	}
+}
+
 func (t walkTrace) equal(o walkTrace) bool {
 	if len(t.ids) != len(o.ids) || len(t.links) != len(o.links) {
 		return false
@@ -472,7 +482,7 @@ func (w *walker) glob(pattern string, roots []string) GlobResult {
 		return g.res
 	}
 	prefix := joinComponents(comps[:first])
-	d, _, _, reason, err := w.openDir(prefix, g.roots)
+	d, _, prefixTrace, reason, err := w.openDir(prefix, g.roots)
 	if err != nil {
 		var perr *PathError
 		if errors.As(err, &perr) && reason != ReasonNotFound {
@@ -482,7 +492,7 @@ func (w *walker) glob(pattern string, roots []string) GlobResult {
 		}
 		return g.res
 	}
-	g.expand(d, prefix, comps[first:])
+	g.expand(d, prefix, prefixTrace, comps[first:])
 	_ = d.Close()
 	return g.res
 }
@@ -537,9 +547,13 @@ func (g *globState) addMatch(p string) {
 	g.res.Matches = append(g.res.Matches, p)
 }
 
-// child opens name below the held directory d. A symlink is resolved by a
-// full walk from "/" so that the approved roots and the hop limit apply.
-func (g *globState) child(d *os.File, dirLex, name string) *os.File {
+// child opens name below the held directory d and verifies it exactly like
+// the walk does after its final open: the lexical path is walked again from
+// "/" and the (st_dev, st_ino) and link-target sequences must equal the
+// parent's sequence plus this directory. A symlink is resolved by a full walk
+// from "/" (which carries its own re-walk) so that the approved roots and the
+// hop limit apply. Nothing below a directory is listed before it passes.
+func (g *globState) child(d *os.File, dirLex, name string, parent walkTrace) (*os.File, walkTrace) {
 	lexical := path.Join(dirLex, name)
 	dirfd := int(d.Fd())
 	fd, err := openatRetry(dirfd, name, dirFlags)
@@ -547,32 +561,41 @@ func (g *globState) child(d *os.File, dirLex, name string) *os.File {
 		var st syscall.Stat_t
 		if err := syscall.Fstat(fd, &st); err != nil || st.Mode&syscall.S_IFMT != syscall.S_IFDIR {
 			closeFD(fd)
-			return nil
+			return nil, walkTrace{}
 		}
-		return os.NewFile(uintptr(fd), lexical)
+		first := parent.extend(fileIDOf(&st), lexical, st.Mode)
+		g.w.step(phaseFirst, stepOpened, lexical, "")
+		second, perr := g.w.walk(phaseRewalk, lexical, g.roots, true)
+		closeFD(second.fd)
+		if perr != nil || !first.equal(second.trace) {
+			closeFD(fd)
+			g.block(&PathError{Path: lexical, Component: lexical, Reason: ReasonChangedDuringWalk, Detail: "changed during walk: " + lexical})
+			return nil, walkTrace{}
+		}
+		return os.NewFile(uintptr(fd), lexical), first
 	}
 	errno := errnoOf(err)
 	switch {
 	case errno == syscall.ELOOP || errno == syscall.ENOTDIR || errno == syscall.EMLINK:
 		if _, lerr := readlinkat(dirfd, name); lerr != nil {
-			return nil
+			return nil, walkTrace{}
 		}
-		sub, _, _, reason, werr := g.w.openDir(lexical, g.roots)
+		sub, _, trace, reason, werr := g.w.openDir(lexical, g.roots)
 		if werr != nil {
 			var perr *PathError
 			if errors.As(werr, &perr) && reason != ReasonNotFound && reason != ReasonNotRegularFile {
 				g.block(perr)
 			}
-			return nil
+			return nil, walkTrace{}
 		}
-		return sub
+		return sub, trace
 	case permissionErr(errno):
 		g.block(&PathError{Path: lexical, Component: lexical, Reason: ReasonRootRequired, Detail: rootRequiredDetail(lexical), Err: err})
 	}
-	return nil
+	return nil, walkTrace{}
 }
 
-func (g *globState) expand(d *os.File, dirLex string, rest []string) {
+func (g *globState) expand(d *os.File, dirLex string, trace walkTrace, rest []string) {
 	if g.stop || len(rest) == 0 {
 		return
 	}
@@ -609,11 +632,11 @@ func (g *globState) expand(d *os.File, dirLex string, rest []string) {
 			g.addMatch(path.Join(dirLex, name))
 			continue
 		}
-		sub := g.child(d, dirLex, name)
+		sub, subTrace := g.child(d, dirLex, name, trace)
 		if sub == nil {
 			continue
 		}
-		g.expand(sub, path.Join(dirLex, name), rest[1:])
+		g.expand(sub, path.Join(dirLex, name), subTrace, rest[1:])
 		_ = sub.Close()
 	}
 }
