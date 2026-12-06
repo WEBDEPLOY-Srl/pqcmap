@@ -187,6 +187,16 @@ func versionUsage(prog string, w io.Writer) {
 	fs.Usage()
 }
 
+type catalogExport struct {
+	Tools              []catalog.Tool              `json:"tools"`
+	Coverage           []catalog.Coverage          `json:"coverage"`
+	CoverageSources    []catalog.CoverageSource    `json:"coverageSources"`
+	SupportedProtocols []catalog.SupportedProtocol `json:"supportedProtocols"`
+	SocketIdentified   []report.SocketIdentified   `json:"socketIdentified"`
+	NameSources        []report.NameSource         `json:"nameSources"`
+	SoftwareSources    []report.SoftwareSource     `json:"softwareSources"`
+}
+
 func scan(prog string, args []string, out, errOut io.Writer) int {
 	return scanWithScanners(prog, args, out, errOut, scanners)
 }
@@ -297,7 +307,12 @@ func catalogCmd(prog string, args []string, out, errOut io.Writer) int {
 	if *jsonOutput {
 		enc := json.NewEncoder(out)
 		enc.SetIndent("", "  ")
-		e := enc.Encode(catalog.Default)
+		e := enc.Encode(catalogExport{
+			Tools: catalog.Default.Tools, Coverage: catalog.Default.Coverage,
+			CoverageSources: catalog.CoverageSources, SupportedProtocols: catalog.SupportedProtocols,
+			SocketIdentified: report.SocketIdentifiedValues, NameSources: report.NameSourceValues,
+			SoftwareSources: report.SoftwareSourceValues,
+		})
 		if e != nil {
 			fmt.Fprintln(errOut, e)
 			return 4

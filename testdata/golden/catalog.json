@@ -3114,5 +3114,57 @@
       "transport": "file",
       "reason": "no_tool"
     }
+  ],
+  "coverageSources": [
+    "proc-net-tcp",
+    "proc-net-udp",
+    "sniff-tcp",
+    "process-map",
+    "netns",
+    "caddyfile",
+    "caddy-json",
+    "nginx",
+    "postfix",
+    "certificate-sans",
+    "hostname",
+    "dpkg",
+    "pacman",
+    "ssh-hostkeys-pub",
+    "sshd-config",
+    "wireguard-config",
+    "gnupg-keyring",
+    "letsencrypt",
+    "ssl-private",
+    "caddy-data",
+    "nmap-xml"
+  ],
+  "supportedProtocols": [
+    "tls",
+    "ssh",
+    "smtp-starttls",
+    "imap-starttls"
+  ],
+  "socketIdentified": [
+    "tls",
+    "ssh",
+    "smtp",
+    "imap",
+    "pop3",
+    "unknown",
+    "skipped",
+    "excluded"
+  ],
+  "nameSources": [
+    "flag",
+    "caddyfile",
+    "caddy-json",
+    "nginx",
+    "postfix",
+    "certificate-sans",
+    "hostname"
+  ],
+  "softwareSources": [
+    "dpkg",
+    "pacman"
   ]
 }

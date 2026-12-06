@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -170,19 +171,13 @@ func TestSchemaIdentifierConstantsMatchPattern(t *testing.T) {
 	for _, row := range catalog.CoverageRows {
 		values["coverage protocol:"+string(row.Protocol)] = string(row.Protocol)
 	}
-	for _, value := range []report.SocketIdentified{
-		report.IdentifiedTLS, report.IdentifiedSSH, report.IdentifiedSMTP, report.IdentifiedIMAP,
-		report.IdentifiedPOP3, report.IdentifiedUnknown, report.IdentifiedSkipped, report.IdentifiedExcluded,
-	} {
+	for _, value := range report.SocketIdentifiedValues {
 		values["socket identification:"+string(value)] = string(value)
 	}
-	for _, value := range []report.NameSource{
-		report.NameSourceFlag, report.NameSourceCaddyfile, report.NameSourceCaddyJSON, report.NameSourceNginx,
-		report.NameSourcePostfix, report.NameSourceCertificateSANs, report.NameSourceHostname,
-	} {
+	for _, value := range report.NameSourceValues {
 		values["name source:"+string(value)] = string(value)
 	}
-	for _, value := range []report.SoftwareSource{report.SoftwareSourceDPKG, report.SoftwareSourcePacman} {
+	for _, value := range report.SoftwareSourceValues {
 		values["software source:"+string(value)] = string(value)
 	}
 	for name, value := range values {
@@ -190,6 +185,90 @@ func TestSchemaIdentifierConstantsMatchPattern(t *testing.T) {
 			t.Errorf("%s value %q does not match schema identifier pattern", name, value)
 		}
 	}
+}
+
+func TestCatalogIdentifierSetsMatchReportParsers(t *testing.T) {
+	data, err := os.ReadFile("../testdata/golden/catalog.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var catalogOutput struct {
+		CoverageSources    []string `json:"coverageSources"`
+		SupportedProtocols []string `json:"supportedProtocols"`
+		SocketIdentified   []string `json:"socketIdentified"`
+		NameSources        []string `json:"nameSources"`
+		SoftwareSources    []string `json:"softwareSources"`
+	}
+	if err := json.Unmarshal(data, &catalogOutput); err != nil {
+		t.Fatal(err)
+	}
+	expected := map[string][]string{
+		"coverageSources":    identifierStrings(catalog.CoverageSources),
+		"supportedProtocols": identifierStrings(catalog.SupportedProtocols),
+		"socketIdentified":   identifierStrings(report.SocketIdentifiedValues),
+		"nameSources":        identifierStrings(report.NameSourceValues),
+		"softwareSources":    identifierStrings(report.SoftwareSourceValues),
+	}
+	published := map[string][]string{
+		"coverageSources": catalogOutput.CoverageSources, "supportedProtocols": catalogOutput.SupportedProtocols,
+		"socketIdentified": catalogOutput.SocketIdentified, "nameSources": catalogOutput.NameSources,
+		"softwareSources": catalogOutput.SoftwareSources,
+	}
+	pattern := regexp.MustCompile(`^[a-z][a-z0-9-]{1,39}$`)
+	for name, values := range expected {
+		for _, value := range values {
+			if !pattern.MatchString(value) {
+				t.Errorf("%s parser value %q does not match the schema pattern", name, value)
+			}
+		}
+		if missing := missingCatalogIdentifiers(values, published[name]); len(missing) != 0 {
+			t.Errorf("%s values absent from catalog.json: %v", name, missing)
+		}
+		if extra := missingCatalogIdentifiers(published[name], values); len(extra) != 0 {
+			t.Errorf("%s catalog.json values absent from parser values: %v", name, extra)
+		}
+	}
+}
+
+func TestCatalogIdentifierGuardRejectsParserOnlyValues(t *testing.T) {
+	pattern := regexp.MustCompile(`^[a-z][a-z0-9-]{1,39}$`)
+	planted := "planted-source"
+	if !pattern.MatchString(planted) {
+		t.Fatalf("planted value %q must match the pattern", planted)
+	}
+	if missing := missingCatalogIdentifiers([]string{planted}, nil); !slices.Equal(missing, []string{planted}) {
+		t.Fatalf("missing catalog value = %v; want %q", missing, planted)
+	}
+	parserOnly := "parser-only"
+	if !pattern.MatchString(parserOnly) {
+		t.Fatalf("parser-only value %q must match the pattern", parserOnly)
+	}
+	tls := string(catalog.SupportedTLS)
+	if missing := missingCatalogIdentifiers([]string{tls, parserOnly}, []string{tls}); !slices.Equal(missing, []string{parserOnly}) {
+		t.Fatalf("parser-only value missing = %v; want %q", missing, parserOnly)
+	}
+}
+
+func identifierStrings[T ~string](values []T) []string {
+	result := make([]string, len(values))
+	for i, value := range values {
+		result[i] = string(value)
+	}
+	return result
+}
+
+func missingCatalogIdentifiers(parserValues, catalogValues []string) []string {
+	published := make(map[string]bool, len(catalogValues))
+	for _, value := range catalogValues {
+		published[value] = true
+	}
+	var missing []string
+	for _, value := range parserValues {
+		if !published[value] {
+			missing = append(missing, value)
+		}
+	}
+	return missing
 }
 
 func TestPhaseTwoReportAdditionsValidate(t *testing.T) {

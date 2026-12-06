@@ -8,6 +8,10 @@ The `pqcmap-report/v1` schema is frozen at the 0.2.0 tag. After that tag, any fi
 
 `observations.local` is reserved and always null in report schema v1; local-audit evidence is in `findings[].observed`. STARTTLS observations always emit `ehloExtensions` or `capabilities` arrays, including empty arrays.
 
+## Catalog JSON
+
+`pqcmap catalog --json` emits `tools`, `coverage`, `coverageSources`, `supportedProtocols`, `socketIdentified`, `nameSources`, and `softwareSources`. The last five lists publish the open report-schema-v1 identifier sets for their corresponding fields. Consumers validate those values against the schema pattern and the lists for the report's `catalogVersion`; release assets use `catalog-<version>.json`.
+
 ## Target files
 
 `scan --targets FILE` reads one target per line. Blank lines and lines whose first non-space character is `#` are ignored. Before one target URL, a line may contain `host=LABEL` and `sni=NAME` in either order. Unknown or repeated keys, invalid UTF-8, control characters, a line over 1024 bytes, more than 1000 lines, and port 2019 are errors. The target count uses `--max-targets` (default 256); the line-count limit is a parser bound, not a scan limit. `--targets` and positional targets are mutually exclusive. Use `--targets -` to read standard input.

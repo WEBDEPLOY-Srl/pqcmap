@@ -87,7 +87,7 @@ func (v *SocketScope) UnmarshalText(data []byte) error {
 	return err
 }
 func ParseSocketIdentified(raw string) (SocketIdentified, error) {
-	return parseReportEnum(raw, []SocketIdentified{IdentifiedTLS, IdentifiedSSH, IdentifiedSMTP, IdentifiedIMAP, IdentifiedPOP3, IdentifiedUnknown, IdentifiedSkipped, IdentifiedExcluded})
+	return parseReportEnum(raw, SocketIdentifiedValues)
 }
 func (v *SocketIdentified) UnmarshalText(data []byte) error {
 	parsed, err := ParseSocketIdentified(string(data))
@@ -117,7 +117,7 @@ func (v *UncheckedReason) UnmarshalText(data []byte) error {
 	return err
 }
 func ParseSoftwareSource(raw string) (SoftwareSource, error) {
-	return parseReportEnum(raw, []SoftwareSource{SoftwareSourceDPKG, SoftwareSourcePacman})
+	return parseReportEnum(raw, SoftwareSourceValues)
 }
 func (v *SoftwareSource) UnmarshalText(data []byte) error {
 	parsed, err := ParseSoftwareSource(string(data))
@@ -127,7 +127,7 @@ func (v *SoftwareSource) UnmarshalText(data []byte) error {
 	return err
 }
 func ParseNameSource(raw string) (NameSource, error) {
-	return parseReportEnum(raw, []NameSource{NameSourceFlag, NameSourceCaddyfile, NameSourceCaddyJSON, NameSourceNginx, NameSourcePostfix, NameSourceCertificateSANs, NameSourceHostname})
+	return parseReportEnum(raw, NameSourceValues)
 }
 func (v *NameSource) UnmarshalText(data []byte) error {
 	parsed, err := ParseNameSource(string(data))

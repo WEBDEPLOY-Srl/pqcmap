@@ -177,6 +177,12 @@ const (
 	IdentifiedExcluded SocketIdentified = "excluded"
 )
 
+// SocketIdentifiedValues is the report-v1 catalog of socket-identification values.
+var SocketIdentifiedValues = []SocketIdentified{
+	IdentifiedTLS, IdentifiedSSH, IdentifiedSMTP, IdentifiedIMAP,
+	IdentifiedPOP3, IdentifiedUnknown, IdentifiedSkipped, IdentifiedExcluded,
+}
+
 const (
 	UncheckedKindSocket    UncheckedKind = "socket"
 	UncheckedKindFile      UncheckedKind = "file"
@@ -192,6 +198,9 @@ const (
 	SoftwareSourcePacman SoftwareSource = "pacman"
 )
 
+// SoftwareSourceValues is the report-v1 catalog of software-source values.
+var SoftwareSourceValues = []SoftwareSource{SoftwareSourceDPKG, SoftwareSourcePacman}
+
 const (
 	NameSourceFlag            NameSource = "flag"
 	NameSourceCaddyfile       NameSource = "caddyfile"
@@ -201,6 +210,12 @@ const (
 	NameSourceCertificateSANs NameSource = "certificate-sans"
 	NameSourceHostname        NameSource = "hostname"
 )
+
+// NameSourceValues is the report-v1 catalog of name-source values.
+var NameSourceValues = []NameSource{
+	NameSourceFlag, NameSourceCaddyfile, NameSourceCaddyJSON, NameSourceNginx,
+	NameSourcePostfix, NameSourceCertificateSANs, NameSourceHostname,
+}
 
 const (
 	ObservedUnknown  ObservedResult = "unknown"

@@ -84,7 +84,7 @@ See the [output format and targets-file contract](docs/formats.md).
 - `pragmatic` (default): targets widely deployable post-quantum hybrids and ML-DSA, while identifying classical fallbacks.
 - `cnsa`: grades against CNSA 2.0 targets and the CNSA 1.0 interim path.
 
-`pqcmap catalog --json` lists the declared reasons, outcomes and anchors for both profiles. `pqcmap explain` prints the operator guidance.
+`pqcmap catalog --json` lists tools, checks, coverage rows, report identifier sets, declared reasons, outcomes and anchors for both profiles. `pqcmap explain` prints the operator guidance.
 
 ## Checks and contributor guide
 
