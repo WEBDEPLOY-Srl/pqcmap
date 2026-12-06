@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Related tools - pqcmap</title>
+<meta name="description" content="How pqcmap relates to pqcscan, testssl.sh, ssh-audit and cbomkit-theia.">
+<meta name="color-scheme" content="light">
+<link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/logo/favicon-16.png">
+<link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Related tools - pqcmap">
+<meta property="og:description" content="How pqcmap relates to pqcscan, testssl.sh, ssh-audit and cbomkit-theia.">
+<link rel="canonical" href="https://pqcmap.org/related.html">
+<meta property="og:url" content="https://pqcmap.org/related.html">
+<meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<div id="wrap">
+<header id="top">
+<a href="index.html"><img src="assets/logo/pqcmap-logo.png" width="498" height="120" alt="pqcmap logo: an engraving of a tardigrade"></a>
+<p class="tag">Find what a host protects with cryptography, and grade it against the NSA post-quantum advisory.</p>
+</header>
+<div id="cols">
+<nav id="side" aria-label="Site">
+<h2>pqcmap</h2>
+<ul>
+<li><a href="index.html">Home</a></li>
+<li><a href="download.html">Download</a></li>
+<li><a href="docs.html">Documentation</a></li>
+<li><a href="checks.html">Checks</a></li>
+</ul>
+<h2>Project</h2>
+<ul>
+<li><a href="related.html" aria-current="page">Related tools</a></li>
+<li><a href="security.html">Security</a></li>
+</ul>
+<p class="status"><strong>Status:</strong> pre-release. No packaged release exists yet; the first public release is planned as 0.2.0.</p>
+</nav>
+<main id="main">
+<h1>Related tools</h1>
+<p>Several good open-source tools already check remote TLS and SSH endpoints for post-quantum support. pqcmap does not
+set out to replace them. Its job is the <strong>host-side inventory</strong>, which means finding what a machine
+actually uses cryptography for, including services reachable only on localhost and the configuration behind each
+service, and the <strong>advisory grading</strong>, which means grading what it finds against NSA advisory PP-26-4956
+with an anchor per grade and fix guidance per server software. Much of that host-side work is
+<span class="tag-plan">planned for 0.2.0</span>; today pqcmap grades the TLS and SSH endpoints you name.</p>
+<div class="note" role="note">The descriptions below come from each project's public documentation and may be out of date.
+pqcmap's authors have not benchmarked these tools. Check each project for its current features.</div>
+
+<div class="tablewrap" tabindex="0" role="region" aria-labelledby="cap7">
+<table class="wide">
+<caption id="cap7">Tools we know of, and what each does well</caption>
+<thead><tr><th scope="col">Tool</th><th scope="col">What it does well</th><th scope="col">Where pqcmap differs</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="https://github.com/anvilsecure/pqcutils">pqcscan</a> (Anvil Secure)</th>
+<td>Scans SSH and TLS servers for post-quantum support and reports on them, and also analyses packet captures.</td>
+<td>pqcmap is a host-side tool first; it grades against one named advisory with two profiles and anchors.</td></tr>
+<tr><th scope="row"><a href="https://testssl.sh/">testssl.sh</a></th>
+<td>A long-established, thorough TLS tester that checks protocols, ciphers, certificates and many known weaknesses, including post-quantum key exchange groups.</td>
+<td>pqcmap does not try to cover every TLS weakness. It looks at the post-quantum questions the advisory asks and at the host behind the port.</td></tr>
+<tr><th scope="row"><a href="https://github.com/jtesta/ssh-audit">ssh-audit</a></th>
+<td>Audits SSH servers and clients: banners, key exchange, host keys, ciphers and MACs, with clear recommendations, including warnings about post-quantum key exchange.</td>
+<td>pqcmap treats SSH as one service among many on a host and grades it with the same profiles as TLS.</td></tr>
+<tr><th scope="row"><a href="https://github.com/cbomkit/cbomkit-theia">cbomkit-theia</a> (CBOMkit)</th>
+<td>Scans directories and container images for cryptographic assets such as certificates, keys and OpenSSL configuration, and produces a CycloneDX cryptographic bill of materials. It does not probe live services or grade.</td>
+<td>pqcmap grades what is configured and what is live. A CycloneDX CBOM output is <span class="tag-plan">planned for 0.2.0</span>.</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>When to use which</h2>
+<ul>
+<li>You want the deepest possible TLS audit of one public site: use testssl.sh.</li>
+<li>You want a focused SSH server audit with hardening advice: use ssh-audit.</li>
+<li>You want a bill of materials of cryptography in files and images: use cbomkit-theia.</li>
+<li>You want to know which services on a host use cryptography, grade them against the NSA advisory, and see what
+could not be checked: that is what pqcmap is being built for.</li>
+</ul>
+<p>The tools complement each other, and using more than one on the same system is reasonable.</p>
+</main>
+</div>
+<footer>
+<p>pqcmap is developed by WEBDEPLOY Srl</p>
+<p>pqcmap is free software under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></p>
+</footer>
+</div>
+</body>
+</html>

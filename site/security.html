@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security - pqcmap</title>
+<meta name="description" content="What pqcmap sends to a target, what it never sends, and how to report a vulnerability.">
+<meta name="color-scheme" content="light">
+<link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/logo/favicon-16.png">
+<link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Security - pqcmap">
+<meta property="og:description" content="What pqcmap sends to a target, what it never sends, and how to report a vulnerability.">
+<link rel="canonical" href="https://pqcmap.org/security.html">
+<meta property="og:url" content="https://pqcmap.org/security.html">
+<meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<div id="wrap">
+<header id="top">
+<a href="index.html"><img src="assets/logo/pqcmap-logo.png" width="498" height="120" alt="pqcmap logo: an engraving of a tardigrade"></a>
+<p class="tag">Find what a host protects with cryptography, and grade it against the NSA post-quantum advisory.</p>
+</header>
+<div id="cols">
+<nav id="side" aria-label="Site">
+<h2>pqcmap</h2>
+<ul>
+<li><a href="index.html">Home</a></li>
+<li><a href="download.html">Download</a></li>
+<li><a href="docs.html">Documentation</a></li>
+<li><a href="checks.html">Checks</a></li>
+</ul>
+<h2>Project</h2>
+<ul>
+<li><a href="related.html">Related tools</a></li>
+<li><a href="security.html" aria-current="page">Security</a></li>
+</ul>
+<p class="status"><strong>Status:</strong> pre-release. No packaged release exists yet; the first public release is planned as 0.2.0.</p>
+</nav>
+<main id="main">
+<h1>Security</h1>
+
+<h2>What pqcmap sends to a target</h2>
+<h3>scan</h3>
+<p><code>pqcmap scan</code> connects only to the host and port you name.</p>
+<ul>
+<li><strong>TLS targets:</strong> per target, one baseline handshake, eight handshakes that each offer a single key
+exchange group, and one handshake capped at TLS 1.2: ten connections. pqcmap sends no application data and no ALPN. It
+records the certificate without trusting it for the connection, and checks it against the system roots afterwards.</li>
+<li><strong>SSH targets:</strong> one connection per target. pqcmap sends its own identification string and reads the
+server's banner and <code>SSH_MSG_KEXINIT</code>. It sends its own <code>SSH_MSG_KEXINIT</code> only when the server stays
+silent until the read timeout without sending any packet bytes, which some servers do while they wait for the client. It
+performs no key exchange and no authentication.</li>
+<li><strong>SMTP and IMAP targets:</strong> ten sessions per target. Each reads the greeting, sends <code>EHLO</code>
+(SMTP) or <code>CAPABILITY</code> (IMAP), and, when <code>STARTTLS</code> is offered, sends <code>STARTTLS</code> and hands
+the connection to the TLS probe. A session that does not upgrade ends with <code>QUIT</code> or <code>LOGOUT</code>. pqcmap
+never authenticates and never sends a message. Lines are capped at 1024 bytes and replies at 64 lines.</li>
+<li><strong>Pacing:</strong> at least 250 ms between connections to one host by default (<code>--min-interval</code>),
+a per-handshake timeout (<code>--timeout</code>, 10 s by default) and a cap on targets per run
+(<code>--max-targets</code>, 256 by default).</li>
+</ul>
+<h3>discover and check</h3>
+<p>These commands contact listening TCP sockets found on the host they run on. They use at most two identification
+connections per listener, then the same probe connections as <code>scan</code> for what they identify.</p>
+<ul>
+<li>Only addresses that are the any-address, loopback, or assigned to one of the host's own interfaces are contacted.
+A socket bound to any other address is reported and never dialled, and so is a link-local address.</li>
+<li>Listeners in other network namespaces, for example unpublished container ports, are inventoried and never
+contacted from the host namespace.</li>
+<li>Ports 5432, 3306, 6379, 11211, 27017, 9090, 9100, 3100 and 12345 are inventoried without a connection unless you pass
+<code>--sniff-all</code> or name a port with <code>--skip-port</code>.</li>
+<li>With <code>check --from-nmap -</code>, pqcmap contacts the open TCP ports listed in the nmap XML you supply, and nothing
+else. Connections to each host are at least 1 s apart. pqcmap reads that file with a strict parser and never starts a
+port scan.</li>
+</ul>
+<p>These commands, and the SMTP and IMAP probes, are in the current source and first released in 0.2.0.</p>
+
+<h2>What pqcmap never sends</h2>
+<ul>
+<li>No HTTP requests of any kind.</li>
+<li>No SSH authentication attempts: no password, key, or user name is ever offered, and no key exchange is performed.</li>
+<li>No mail-server authentication and no messages sent over SMTP or IMAP.</li>
+<li>No port scans. pqcmap never scans ports itself, in any command. Port 2019 (Caddy admin API) is never contacted, even
+when named or found.</li>
+<li>No telemetry. pqcmap does not contact any service of its own; this site loads no scripts, fonts or trackers
+either.</li>
+</ul>
+<p>Only scan systems you own or are authorised to test.</p>
+
+<h2>Read-only behaviour on the host</h2>
+<p>pqcmap does not change configuration, restart services or write into system directories. The only file it
+writes is the report you ask for with <code>--out</code>.</p>
+<p><code>discover</code> and <code>check</code> read <code>/proc</code>, configuration files under approved system directories and
+package databases. The result depends on who runs them. As an ordinary user they read what the kernel allows, and every
+path they were not permitted to read is listed as unchecked with the reason <code>root_required</code> and a hint to rerun
+with <code>sudo</code>. As root they also read root-only sources and map sockets to processes. Sources that were not
+attempted in a run are recorded in the coverage manifest under <code>sourcesSkipped</code>, separately from the known
+unchecked items. A directory that cannot be listed is not enumerated, so unprivileged coverage is partial by design.</p>
+<p>The local configuration audits are <span class="tag-plan">planned for 0.2.0</span>.</p>
+
+<h2>Handle reports with care</h2>
+<p>A report describes the cryptographic weaknesses of the systems it covers: which classical algorithms a server still
+accepts, which versions it runs, what it has not checked. That is useful to an attacker as well as to an administrator.
+Store reports like any other security finding, share them only with people who need them, and do not paste them
+into public issue trackers.</p>
+
+<h2>Reporting a vulnerability</h2>
+<p>If you find a security problem in pqcmap itself, please report it privately rather than in a public issue, and do not
+include credentials, private keys or production scan output in the report.</p>
+<p>Send reports by email to <a href="mailto:security@webdeploy.it">security@webdeploy.it</a>.</p>
+<p>GitHub private vulnerability reporting is <span class="tag-plan">planned for 0.2.0</span>, once the public repository
+exists.</p>
+</main>
+</div>
+<footer>
+<p>pqcmap is developed by WEBDEPLOY Srl</p>
+<p>pqcmap is free software under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></p>
+</footer>
+</div>
+</body>
+</html>

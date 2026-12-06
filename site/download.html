@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download - pqcmap</title>
+<meta name="description" content="pqcmap has no release yet. The first public release is planned as 0.2.0.">
+<meta name="color-scheme" content="light">
+<link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/logo/favicon-16.png">
+<link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Download - pqcmap">
+<meta property="og:description" content="pqcmap has no release yet. The first public release is planned as 0.2.0.">
+<link rel="canonical" href="https://pqcmap.org/download.html">
+<meta property="og:url" content="https://pqcmap.org/download.html">
+<meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<div id="wrap">
+<header id="top">
+<a href="index.html"><img src="assets/logo/pqcmap-logo.png" width="498" height="120" alt="pqcmap logo: an engraving of a tardigrade"></a>
+<p class="tag">Find what a host protects with cryptography, and grade it against the NSA post-quantum advisory.</p>
+</header>
+<div id="cols">
+<nav id="side" aria-label="Site">
+<h2>pqcmap</h2>
+<ul>
+<li><a href="index.html">Home</a></li>
+<li><a href="download.html" aria-current="page">Download</a></li>
+<li><a href="docs.html">Documentation</a></li>
+<li><a href="checks.html">Checks</a></li>
+</ul>
+<h2>Project</h2>
+<ul>
+<li><a href="related.html">Related tools</a></li>
+<li><a href="security.html">Security</a></li>
+</ul>
+<p class="status"><strong>Status:</strong> pre-release. No packaged release exists yet; the first public release is planned as 0.2.0.</p>
+</nav>
+<main id="main">
+<h1>Download</h1>
+<div class="warn" role="note"><strong>There is no release yet.</strong> The first public release is planned as
+<strong>0.2.0</strong>. Source code and checksums will be published with it, and this page will be updated then.
+Nothing on this page can be downloaded today.</div>
+
+<h2>What will be published</h2>
+<ul>
+<li>The source archive of the 0.2.0 release.</li>
+<li>A file of checksums for the archive. The algorithm will be stated with the release.</li>
+</ul>
+<p>pqcmap is free software under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>. Build instructions and supported platforms will be confirmed with the release.</p>
+
+<h2>Requirements</h2>
+<ul>
+<li>Go 1.27.0 or later, to build from source. pqcmap uses only the Go standard library, so there are no other
+build dependencies.</li>
+<li><code>discover</code>, <code>check</code> and the planned configuration audits are Linux-only in 0.2.0 and 0.3.0.
+<code>scan</code> works wherever Go does and opens connections only to the targets you name.</li>
+</ul>
+
+<h2>Build from source (planned form, not live)</h2>
+<div class="note" role="note">These steps show the intended procedure. The archive name, the checksum file and the
+source location do not exist yet, so the commands will not work today. They are written as placeholders on purpose.</div>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="c"># 1. fetch the release archive and its checksum file (locations to be published with 0.2.0)</span>
+<span class="c"># 2. verify the archive (SHA-256 assumed here)</span>
+<span class="p">$</span> sha256sum -c pqcmap-0.2.0.sha256
+
+<span class="c"># 3. unpack it and build a static binary</span>
+<span class="p">$</span> tar xf pqcmap-0.2.0.tar.gz &amp;&amp; cd pqcmap-0.2.0
+<span class="p">$</span> GOTOOLCHAIN=local CGO_ENABLED=0 go build -o pqcmap ./cmd/pqcmap
+
+<span class="c"># 4. check the build</span>
+<span class="p">$</span> ./pqcmap version</code></pre>
+<!-- OWNER: archive and checksum locations. Add the real download locations here when the first release is published. -->
+
+<h2>Status by release</h2>
+<div class="tablewrap" tabindex="0" role="region" aria-labelledby="cap1">
+<table>
+<caption id="cap1">What exists and what is planned</caption>
+<thead><tr><th scope="col">Release</th><th scope="col">Status</th><th scope="col">Contents</th></tr></thead>
+<tbody>
+<tr><th scope="row">Current source</th><td>Development version 0.1.1; not packaged</td>
+<td>Commands <code>scan</code>, <code>catalog</code>, <code>explain</code>, <code>version</code>, <code>discover</code> and
+<code>check</code> (including <code>--from-nmap</code>), and <code>render</code>. TLS, SSH, SMTP and IMAP STARTTLS
+checks, two profiles, text, JSON, Markdown and Prometheus reports, <code>scan --targets</code>, the unchecked list and
+coverage manifest.</td></tr>
+<tr><th scope="row">0.2.0</th><td>Planned; first public release</td>
+<td>Everything in the current source, plus local configuration audits for sshd, Caddy, WireGuard, GnuPG and
+certificate files, CycloneDX CBOM output and a frozen JSON schema.</td></tr>
+<tr><th scope="row">0.3.0</th><td>Planned</td>
+<td>More configuration audits (nginx, Apache httpd, HAProxy, Postfix, Dovecot, OpenSSL, OpenVPN), more protocols
+(POP3, LDAP, PostgreSQL and MySQL TLS, QUIC), DNSSEC and DKIM record checks, fuzzing of every parser, a maintained
+catalog of sources.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Plans are intentions, not promises. An item moves out of "planned" only when it is in a release.</p>
+</main>
+</div>
+<footer>
+<p>pqcmap is developed by WEBDEPLOY Srl</p>
+<p>pqcmap is free software under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></p>
+</footer>
+</div>
+</body>
+</html>

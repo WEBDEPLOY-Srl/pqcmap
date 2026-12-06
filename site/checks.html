@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checks - pqcmap</title>
+<meta name="description" content="The TLS and SSH checks in the current pqcmap source, and the protocols not yet covered.">
+<meta name="color-scheme" content="light">
+<link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/logo/favicon-16.png">
+<link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Checks - pqcmap">
+<meta property="og:description" content="The TLS and SSH checks in the current pqcmap source, and the protocols not yet covered.">
+<link rel="canonical" href="https://pqcmap.org/checks.html">
+<meta property="og:url" content="https://pqcmap.org/checks.html">
+<meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<div id="wrap">
+<header id="top">
+<a href="index.html"><img src="assets/logo/pqcmap-logo.png" width="498" height="120" alt="pqcmap logo: an engraving of a tardigrade"></a>
+<p class="tag">Find what a host protects with cryptography, and grade it against the NSA post-quantum advisory.</p>
+</header>
+<div id="cols">
+<nav id="side" aria-label="Site">
+<h2>pqcmap</h2>
+<ul>
+<li><a href="index.html">Home</a></li>
+<li><a href="download.html">Download</a></li>
+<li><a href="docs.html">Documentation</a></li>
+<li><a href="checks.html" aria-current="page">Checks</a></li>
+</ul>
+<h2>Project</h2>
+<ul>
+<li><a href="related.html">Related tools</a></li>
+<li><a href="security.html">Security</a></li>
+</ul>
+<p class="status"><strong>Status:</strong> pre-release. No packaged release exists yet; the first public release is planned as 0.2.0.</p>
+</nav>
+<main id="main">
+<h1>Checks</h1>
+<p>The tools and checks in the current source: <code>tls</code>, <code>ssh</code>, <code>smtp-starttls</code> and
+<code>imap-starttls</code>. A <em>tool</em> probes a kind of endpoint; a <em>check</em> grades one
+aspect of what the tool observed; each check can end in one of several <em>reasons</em>, and every reason has an
+outcome in each profile (<code>pass</code>, <code>warn</code>, <code>fail</code>, <code>info</code> or
+<code>error</code>) and an anchor naming the source of the grade. Run <code>pqcmap explain CHECK-ID</code> for the
+full text of any check.</p>
+<div class="note" role="note">The full per-check reference, with what it checks, how it checks it, why it matters, what to do
+per server software, every result and references, arrives with 0.2.0. This page is a summary.</div>
+
+<div class="tablewrap" tabindex="0" role="region" aria-labelledby="cap5">
+<table class="wide">
+<caption id="cap5">Checks in the current source</caption>
+<thead><tr><th scope="col">Check</th><th scope="col">Tool</th><th scope="col">What it examines</th><th scope="col">Advisory actions</th><th scope="col">Reasons</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>tls.groups</code></th><td>tls, smtp-starttls, imap-starttls</td>
+<td>The key exchange group a baseline handshake selects, then which of eight groups the server accepts when offered alone. Rejection needs an explicit alert; anything else is inconclusive.</td><td>1, 2, 6</td><td>10</td></tr>
+<tr><th scope="row"><code>tls.versions</code></th><td>tls, smtp-starttls, imap-starttls</td>
+<td>Whether TLS 1.3 is established, and whether a handshake capped at TLS 1.2 is still accepted.</td><td>2, 5</td><td>4</td></tr>
+<tr><th scope="row"><code>tls.certificate</code></th><td>tls, smtp-starttls, imap-starttls</td>
+<td>The leaf certificate's public-key algorithm and size, signature algorithm, validity dates, subject and issuer. Validity is recorded, not graded.</td><td>3, 4</td><td>14</td></tr>
+<tr><th scope="row"><code>starttls.offered</code></th><td>smtp-starttls, imap-starttls</td>
+<td>Whether the mail server offers an <code>STARTTLS</code> upgrade, refuses it, or gives no clear answer. It never sends a message or authenticates. The TLS checks then grade the upgraded connection. <span class="tag-now">in the current source; first release 0.2.0</span></td><td>2</td><td>3</td></tr>
+<tr><th scope="row"><code>ssh.kex</code></th><td>ssh</td>
+<td>The key exchange algorithms the server offers in its <code>SSH_MSG_KEXINIT</code>. The result is a grade of the offered set, not an observed negotiation.</td><td>1, 2, 6</td><td>10</td></tr>
+<tr><th scope="row"><code>ssh.hostkeys</code></th><td>ssh</td>
+<td>The host key algorithm names offered in <code>SSH_MSG_KEXINIT</code>. No host key is requested, so key size cannot be inferred.</td><td>3, 4</td><td>8</td></tr>
+<tr><th scope="row"><code>ssh.version</code></th><td>ssh</td>
+<td>The OpenSSH version in the banner, as an informational upgrade hint. Banners can be changed or backported, so it never changes a grade.</td><td>5</td><td>4</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>How profiles differ</h2>
+<ul>
+<li>A hybrid group such as <code>X25519MLKEM768</code> passes in <em>pragmatic</em>. <em>cnsa</em> grades it a warning,
+because CNSA 2.0 specifies ML-KEM-1024.</li>
+<li>X25519 or P-256 accepted alone: <code>warn</code> in <em>pragmatic</em>, <code>fail</code> in <em>cnsa</em>.</li>
+<li>P-384 accepted alone: <code>info</code> in both profiles. P-521 accepted alone: <code>info</code> in <em>pragmatic</em>,
+<code>warn</code> in <em>cnsa</em>.</li>
+<li>TLS 1.2 accepted is a warning in both profiles for TLS and IMAP, and informational in both profiles for SMTP.</li>
+<li>STARTTLS offered: <code>pass</code> in both profiles. STARTTLS not offered (plaintext only): <code>fail</code> in both.
+Inconclusive: <code>error</code>.</li>
+<li>Certificate keys: RSA-3072 and P-384 are interim classical options; P-256, Ed25519 and RSA-2048 receive weaker
+outcomes, more strictly in <em>cnsa</em>.</li>
+</ul>
+
+<h2>Known gaps in the current source</h2>
+<p>These protocols are listed in the catalog with no check, so a run does not grade them. <code>discover</code> and
+<code>check</code> list a listener on one of these ports as unchecked and put the protocol in the coverage manifest;
+<code>scan</code> reports carry no manifest. The release in which a gap is planned to close is shown where one has been
+decided; plans can change.</p>
+<div class="tablewrap" tabindex="0" role="region" aria-labelledby="cap6">
+<table>
+<caption id="cap6">Protocols with no check yet</caption>
+<thead><tr><th scope="col">Protocol</th><th scope="col">Port</th><th scope="col">Plan</th></tr></thead>
+<tbody>
+<tr><td>LDAPS</td><td>636/tcp</td><td><span class="tag-plan">planned for 0.3.0</span>: graded by the <code>tls</code> tool as a TLS service on a dedicated port</td></tr>
+<tr><td>DNS over TLS</td><td>853/tcp</td><td><span class="tag-plan">planned for 0.3.0</span>: same</td></tr>
+<tr><td>MQTT over TLS</td><td>8883/tcp</td><td><span class="tag-plan">planned for 0.3.0</span>: same</td></tr>
+<tr><td>POP3 with STLS</td><td>110/tcp</td><td><span class="tag-plan">planned for 0.3.0</span></td></tr>
+<tr><td>PostgreSQL TLS</td><td>5432/tcp</td><td><span class="tag-plan">planned for 0.3.0</span></td></tr>
+<tr><td>MySQL TLS</td><td>3306/tcp</td><td><span class="tag-plan">planned for 0.3.0</span>: identified passively; graded only on request</td></tr>
+<tr><td>QUIC and HTTP/3</td><td>443/udp</td><td><span class="tag-plan">planned for 0.3.0</span></td></tr>
+<tr><td>IPsec IKE</td><td>500, 4500/udp</td><td>Feasibility study only; no check is planned yet</td></tr>
+<tr><td>OpenVPN</td><td>1194/tcp and udp</td><td><span class="tag-plan">planned for 0.3.0</span>: configuration audit</td></tr>
+<tr><td>HAProxy configuration</td><td>file</td><td><span class="tag-plan">planned for 0.3.0</span>: configuration audit</td></tr>
+<tr><td>DNSSEC</td><td>DNS</td><td><span class="tag-plan">planned for 0.3.0</span></td></tr>
+<tr><td>DKIM</td><td>DNS</td><td><span class="tag-plan">planned for 0.3.0</span></td></tr>
+</tbody>
+</table>
+</div>
+</main>
+</div>
+<footer>
+<p>pqcmap is developed by WEBDEPLOY Srl</p>
+<p>pqcmap is free software under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></p>
+</footer>
+</div>
+</body>
+</html>

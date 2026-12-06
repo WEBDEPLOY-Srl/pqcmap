@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation - pqcmap</title>
+<meta name="description" content="Usage reference for pqcmap in manual-page style.">
+<meta name="color-scheme" content="light">
+<link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/logo/favicon-16.png">
+<link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Documentation - pqcmap">
+<meta property="og:description" content="Usage reference for pqcmap in manual-page style.">
+<link rel="canonical" href="https://pqcmap.org/docs.html">
+<meta property="og:url" content="https://pqcmap.org/docs.html">
+<meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<div id="wrap">
+<header id="top">
+<a href="index.html"><img src="assets/logo/pqcmap-logo.png" width="498" height="120" alt="pqcmap logo: an engraving of a tardigrade"></a>
+<p class="tag">Find what a host protects with cryptography, and grade it against the NSA post-quantum advisory.</p>
+</header>
+<div id="cols">
+<nav id="side" aria-label="Site">
+<h2>pqcmap</h2>
+<ul>
+<li><a href="index.html">Home</a></li>
+<li><a href="download.html">Download</a></li>
+<li><a href="docs.html" aria-current="page">Documentation</a></li>
+<li><a href="checks.html">Checks</a></li>
+</ul>
+<h2>Project</h2>
+<ul>
+<li><a href="related.html">Related tools</a></li>
+<li><a href="security.html">Security</a></li>
+</ul>
+<p class="status"><strong>Status:</strong> pre-release. No packaged release exists yet; the first public release is planned as 0.2.0.</p>
+</nav>
+<main id="main">
+<h1>Documentation</h1>
+<p>Usage reference for the command line, in the style of a manual page. It describes the current source. The
+<code>audit</code> command planned for 0.2.0 is not documented here until it exists.</p>
+
+<div class="man-section">
+<h2>Name</h2>
+<p><strong>pqcmap</strong> - inventory and grade TLS, SSH and mail STARTTLS cryptography against NSA advisory PP-26-4956</p>
+
+<h2>Synopsis</h2>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code>pqcmap &lt;command&gt; [flags]
+pqcmap scan [flags] TARGET... | --targets FILE
+pqcmap discover [flags]
+pqcmap check [flags]
+pqcmap render --format text|markdown|prom FILE.json
+pqcmap catalog [--json]
+pqcmap explain CHECK-ID|REASON
+pqcmap version [--json]
+pqcmap help [command]</code></pre>
+
+<h2>Description</h2>
+<p>pqcmap records what a server selects or offers, applies a closed set of reason codes and outcomes, and writes a
+text or versioned JSON report. It grades against one of two profiles: <code>pragmatic</code> (the default), which
+targets widely deployable post-quantum hybrids and ML-DSA while identifying classical fallbacks, and
+<code>cnsa</code>, which grades against CNSA 2.0 targets and the CNSA 1.0 interim path.</p>
+<p>For each TLS target, <code>scan</code> performs one baseline handshake, eight single-group handshakes and one
+TLS 1.2 handshake. It sends no application data and no ALPN. For each SSH target it reads the banner and the
+<code>SSH_MSG_KEXINIT</code> message; it performs no key exchange and no authentication. Connections to one host are
+spaced by a minimum interval (default 250 ms).</p>
+<p>A target has the form <code>tls://HOST[:PORT]</code> (default port 443), <code>ssh://HOST[:PORT]</code> (22),
+<code>smtp://HOST[:PORT]</code> (25) or <code>imap://HOST[:PORT]</code> (143), with no user, path or query. Port 2019, the
+Caddy admin API, is refused.</p>
+<p>For an SMTP or IMAP target, <code>scan</code> opens ten sessions, one per TLS handshake. Each session reads the greeting,
+asks for the server's capabilities (<code>EHLO</code> or <code>CAPABILITY</code>), and, when <code>STARTTLS</code> is offered,
+requests it and hands the connection to the TLS probe. It never authenticates and never sends a message. It ends a
+session that does not upgrade with <code>QUIT</code> or <code>LOGOUT</code>.</p>
+<p><code>scan --targets FILE</code> (<code>-</code> for standard input) reads one target per line. Blank lines and lines
+starting with <code>#</code> are ignored. Before the target URL a line may hold <code>host=LABEL</code> and
+<code>sni=NAME</code>. The file may have at most 1000 lines of at most 1024 bytes and be at most 1 MiB; port 2019 is an
+error.</p>
+<p>Scan only systems you own or are authorised to test. One scan can open ten TLS connections, or one SSH
+connection, per target.</p>
+<p><code>discover</code> inventories the host it runs on: listening TCP sockets, the protocol each one speaks, TLS names,
+configuration files and package versions. It does not grade. <code>check</code> runs the same discovery and grades
+every endpoint it found with the matching check, in one report. Both contact only listeners of this host that are bound
+to the any-address, a loopback address or an address assigned to one of its interfaces. Listeners in other network
+namespaces are inventoried and never contacted from the host namespace. Port 2019 is never contacted. Some ports
+(5432, 3306, 6379, 11211, 27017, 9090, 9100, 3100, 12345) are inventoried without a connection unless
+<code>--sniff-all</code> is given.</p>
+<p>With <code>check --from-nmap -</code>, <code>check</code> instead reads nmap XML from standard input, which you produced with
+nmap against hosts you own or are authorised to test. It identifies each open TCP port in that file with its own polite
+exchange and grades what it finds. It performs no local discovery in that mode and never scans ports itself.</p>
+<p>Both commands read <code>/proc</code> and configuration files and are Linux-only. As an ordinary user they read what the
+kernel allows, and list every path they could not read as unchecked, with the reason <code>root_required</code>. As root
+they also read root-only sources and map sockets to processes.</p>
+
+<h2>Commands</h2>
+<dl class="man">
+<dt>scan [flags] TARGET...</dt><dd>Grade explicitly named TLS and SSH targets.</dd>
+<dt>discover [flags]</dt><dd>Inventory local sockets, names, files and packages. No grading.</dd>
+<dt>check [flags]</dt><dd>Discover local services, or read nmap XML, then grade them. Takes the grading options of
+<code>scan</code>.</dd>
+<dt>render --format text|markdown|prom FILE.json</dt><dd>Re-render a stored JSON report. It makes no network connections.
+It accepts every schema version it knows, and rejects invalid JSON and unknown versions with exit status 2.</dd>
+<dt>catalog [--json]</dt><dd>List the tools and checks. With <code>--json</code>, export the catalog: every declared
+reason with its outcome and anchor in both profiles, and the protocols that have no check yet.</dd>
+<dt>explain CHECK-ID|REASON</dt><dd>Show a check's description, why it matters, every result, how to fix it per
+software, and how to verify. Given a reason code it shows only that reason.</dd>
+<dt>version [--json]</dt><dd>Print version information.</dd>
+<dt>help [command]</dt><dd>Show command help, for example <code>pqcmap help scan</code>. A command also accepts
+<code>--help</code>.</dd>
+</dl>
+
+<h2>Options</h2>
+<div class="tablewrap" tabindex="0" role="region" aria-labelledby="cap2">
+<table class="wide">
+<caption id="cap2">Options of <code>scan</code></caption>
+<thead><tr><th scope="col">Option</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>--profile NAME</code></td><td><code>pragmatic</code></td><td>Grading profile: <code>pragmatic</code> or <code>cnsa</code>.</td></tr>
+<tr><td><code>--format FORMAT</code></td><td>automatic</td><td>Output format: <code>text</code>, <code>json</code>, <code>markdown</code> or <code>prom</code> (Prometheus text exposition). When unset, text if standard output is a terminal, JSON otherwise.</td></tr>
+<tr><td><code>--targets FILE</code></td><td>none</td><td>Read targets from a file (<code>-</code> for standard input) instead of the command line.</td></tr>
+<tr><td><code>--out FILE</code></td><td>none</td><td>Write the report to a file.</td></tr>
+<tr><td><code>--fail-on LEVEL</code></td><td><code>fail</code></td><td>Exit 1 on <code>fail</code>, or on <code>warn</code> as well.</td></tr>
+<tr><td><code>--sni NAME</code></td><td>the target host</td><td>TLS server name to send.</td></tr>
+<tr><td><code>--timeout DURATION</code></td><td><code>10s</code></td><td>Timeout per handshake.</td></tr>
+<tr><td><code>--min-interval DURATION</code></td><td><code>250ms</code></td><td>Minimum delay between connections to one host.</td></tr>
+<tr><td><code>--concurrency N</code></td><td><code>4</code></td><td>Maximum concurrent targets.</td></tr>
+<tr><td><code>--max-targets N</code></td><td><code>256</code></td><td>Maximum number of targets in one run.</td></tr>
+</tbody>
+</table>
+</div>
+<div class="tablewrap" tabindex="0" role="region" aria-labelledby="cap3">
+<table class="wide">
+<caption id="cap3">Additional options of <code>discover</code> and <code>check</code></caption>
+<thead><tr><th scope="col">Option</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>--name NAME[:PORT]</code></td><td>none</td><td>TLS server name to try, repeatable. Without a port it attaches to 443.</td></tr>
+<tr><td><code>--max-names N</code></td><td><code>20</code></td><td>Maximum TLS names probed per port.</td></tr>
+<tr><td><code>--skip-port PORT</code></td><td>none</td><td>TCP port to inventory without connecting, repeatable.</td></tr>
+<tr><td><code>--sniff-all</code></td><td>off</td><td>Also identify ports on the default skip list. Never port 2019.</td></tr>
+<tr><td><code>--sniff-timeout DURATION</code></td><td><code>2s</code></td><td>How long to wait for a banner or a TLS handshake during identification.</td></tr>
+<tr><td><code>--allow-root DIR</code></td><td>none</td><td>Additional approved directory for configuration files, repeatable.</td></tr>
+<tr><td><code>--from-nmap FILE</code></td><td>none</td><td><code>check</code> only. Read open ports from nmap XML (<code>-</code> for standard input) instead of discovering locally. In this build only <code>-</code> is wired.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>discover</code> and <code>check</code> take <code>--format</code> (<code>text</code> or <code>json</code>), <code>--out</code> and <code>--min-interval</code> like <code>scan</code>
+(minimum interval at least 250 ms locally and 1 s for nmap input). <code>check</code> also takes <code>--profile</code>,
+<code>--fail-on</code>, <code>--timeout</code>, <code>--concurrency</code> and <code>--max-targets</code>.
+<code>catalog</code> and <code>version</code> take <code>--json</code>.</p>
+
+<h2>Exit status</h2>
+<div class="tablewrap" tabindex="0" role="region" aria-labelledby="cap4">
+<table>
+<caption id="cap4">Exit status</caption>
+<thead><tr><th scope="col">Code</th><th scope="col">Meaning</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>No finding at or above <code>--fail-on</code>.</td></tr>
+<tr><td>1</td><td>At least one finding at or above <code>--fail-on</code>.</td></tr>
+<tr><td>2</td><td>Usage error.</td></tr>
+<tr><td>3</td><td>One or more targets could not be probed and no finding crossed the threshold.</td></tr>
+<tr><td>4</td><td>Internal or report-output error.</td></tr>
+</tbody>
+</table>
+</div>
+<p>When several apply, the precedence is 2, then 4, then 1, then 3, then 0. <code>check</code> uses the exit codes of
+<code>scan</code>. An unchecked entry never changes the exit code. On a platform other than Linux, <code>discover</code> and
+<code>check</code> report one <code>unsupported_platform</code> entry and exit 3.</p>
+
+<h2>Examples</h2>
+<p>Grade a TLS endpoint and an SSH endpoint:</p>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> pqcmap scan tls://example.net:443 ssh://example.net:22</code></pre>
+<p>Inventory and grade the host you are logged in to:</p>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> sudo pqcmap check --format json --out check.json</code></pre>
+<p>Check whether a mail server offers STARTTLS, and grade its TLS:</p>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> pqcmap scan smtp://mail.example.net:25 imap://mail.example.net:143</code></pre>
+<p>Write a Markdown report, then re-render a stored JSON report as Prometheus text:</p>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> pqcmap scan --targets targets.txt --format markdown --out report.md
+<span class="p">$</span> pqcmap render --format prom report.json</code></pre>
+<p>Grade against CNSA, fail the run on warnings, and keep a JSON report:</p>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> pqcmap scan --profile cnsa --fail-on warn --format json --out report.json tls://example.net</code></pre>
+<p>Ask what a reason means and how to fix it. The output below is the real text of the current source; the program
+name is shown as pqcmap.</p>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> pqcmap explain tls.groups.classical_accepted_alone
+### tls.groups.classical_accepted_alone
+
+X25519 or P-256 completed a single-group handshake. Pragmatic warn; cnsa fail (advisory-2).
+</code></pre>
+<p>List the checks:</p>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> pqcmap catalog
+tls (TLS)
+  tls.groups             TLS key exchange groups
+  tls.versions           TLS protocol versions
+  tls.certificate        TLS certificate keys
+ssh (SSH)
+  ssh.kex                SSH key exchange algorithms
+  ssh.hostkeys           SSH host key algorithms
+  ssh.version            SSH server version banner
+</code></pre>
+</div>
+</main>
+</div>
+<footer>
+<p>pqcmap is developed by WEBDEPLOY Srl</p>
+<p>pqcmap is free software under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></p>
+</footer>
+</div>
+</body>
+</html>

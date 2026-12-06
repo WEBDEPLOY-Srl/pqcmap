@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pqcmap</title>
+<meta name="description" content="pqcmap grades a system&#x27;s cryptography against the NSA post-quantum advisory PP-26-4956.">
+<meta name="color-scheme" content="light">
+<link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/logo/favicon-16.png">
+<link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="pqcmap">
+<meta property="og:description" content="pqcmap grades a system&#x27;s cryptography against the NSA post-quantum advisory PP-26-4956.">
+<link rel="canonical" href="https://pqcmap.org/">
+<meta property="og:url" content="https://pqcmap.org/">
+<meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<div id="wrap">
+<header id="top">
+<a href="index.html"><img src="assets/logo/pqcmap-logo.png" width="498" height="120" alt="pqcmap logo: an engraving of a tardigrade"></a>
+<p class="tag">Find what a host protects with cryptography, and grade it against the NSA post-quantum advisory.</p>
+</header>
+<div id="cols">
+<nav id="side" aria-label="Site">
+<h2>pqcmap</h2>
+<ul>
+<li><a href="index.html" aria-current="page">Home</a></li>
+<li><a href="download.html">Download</a></li>
+<li><a href="docs.html">Documentation</a></li>
+<li><a href="checks.html">Checks</a></li>
+</ul>
+<h2>Project</h2>
+<ul>
+<li><a href="related.html">Related tools</a></li>
+<li><a href="security.html">Security</a></li>
+</ul>
+<p class="status"><strong>Status:</strong> pre-release. No packaged release exists yet; the first public release is planned as 0.2.0.</p>
+</nav>
+<main id="main">
+<h1>pqcmap</h1>
+<p><strong>pqcmap</strong> is an open-source command-line tool, written in Go with the standard library only, that
+grades a system's cryptography against the post-quantum recommendations in the NSA advisory
+<strong>PP-26-4956</strong>. It has two grading profiles: <em>pragmatic</em>, which targets widely deployable
+post-quantum hybrids, and <em>cnsa</em>, which grades against CNSA 2.0 and the CNSA 1.0 interim path.</p>
+
+<div class="warn" role="note"><strong>Pre-release.</strong> There is no packaged release yet. Each item below is marked
+<span class="tag-now">in the current source</span> (written, but not yet in a release) or with the release in which it is planned. Plans can change. See <a href="download.html">Download</a> for status.</div>
+
+<h2>What pqcmap does</h2>
+<ul>
+<li>Grades the TLS and SSH endpoints you name: key exchange groups, protocol versions and certificate keys for TLS;
+key exchange algorithms, host key algorithms and the version banner for SSH. <span class="tag-now">in the current source</span></li>
+<li>Grades SMTP and IMAP servers: whether they offer <code>STARTTLS</code> (<code>smtp://</code> and <code>imap://</code>
+targets), then the same TLS checks on the upgraded connection. <span class="tag-now">in the current source; first release 0.2.0</span></li>
+<li>Gives every grade an <em>anchor</em>, the source the grade rests on (the advisory action, CNSA 2.0, CNSA 1.0 or a
+named reference), and prints per-software fix guidance with <code>pqcmap explain</code>. <span class="tag-now">in the current source</span></li>
+<li>Writes a plain text report or a versioned JSON report. <span class="tag-now">in the current source</span></li>
+<li>Writes Markdown or Prometheus-format reports, reads targets from a file (<code>--targets</code>), and re-renders a
+stored JSON report with <code>pqcmap render</code>. <span class="tag-now">in the current source; first release 0.2.0</span></li>
+<li>Discovers what a host listens on (<code>discover</code>), including sockets bound to localhost only, and identifies the
+protocol by a polite banner or handshake exchange, never by port number alone. <code>check</code> then grades what it found. <span class="tag-now">in the current source; first release 0.2.0</span></li>
+<li>Audits the configuration behind each service: sshd, Caddy, WireGuard, GnuPG and certificate files. <span class="tag-plan">planned for 0.2.0</span>
+nginx, Apache httpd, HAProxy, Postfix, Dovecot, OpenSSL and OpenVPN follow. <span class="tag-plan">planned for 0.3.0</span></li>
+<li>Reports what it could not check. <code>discover</code> and <code>check</code> reports carry an <em>unchecked</em> list and a
+<em>coverage manifest</em>: which sources were examined, which were skipped and why, and which protocols have no check yet.
+<code>scan</code> reports have no such manifest. <span class="tag-now">in the current source; first release 0.2.0</span></li>
+<li>Discovers remote hosts by reading nmap XML that you pipe in (<code>check --from-nmap -</code>). <span class="tag-now">in the current source; first release 0.2.0</span></li>
+</ul>
+
+<h2>What pqcmap never does</h2>
+<ul>
+<li>It <strong>never scans ports</strong>. <code>scan</code> probes only the targets you name. <code>discover</code> and
+<code>check</code> contact only listeners found on this host. With <code>--from-nmap</code> they contact the ports in the
+nmap file you supply; the scan itself is a scanner you ran yourself.</li>
+<li>It <strong>never sends HTTP</strong>. A TLS probe completes handshakes and sends no application data and no ALPN.</li>
+<li>It <strong>never authenticates to a mail server and never sends mail</strong>. STARTTLS probes stop after the upgrade
+exchange.</li>
+<li>It <strong>never attempts SSH authentication</strong>. It reads the server banner and the key exchange
+initialisation message, and performs no key exchange.</li>
+<li>It <strong>never changes anything on the host</strong>. The only file it writes is the report you ask for with <code>--out</code>.</li>
+<li>It never probes port 2019, the Caddy admin API.</li>
+</ul>
+<p>Details are on the <a href="security.html">Security</a> page. Use pqcmap only against systems you own or are
+authorised to test.</p>
+
+<h2>Sample output</h2>
+<p>Text output of the current source against a local test server. The target name was replaced with a documentation
+name, <code>example.net</code>; no real host was scanned.</p>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> pqcmap scan --format text tls://example.net:443
+tls://example.net:443  <span class="wn">WARN</span>
+  <span class="wn">warn</span>  tls.certificate.key_p256  Leaf uses ECDSA P-256 [cnsa: fail]
+                                  issuer CN: &quot;example.net&quot;
+  <span class="wn">warn</span>  tls.groups.classical_accepted_alone  X25519 or P-256 accepted alone [cnsa: fail]
+                                             accepted alone: X25519, P-256
+  <span class="wn">warn</span>  tls.versions.tls12_accepted  TLS 1.2 accepted
+  <span class="ok">pass</span>  tls.groups.default_hybrid  Post-quantum hybrid selected
+                                   selected: X25519MLKEM768
+  <span class="in">info</span>  tls.groups.no_interim_fallback  P-384 and P-521 both rejected alone
+                                        P-384: rejected, P-521: rejected
+Run &quot;pqcmap explain &lt;reason&gt;&quot; for what it means and how to fix it.
+Summary: 1 target, 0 pass, 1 warn, 0 fail, 0 error</code></pre>
+<p>Each line is an outcome, a reason code and a title.
+The line below the title shows what was observed. Only some warn and fail lines carry a
+<code>[cnsa: ...]</code> note, which shows how the cnsa profile grades the same finding.</p>
+
+<h2>Quick start</h2>
+<p>Works in the current source. Building it is described on the <a href="download.html">Download</a> page.</p>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="c"># grade a TLS and an SSH endpoint with the default (pragmatic) profile</span>
+<span class="p">$</span> pqcmap scan tls://example.net:443 ssh://example.net:22
+
+<span class="c"># grade against CNSA and exit 1 on warnings as well as failures</span>
+<span class="p">$</span> pqcmap scan --profile cnsa --fail-on warn tls://example.net
+
+<span class="c"># what does a reason mean, and how do I fix it?</span>
+<span class="p">$</span> pqcmap explain tls.groups.classical_accepted_alone</code></pre>
+<p>These are in the current source and first released in 0.2.0:</p>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="c"># check whether mail servers offer STARTTLS, then grade their TLS</span>
+<span class="p">$</span> pqcmap scan smtp://mail.example.net:25 imap://mail.example.net:143
+
+<span class="c"># grade targets listed in a file and write a Markdown report</span>
+<span class="p">$</span> pqcmap scan --targets targets.txt --format markdown --out report.md
+
+<span class="c"># re-render a stored JSON report as Prometheus text, without touching the network</span>
+<span class="p">$</span> pqcmap render --format prom report.json
+
+<span class="c"># inventory what this host listens on, without grading</span>
+<span class="p">$</span> pqcmap discover
+
+<span class="c"># inventory and grade the host you are logged in to (root also reads root-only sources)</span>
+<span class="p">$</span> sudo pqcmap check
+
+<span class="c"># grade what an nmap run found on a host you are authorised to test</span>
+<span class="p">$</span> nmap -sT -oX - 192.0.2.10 | pqcmap check --from-nmap -</code></pre>
+
+<div class="news" id="news">
+<h2>News</h2>
+<dl>
+<dt>2026-12-06</dt>
+<dd><strong>The project is now called pqcmap.</strong> The tool was developed under the working name pqgrade; that name
+is already in use by another public project, so it was changed before any release. This site, the commands and the
+binary name use pqcmap. The code and repository are being renamed to match.</dd>
+<dt>2026-12-06</dt>
+<dd><strong>Project site and mascot.</strong> This site and the tardigrade mascot are published ahead of the first release.
+Nothing is downloadable yet.</dd>
+</dl>
+</div>
+</main>
+</div>
+<footer>
+<p>pqcmap is developed by WEBDEPLOY Srl</p>
+<p>pqcmap is free software under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></p>
+</footer>
+</div>
+</body>
+</html>
