@@ -130,19 +130,20 @@ func parseFlags(fs *flag.FlagSet, args []string, stdout, stderr io.Writer) error
 }
 
 type scanFlagOptions struct {
-	profile, format, out, sni *string
-	timeout, interval         *time.Duration
-	concurrency, maxTargets   *int
-	failOn                    *string
+	profile, format, out, sni, targets *string
+	timeout, interval                  *time.Duration
+	concurrency, maxTargets            *int
+	failOn                             *string
 }
 
 func newScanFlagSet(prog string) (*flag.FlagSet, scanFlagOptions) {
-	fs := flagSet(string(CommandScan), fmt.Sprintf("usage: %s %s [flags] TARGET...", prog, CommandScan))
+	fs := flagSet(string(CommandScan), fmt.Sprintf("usage: %s %s [flags] TARGET... | --targets FILE", prog, CommandScan))
 	options := scanFlagOptions{
 		profile:     fs.String(string(FlagProfile), string(catalog.Pragmatic), fmt.Sprintf("grading profile: %s or %s", catalog.Pragmatic, catalog.CNSA)),
 		format:      fs.String(string(FlagFormat), string(FormatAuto), "output format: "+formatHelp(report.Formats())),
 		out:         fs.String(string(FlagOut), "", "write report to file"),
 		sni:         fs.String(string(FlagSNI), "", "TLS SNI name"),
+		targets:     fs.String(string(FlagTargets), "", "read targets from FILE (- for stdin)"),
 		timeout:     fs.Duration(string(FlagTimeout), 10*time.Second, "timeout per handshake"),
 		interval:    fs.Duration(string(FlagMinInterval), 250*time.Millisecond, "minimum delay between connections to a host"),
 		concurrency: fs.Int(string(FlagConcurrency), 4, "maximum concurrent targets"),
@@ -201,18 +202,27 @@ func scanWithScanners(prog string, args []string, out, errOut io.Writer, registr
 	profile, profileErr := catalog.ParseProfile(*options.profile)
 	format, formatErr := ParseOutputFormat(*options.format)
 	failOn, failOnErr := catalog.ParseOutcome(*options.failOn)
-	if fs.NArg() == 0 || profileErr != nil || formatErr != nil || (format != FormatAuto && format != FormatText && format != FormatJSON) || failOnErr != nil || (failOn != catalog.Fail && failOn != catalog.Warn) || *options.timeout <= 0 || *options.interval < 0 || *options.concurrency < 1 || *options.maxTargets < 1 {
+	if (fs.NArg() == 0 && *options.targets == "") || (fs.NArg() > 0 && *options.targets != "") || profileErr != nil || formatErr != nil || (format != FormatAuto && format != FormatText && format != FormatJSON && format != FormatMarkdown && format != FormatPrometheus) || failOnErr != nil || (failOn != catalog.Fail && failOn != catalog.Warn) || *options.timeout <= 0 || *options.interval < 0 || *options.concurrency < 1 || *options.maxTargets < 1 {
 		fmt.Fprintln(errOut, "invalid scan options or missing target")
 		return 2
 	}
 	var ts []targetArg
-	for _, raw := range fs.Args() {
-		t, e := parseTarget(raw, *options.sni)
+	if *options.targets != "" {
+		parsed, e := loadTargetsFileWithSNI(*options.targets, *options.maxTargets, *options.sni)
 		if e != nil {
 			fmt.Fprintln(errOut, e)
 			return 2
 		}
-		ts = append(ts, t)
+		ts = parsed
+	} else {
+		for _, raw := range fs.Args() {
+			t, e := parseTarget(raw, *options.sni)
+			if e != nil {
+				fmt.Fprintln(errOut, e)
+				return 2
+			}
+			ts = append(ts, t)
+		}
 	}
 	scanOpts := scanOptions{profile: profile, timeout: *options.timeout, interval: *options.interval, concurrency: *options.concurrency, MaxTargets: *options.maxTargets}
 	if e := targetLimitError(len(ts), scanOpts.MaxTargets); e != nil {
@@ -252,9 +262,14 @@ func scanWithScanners(prog string, args []string, out, errOut io.Writer, registr
 	r.Targets = targets
 	r.Recount()
 	var e error
-	if fmtOut == FormatJSON {
+	switch fmtOut {
+	case FormatJSON:
 		e = r.JSON(out)
-	} else {
+	case FormatMarkdown:
+		e = r.Markdown(out)
+	case FormatPrometheus:
+		e = r.Prom(out)
+	default:
 		e = r.Text(out)
 	}
 	if reportFile != nil {

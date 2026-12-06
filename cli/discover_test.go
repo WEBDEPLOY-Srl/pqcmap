@@ -492,8 +492,9 @@ func TestCheckEndToEndWithRealProbes(t *testing.T) {
 	}
 	tlsID := "tls://example.org:" + strconv.Itoa(pTLS)
 	sshID := "ssh://testhost:" + strconv.Itoa(pSSH)
+	smtpID := "smtp://testhost:" + strconv.Itoa(pSMTP)
 	auditID := "audit://x509-file/etc/ssl/certs/web.pem"
-	if len(r.Targets) != 3 || byID[tlsID].Address != "127.0.0.1:"+strconv.Itoa(pTLS) || byID[sshID].Address != "127.0.0.1:"+strconv.Itoa(pSSH) || byID[auditID].Tool != catalog.ToolX509File {
+	if len(r.Targets) != 4 || byID[tlsID].Address != "127.0.0.1:"+strconv.Itoa(pTLS) || byID[sshID].Address != "127.0.0.1:"+strconv.Itoa(pSSH) || byID[smtpID].Address != "127.0.0.1:"+strconv.Itoa(pSMTP) || byID[auditID].Tool != catalog.ToolX509File {
 		t.Fatalf("targets %+v", r.Targets)
 	}
 	wantTLS := map[catalog.Reason]catalog.Outcome{
@@ -516,6 +517,10 @@ func TestCheckEndToEndWithRealProbes(t *testing.T) {
 	if got := reasonOutcomes(byID[sshID]); fmt.Sprint(got) != fmt.Sprint(wantSSH) {
 		t.Fatalf("ssh reasons %v", got)
 	}
+	wantSMTP := map[catalog.Reason]catalog.Outcome{catalog.ReasonSTARTTLSOfferedNo: catalog.Fail}
+	if byID[smtpID].Tool != catalog.ToolSMTPSTARTTLS || fmt.Sprint(reasonOutcomes(byID[smtpID])) != fmt.Sprint(wantSMTP) {
+		t.Fatalf("smtp target %+v", byID[smtpID])
+	}
 	if len(*audited) != 1 {
 		t.Fatalf("audit scanner saw %v", *audited)
 	}
@@ -525,7 +530,6 @@ func TestCheckEndToEndWithRealProbes(t *testing.T) {
 	}
 	sort.Strings(unchecked)
 	want := []string{
-		"no_tool tcp 127.0.0.1:" + strconv.Itoa(pSMTP),
 		"no_tool tcp 127.0.0.1:2019",
 		"tls_name_unknown *.wild.example.org",
 		"unsupported_package_manager package manager",
@@ -537,7 +541,7 @@ func TestCheckEndToEndWithRealProbes(t *testing.T) {
 	if r.Coverage == nil || len(r.Coverage.ProtocolsNotSupported) != len(catalog.CoverageRows) {
 		t.Fatalf("coverage %+v", r.Coverage)
 	}
-	if code != 0 || r.Summary.Warn != 2 || r.Summary.Pass != 1 {
+	if code != 1 || r.Summary.Warn != 2 || r.Summary.Pass != 1 || r.Summary.Fail != 1 || r.Summary.Targets != 4 {
 		t.Fatalf("exit %d summary %+v", code, r.Summary)
 	}
 	if deps.dialer.(*routeDialer).count("127.0.0.1:2019") != 0 {

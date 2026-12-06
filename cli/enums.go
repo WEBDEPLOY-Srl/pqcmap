@@ -41,7 +41,7 @@ const (
 func ParseFlagName(raw string) (FlagName, error) {
 	value := FlagName(raw)
 	switch value {
-	case FlagHelpShort, FlagHelpLong, FlagProfile, FlagFormat, FlagOut, FlagSNI, FlagTimeout, FlagMinInterval, FlagConcurrency, FlagMaxTargets, FlagFailOn, FlagJSON,
+	case FlagHelpShort, FlagHelpLong, FlagProfile, FlagFormat, FlagOut, FlagSNI, FlagTimeout, FlagMinInterval, FlagConcurrency, FlagMaxTargets, FlagFailOn, FlagJSON, FlagTargets,
 		FlagTLSName, FlagSniffAll, FlagSkipPort, FlagSniffTimeout, FlagMaxNames, FlagAllowRoot, FlagFromNmap:
 		return value, nil
 	default:
@@ -69,6 +69,7 @@ const (
 	FlagMaxTargets  FlagName = "max-targets"
 	FlagFailOn      FlagName = "fail-on"
 	FlagJSON        FlagName = "json"
+	FlagTargets     FlagName = "targets"
 )
 
 // Discovery flags (discover and check).

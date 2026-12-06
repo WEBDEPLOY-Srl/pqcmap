@@ -1,0 +1,302 @@
+{
+  "schemaVersion": "pqgrade-report/v1",
+  "scanner": {
+    "name": "pqgrade",
+    "version": "0.1.0",
+    "commit": "development",
+    "catalogVersion": "2026.12"
+  },
+  "profile": "cnsa",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "imap://127.0.0.1:<port>",
+      "tool": "imap-starttls",
+      "address": "127.0.0.1:<port>",
+      "name": "mail.example",
+      "host": null,
+      "verdict": "fail",
+      "findings": [
+        {
+          "check": "starttls.offered",
+          "reason": "starttls.offered.yes",
+          "outcome": "pass",
+          "anchor": "advisory-2",
+          "title": "STARTTLS is available",
+          "observed": {
+            "starttlsOffered": "yes"
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/starttls.offered.md#starttlsofferedyes"
+        },
+        {
+          "check": "tls.groups",
+          "reason": "tls.groups.default_hybrid",
+          "outcome": "warn",
+          "anchor": "cnsa-2.0",
+          "title": "Post-quantum hybrid selected",
+          "observed": {
+            "selectedGroup": "X25519MLKEM768"
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.groups.md#tlsgroupsdefault_hybrid"
+        },
+        {
+          "check": "tls.groups",
+          "reason": "tls.groups.classical_accepted_alone",
+          "outcome": "fail",
+          "anchor": "advisory-2",
+          "title": "X25519 or P-256 accepted alone",
+          "observed": {
+            "classicalAcceptedAlone": [
+              "X25519",
+              "P-256",
+              "P-384",
+              "P-521"
+            ],
+            "hybridsAcceptedAlone": [
+              "X25519MLKEM768"
+            ],
+            "rejectedAlone": [
+              "SecP256r1MLKEM768",
+              "SecP384r1MLKEM1024",
+              "MLKEM1024"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.groups.md#tlsgroupsclassical_accepted_alone"
+        },
+        {
+          "check": "tls.groups",
+          "reason": "tls.groups.p384_accepted_alone",
+          "outcome": "info",
+          "anchor": "cnsa-1.0",
+          "title": "P-384 accepted alone",
+          "observed": {
+            "classicalAcceptedAlone": [
+              "X25519",
+              "P-256",
+              "P-384",
+              "P-521"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.groups.md#tlsgroupsp384_accepted_alone"
+        },
+        {
+          "check": "tls.groups",
+          "reason": "tls.groups.p521_accepted_alone",
+          "outcome": "warn",
+          "anchor": "advisory-1",
+          "title": "P-521 accepted alone",
+          "observed": {
+            "classicalAcceptedAlone": [
+              "X25519",
+              "P-256",
+              "P-384",
+              "P-521"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.groups.md#tlsgroupsp521_accepted_alone"
+        },
+        {
+          "check": "tls.versions",
+          "reason": "tls.versions.tls12_accepted",
+          "outcome": "warn",
+          "anchor": "cnsa-1.0",
+          "title": "TLS 1.2 accepted",
+          "observed": {
+            "tls12": "accepted"
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.versions.md#tlsversionstls12_accepted"
+        },
+        {
+          "check": "tls.certificate",
+          "reason": "tls.certificate.key_p256",
+          "outcome": "fail",
+          "anchor": "advisory-1",
+          "title": "Leaf uses ECDSA P-256",
+          "observed": {
+            "keyAlgorithm": "ECDSA P-256",
+            "verifiedWithSystemRoots": false
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.certificate.md#tlscertificatekey_p256"
+        }
+      ],
+      "observations": {
+        "tls": {
+          "baseline": {
+            "result": "accepted",
+            "version": "1.3",
+            "selectedGroup": "X25519MLKEM768",
+            "cipherSuite": "TLS_AES_128_GCM_SHA256",
+            "helloRetryRequest": false
+          },
+          "probes": [
+            {
+              "offered": "X25519MLKEM768",
+              "result": "accepted",
+              "selectedGroup": "X25519MLKEM768"
+            },
+            {
+              "offered": "SecP256r1MLKEM768",
+              "result": "rejected",
+              "alert": "handshake failure"
+            },
+            {
+              "offered": "SecP384r1MLKEM1024",
+              "result": "rejected",
+              "alert": "handshake failure"
+            },
+            {
+              "offered": "MLKEM1024",
+              "result": "rejected",
+              "alert": "handshake failure"
+            },
+            {
+              "offered": "X25519",
+              "result": "accepted",
+              "selectedGroup": "X25519"
+            },
+            {
+              "offered": "P-256",
+              "result": "accepted",
+              "selectedGroup": "P-256"
+            },
+            {
+              "offered": "P-384",
+              "result": "accepted",
+              "selectedGroup": "P-384"
+            },
+            {
+              "offered": "P-521",
+              "result": "accepted",
+              "selectedGroup": "P-521"
+            }
+          ],
+          "tls12": {
+            "offered": "TLS 1.2",
+            "result": "accepted"
+          },
+          "classification": "HYBRID_CONFIRMED",
+          "leaf": {
+            "subject": "CN=example.org",
+            "issuer": "CN=example.org",
+            "keyAlgorithm": "ECDSA P-256",
+            "signatureAlgorithm": "ECDSA-SHA256",
+            "notAfter": "2026-12-04T10:00:00Z",
+            "sha256": "normalized"
+          },
+          "verifiedWithSystemRoots": false,
+          "hybridsAcceptedAlone": [
+            "X25519MLKEM768"
+          ],
+          "classicalAcceptedAlone": [
+            "X25519",
+            "P-256",
+            "P-384",
+            "P-521"
+          ],
+          "rejectedAlone": [
+            "SecP256r1MLKEM768",
+            "SecP384r1MLKEM1024",
+            "MLKEM1024"
+          ]
+        },
+        "ssh": null,
+        "starttls": {
+          "greeting": "* OK mail.example ready",
+          "capabilities": [
+            "IMAP4rev1",
+            "STARTTLS"
+          ],
+          "starttlsOffered": true,
+          "tls": {
+            "baseline": {
+              "result": "accepted",
+              "version": "1.3",
+              "selectedGroup": "X25519MLKEM768",
+              "cipherSuite": "TLS_AES_128_GCM_SHA256",
+              "helloRetryRequest": false
+            },
+            "probes": [
+              {
+                "offered": "X25519MLKEM768",
+                "result": "accepted",
+                "selectedGroup": "X25519MLKEM768"
+              },
+              {
+                "offered": "SecP256r1MLKEM768",
+                "result": "rejected",
+                "alert": "handshake failure"
+              },
+              {
+                "offered": "SecP384r1MLKEM1024",
+                "result": "rejected",
+                "alert": "handshake failure"
+              },
+              {
+                "offered": "MLKEM1024",
+                "result": "rejected",
+                "alert": "handshake failure"
+              },
+              {
+                "offered": "X25519",
+                "result": "accepted",
+                "selectedGroup": "X25519"
+              },
+              {
+                "offered": "P-256",
+                "result": "accepted",
+                "selectedGroup": "P-256"
+              },
+              {
+                "offered": "P-384",
+                "result": "accepted",
+                "selectedGroup": "P-384"
+              },
+              {
+                "offered": "P-521",
+                "result": "accepted",
+                "selectedGroup": "P-521"
+              }
+            ],
+            "tls12": {
+              "offered": "TLS 1.2",
+              "result": "accepted"
+            },
+            "classification": "HYBRID_CONFIRMED",
+            "leaf": {
+              "subject": "CN=example.org",
+              "issuer": "CN=example.org",
+              "keyAlgorithm": "ECDSA P-256",
+              "signatureAlgorithm": "ECDSA-SHA256",
+              "notAfter": "2026-12-04T10:00:00Z",
+              "sha256": "normalized"
+            },
+            "verifiedWithSystemRoots": false,
+            "hybridsAcceptedAlone": [
+              "X25519MLKEM768"
+            ],
+            "classicalAcceptedAlone": [
+              "X25519",
+              "P-256",
+              "P-384",
+              "P-521"
+            ],
+            "rejectedAlone": [
+              "SecP256r1MLKEM768",
+              "SecP384r1MLKEM1024",
+              "MLKEM1024"
+            ]
+          }
+        }
+      },
+      "errors": [],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 1,
+    "pass": 0,
+    "warn": 0,
+    "fail": 1,
+    "error": 0
+  }
+}

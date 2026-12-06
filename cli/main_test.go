@@ -182,8 +182,12 @@ func TestParseTarget(t *testing.T) {
 	}{
 		{string(catalog.SchemeTLS) + "://example.org", "example.org:443", false},
 		{string(catalog.SchemeSSH) + "://example.org:2222", "example.org:2222", false},
+		{string(catalog.SchemeSMTP) + "://example.org", "example.org:25", false},
+		{string(catalog.SchemeIMAP) + "://example.org", "example.org:143", false},
 		{string(catalog.SchemeTLS) + "://[2001:db8::1]", "[2001:db8::1]:443", false},
 		{string(catalog.SchemeTLS) + "://example.org:99999", "", true},
+		{string(catalog.SchemeSMTP) + "://example.org:2019", "", true},
+		{string(catalog.SchemeIMAP) + "://example.org:2019", "", true},
 		{string(catalog.SchemeSSH) + "://example.org:0", "", true},
 		{"https://example.org", "", true},
 		{string(catalog.SchemeTLS) + "://user@example.org", "", true},
@@ -319,7 +323,7 @@ func TestParseTargetUsesRegisteredSchemeDefaultPort(t *testing.T) {
 }
 
 func TestTargetParserErrorsAndLimit(t *testing.T) {
-	for _, raw := range []string{string(catalog.SchemeTLS) + "://example.org:2019", string(catalog.SchemeSSH) + "://example.org:2019"} {
+	for _, raw := range []string{string(catalog.SchemeTLS) + "://example.org:2019", string(catalog.SchemeSSH) + "://example.org:2019", string(catalog.SchemeSMTP) + "://example.org:2019", string(catalog.SchemeIMAP) + "://example.org:2019"} {
 		var out, errOut bytes.Buffer
 		if code := run([]string{string(CommandScan), raw}, &out, &errOut); code != 2 || strings.TrimSpace(errOut.String()) != "port 2019 (Caddy admin API) is never probed" {
 			t.Errorf("%s: exit=%d error=%q", raw, code, errOut.String())

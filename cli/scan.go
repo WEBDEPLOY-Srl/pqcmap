@@ -48,6 +48,8 @@ func registerScanner(scheme catalog.Scheme, defaultPort int, fn scanner) {
 func init() {
 	registerScanner(catalog.SchemeTLS, 443, func(ctx context.Context, t targetArg, o scanOptions) report.Target { return scanKnownTarget(ctx, t, o) })
 	registerScanner(catalog.SchemeSSH, 22, func(ctx context.Context, t targetArg, o scanOptions) report.Target { return scanKnownTarget(ctx, t, o) })
+	registerScanner(catalog.SchemeSMTP, 25, scanSMTP)
+	registerScanner(catalog.SchemeIMAP, 143, scanIMAP)
 }
 
 type hostGate struct {
