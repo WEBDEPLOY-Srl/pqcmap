@@ -883,17 +883,37 @@ func TestGlobDefaultDirectoryBudget(t *testing.T) {
 func TestResolvedIsTheWalkResult(t *testing.T) {
 	base := fixture(t)
 	le := filepath.Join(base, "etc/letsencrypt")
-	writeFile(t, filepath.Join(le, "archive", "example.org", "cert1.pem"), "c", 0o644)
-	symlink(t, "../../archive/example.org/cert1.pem", filepath.Join(le, "live", "example.org", "cert.pem"))
-	writeFile(t, filepath.Join(le, "plain.pem"), "p", 0o644)
-	for p, want := range map[string]string{
-		filepath.Join(le, "live", "example.org", "cert.pem"): filepath.Join(le, "archive", "example.org", "cert1.pem"),
-		filepath.Join(le, "plain.pem"):                       filepath.Join(le, "plain.pem"),
-	} {
-		f, resolved, _, err := OpenUnderRoots(p, []string{le})
-		if err != nil || resolved != want {
-			t.Fatalf("%s: resolved=%q err=%v", p, resolved, err)
+	first := filepath.Join(le, "archive", "example.org", "cert1.pem")
+	writeFile(t, first, "first", 0o644)
+	writeFile(t, filepath.Join(le, "archive", "example.org", "cert2.pem"), "second", 0o644)
+	link := filepath.Join(le, "live", "example.org", "cert.pem")
+	symlink(t, "../../archive/example.org/cert1.pem", link)
+	// The link is retargeted after the re-walk has verified the open file and
+	// before the path is displayed: a name-based resolution done at display
+	// time (filepath.EvalSymlinks) would describe cert2.pem, a file that was
+	// never opened.
+	swapped := false
+	w := &walker{hook: func(s walkStep) {
+		if s.phase == phaseRewalk && s.kind == stepOpened && s.lexical == first && !swapped {
+			swapped = true
+			_ = os.Remove(link)
+			symlink(t, "../../archive/example.org/cert2.pem", link)
 		}
-		f.Close()
+	}}
+	f, resolved, reason, err := w.openFile(link, []string{le})
+	if err != nil || !swapped {
+		t.Fatalf("reason=%q err=%v swapped=%v", reason, err, swapped)
 	}
+	defer f.Close()
+	data, _ := io.ReadAll(f)
+	if resolved != first || string(data) != "first" {
+		t.Fatalf("resolved=%q content=%q; want the opened file %s", resolved, data, first)
+	}
+	plain := filepath.Join(le, "plain.pem")
+	writeFile(t, plain, "p", 0o644)
+	g, resolved, _, err := OpenUnderRoots(plain, []string{le})
+	if err != nil || resolved != plain {
+		t.Fatalf("plain: resolved=%q err=%v", resolved, err)
+	}
+	g.Close()
 }
