@@ -28,42 +28,59 @@ Check `sshd -T` and the installed OpenSSH release documentation before rollout. 
 ## Results
 
 ### ssh.kex.mlkem_hybrid_offered
+Catalog: ssh pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
+Catalog note: ssh/cnsa: CNSA 2.0 specifies ML-KEM-1024; offered hybrid uses ML-KEM-768
 
 The server offers `mlkem768x25519-sha256` or `mlkem768nistp256-sha256`. Pragmatic: pass (valsorda); CNSA: warn (cnsa-2.0). Action: keep a supported hybrid enabled and assess whether a CNSA-sized method is required.
 
 ### ssh.kex.mlkem1024_p384_offered
+Catalog: ssh pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 
 The server offers `mlkem1024nistp384-sha384`. Pragmatic: pass (cnsa-2.0); CNSA: pass (cnsa-2.0). Action: retain the method while validating client compatibility.
 
 ### ssh.kex.sntrup_only_pq_offered
+Catalog: ssh pragmatic=warn@local-policy; cnsa=fail@cnsa-2.0
+Catalog note: ssh/cnsa: CNSA 2.0 specifies ML-KEM-1024; sntrup is not a CNSA 2.0 algorithm
 
 sntrup is the only recognized post-quantum key exchange offered. Pragmatic: warn (local-policy); CNSA: fail (cnsa-2.0). Action: add a CNSA 2.0 method where the server supports it.
 
 ### ssh.kex.no_pq_kex_offered
+Catalog: ssh pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 
 No recognized post-quantum key exchange is offered. Pragmatic: fail (advisory-2); CNSA: fail (advisory-2). Action: upgrade or configure a server that offers a supported hybrid method.
 
 ### ssh.kex.weak_curve_kex_offered
+Catalog: ssh pragmatic=info@advisory-1; cnsa=fail@advisory-1
+Catalog note: ssh/cnsa: PP-26-4956 action 1 flags curves other than P-384/P-521
 
 The server offers X25519 or P-256 classical key exchange. Pragmatic: info (advisory-1); CNSA: fail (advisory-1). Action: remove flagged groups when required clients support the remaining methods.
 
 ### ssh.kex.ecdh_p384_offered
+Catalog: ssh pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
+Catalog note: ssh/cnsa: CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-KEM-1024
 
 The server offers ECDH P-384. Pragmatic: info (cnsa-1.0); CNSA: warn (cnsa-1.0). Action: keep it as a classical interim option while enabling a post-quantum hybrid.
 
 ### ssh.kex.ecdh_p521_offered
+Catalog: ssh pragmatic=info@advisory-1; cnsa=warn@advisory-1
+Catalog note: ssh/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
 
 The server offers ECDH P-521. Pragmatic: info (advisory-1); CNSA: warn (advisory-1). Action: review the method against the applicable profile; enable P-384 or a supported hybrid as required.
 
 ### ssh.kex.ffdh_3072_or_more_offered
+Catalog: ssh pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
+Catalog note: ssh/cnsa: CNSA 1.0 permits 3072-bit DH; CNSA 2.0 specifies ML-KEM-1024
 
 The server offers finite-field DH with a modulus of at least 3072 bits. Pragmatic: info (cnsa-1.0); CNSA: warn (cnsa-1.0). Action: retain only as an interim classical method and enable a supported hybrid.
 
 ### ssh.kex.dh_gex_offered
+Catalog: ssh pragmatic=warn@local-policy; cnsa=fail@local-policy
+Catalog note: ssh/cnsa: Local policy: cannot confirm CNSA 1.0 3072-bit DH minimum
 
 The server offers group exchange, but this probe cannot observe its modulus. Pragmatic: warn (local-policy); CNSA: fail (local-policy). Action: replace it with a fixed group whose size is known or a supported hybrid.
 
 ### ssh.kex.weak_kex_offered
+Catalog: ssh pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 
 The server offers SHA-1 key exchange or a flagged weak finite-field group. Pragmatic: fail (local-policy); CNSA: fail (cnsa-1.0). Action: remove the reported weak methods.
 

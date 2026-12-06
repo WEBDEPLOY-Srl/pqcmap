@@ -28,34 +28,48 @@ Confirm the installed release supports the name and inspect its effective policy
 ## Results
 
 ### ssh.hostkeys.mldsa_hybrid_offered
+Catalog: ssh pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
+Catalog note: ssh/cnsa: CNSA 2.0 specifies ML-DSA-87; offered hybrid uses ML-DSA-44
 
 The server offers `ssh-mldsa44-ed25519`. Pragmatic: pass (valsorda); CNSA: warn (cnsa-2.0). Action: retain the supported hybrid and assess whether CNSA 2.0 host keys are required.
 
 ### ssh.hostkeys.no_pq_hostkey_offered
+Catalog: ssh pragmatic=warn@valsorda; cnsa=fail@cnsa-2.0
+Catalog note: ssh/cnsa: CNSA 2.0 requires ML-DSA-87
 
 No recognized post-quantum host key is offered. Pragmatic: warn (valsorda); CNSA: fail (cnsa-2.0). Action: deploy and enable a supported post-quantum host key.
 
 ### ssh.hostkeys.ecdsa_p256_offered
+Catalog: ssh pragmatic=warn@advisory-1; cnsa=fail@advisory-1
+Catalog note: ssh/cnsa: PP-26-4956 action 1 flags P-256 host keys
 
 The server offers ECDSA P-256. Pragmatic: warn (advisory-1); CNSA: fail (advisory-1). Action: replace it where compatible with a stronger profile-approved key.
 
 ### ssh.hostkeys.ecdsa_p384_offered
+Catalog: ssh pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
+Catalog note: ssh/cnsa: CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-DSA-87
 
 The server offers ECDSA P-384. Pragmatic: info (cnsa-1.0); CNSA: warn (cnsa-1.0). Action: retain as an interim classical key while preparing post-quantum host keys.
 
 ### ssh.hostkeys.ecdsa_p521_offered
+Catalog: ssh pragmatic=info@advisory-1; cnsa=warn@advisory-1
+Catalog note: ssh/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
 
 The server offers ECDSA P-521. Pragmatic: info (advisory-1); CNSA: warn (advisory-1). Action: review against the chosen profile and deploy the required key type.
 
 ### ssh.hostkeys.ed25519_offered
+Catalog: ssh pragmatic=info@advisory-1; cnsa=fail@advisory-1
+Catalog note: ssh/cnsa: PP-26-4956 action 1 flags EdDSA host keys, including Ed25519
 
 The server offers Ed25519. Pragmatic: info (advisory-1); CNSA: fail (advisory-1). Action: retain only for compatibility and enable a supported post-quantum host key.
 
 ### ssh.hostkeys.rsa_offered
+Catalog: ssh pragmatic=info@none; cnsa=info@none
 
 The server offers an RSA host key; its size is not observed. Pragmatic: info (no anchor); CNSA: info (no anchor). Action: inspect the configured public key's size locally.
 
 ### ssh.hostkeys.dsa_offered
+Catalog: ssh pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 
 The server offers DSA. Pragmatic: fail (local-policy); CNSA: fail (cnsa-1.0). Action: remove DSA host keys from the effective server configuration.
 

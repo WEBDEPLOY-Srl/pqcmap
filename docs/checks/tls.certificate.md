@@ -1,5 +1,5 @@
 # tls.certificate: TLS certificate keys
-Tool: tls, smtp-starttls, imap-starttls | Advisory actions: 3, 4
+Tool: tls, imap-starttls, smtp-starttls | Advisory actions: 3, 4
 
 ## What it checks
 
@@ -7,7 +7,7 @@ The check classifies the remote leaf certificate's public-key algorithm and size
 
 ## How it checks it
 
-It reads the peer certificates from the baseline TLS handshake already made for the target. It sends no application data or ALPN and reads no local certificate or private-key files. It reports bounded, sanitized public metadata and a certificate fingerprint; certificate PEM and private-key bytes are not included in the report. TLS dials and handshakes use `--timeout` (default 10 seconds); the complete target scan makes ten handshakes, but this check reads the baseline result only. Evidence is capped at 4 KiB.
+It reads the peer certificates from the baseline TLS handshake already made for the target. It sends no application data or ALPN and reads no local certificate or private-key files. It reports bounded, sanitized public metadata and a certificate fingerprint; certificate PEM and private-key bytes are not included in the report. TLS dials and handshakes use `--timeout` (default 10 seconds). After a successful baseline the complete target scan makes ten handshakes, but this check reads the baseline result only; if the baseline fails, the scan ends early. Evidence is capped at 4 KiB.
 
 ## Why it matters
 
@@ -59,8 +59,8 @@ Configure a certificate chain and matching key in the Dovecot TLS settings:
 
 ```text
 ssl = yes
-ssl_cert = </etc/ssl/certs/dovecot.pem
-ssl_key = </etc/ssl/private/dovecot.pem
+ssl_server_cert_file = /etc/ssl/certs/dovecot.pem
+ssl_server_key_file = /etc/ssl/private/dovecot.pem
 ```
 
 ### Stalwart
@@ -77,58 +77,121 @@ Install a certificate object with a chain and matching unencrypted private key; 
 ## Results
 
 ### tls.certificate.key_mldsa_87
+Catalog: tls pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
+Catalog: imap-starttls pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
+Catalog: smtp-starttls pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 
 The leaf key is ML-DSA-87. Pragmatic: pass (cnsa-2.0); CNSA: pass (cnsa-2.0). Action: retain the approved key and certificate chain.
 
 ### tls.certificate.key_mldsa_44_or_65
+Catalog: tls pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
+Catalog note: tls/cnsa: CNSA 2.0 requires ML-DSA-87
+Catalog: imap-starttls pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
+Catalog note: imap-starttls/cnsa: CNSA 2.0 requires ML-DSA-87
+Catalog: smtp-starttls pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
+Catalog note: smtp-starttls/cnsa: CNSA 2.0 requires ML-DSA-87
 
 The leaf key is ML-DSA-44 or ML-DSA-65. Pragmatic: pass (valsorda); CNSA: warn (cnsa-2.0). Action: use ML-DSA-87 when CNSA 2.0 applies.
 
 ### tls.certificate.key_rsa_3072_or_more
+Catalog: tls pragmatic=pass@cnsa-1.0; cnsa=warn@cnsa-1.0
+Catalog note: tls/cnsa: CNSA 1.0 permits RSA at 3072 bits; CNSA 2.0 specifies ML-DSA-87
+Catalog: imap-starttls pragmatic=pass@cnsa-1.0; cnsa=warn@cnsa-1.0
+Catalog note: imap-starttls/cnsa: CNSA 1.0 permits RSA at 3072 bits; CNSA 2.0 specifies ML-DSA-87
+Catalog: smtp-starttls pragmatic=pass@cnsa-1.0; cnsa=warn@cnsa-1.0
+Catalog note: smtp-starttls/cnsa: CNSA 1.0 permits RSA at 3072 bits; CNSA 2.0 specifies ML-DSA-87
 
 The leaf uses RSA with at least 3072 bits. Pragmatic: pass (cnsa-1.0); CNSA: warn (cnsa-1.0). Action: retain as an interim key and plan post-quantum certificate support.
 
 ### tls.certificate.key_p384
+Catalog: tls pragmatic=pass@cnsa-1.0; cnsa=warn@cnsa-1.0
+Catalog note: tls/cnsa: CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-DSA-87
+Catalog: imap-starttls pragmatic=pass@cnsa-1.0; cnsa=warn@cnsa-1.0
+Catalog note: imap-starttls/cnsa: CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-DSA-87
+Catalog: smtp-starttls pragmatic=pass@cnsa-1.0; cnsa=warn@cnsa-1.0
+Catalog note: smtp-starttls/cnsa: CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-DSA-87
 
 The leaf uses ECDSA P-384. Pragmatic: pass (cnsa-1.0); CNSA: warn (cnsa-1.0). Action: retain as an interim key and plan post-quantum certificate support.
 
 ### tls.certificate.key_p521
+Catalog: tls pragmatic=pass@advisory-1; cnsa=warn@advisory-1
+Catalog note: tls/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
+Catalog: imap-starttls pragmatic=pass@advisory-1; cnsa=warn@advisory-1
+Catalog note: imap-starttls/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
+Catalog: smtp-starttls pragmatic=pass@advisory-1; cnsa=warn@advisory-1
+Catalog note: smtp-starttls/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
 
 The leaf uses ECDSA P-521. Pragmatic: pass (advisory-1); CNSA: warn (advisory-1). Action: follow the selected profile's migration path.
 
 ### tls.certificate.key_p256
+Catalog: tls pragmatic=warn@advisory-1; cnsa=fail@advisory-1
+Catalog note: tls/cnsa: PP-26-4956 action 1 flags curves other than P-384/P-521, including P-256
+Catalog: imap-starttls pragmatic=warn@advisory-1; cnsa=fail@advisory-1
+Catalog note: imap-starttls/cnsa: PP-26-4956 action 1 flags curves other than P-384/P-521, including P-256
+Catalog: smtp-starttls pragmatic=warn@advisory-1; cnsa=fail@advisory-1
+Catalog note: smtp-starttls/cnsa: PP-26-4956 action 1 flags curves other than P-384/P-521, including P-256
 
 The leaf uses ECDSA P-256. Pragmatic: warn (advisory-1); CNSA: fail (advisory-1). Action: replace it with a profile-approved certificate key.
 
 ### tls.certificate.key_other_ecdsa
+Catalog: tls pragmatic=fail@advisory-1; cnsa=fail@advisory-1
+Catalog: imap-starttls pragmatic=fail@advisory-1; cnsa=fail@advisory-1
+Catalog: smtp-starttls pragmatic=fail@advisory-1; cnsa=fail@advisory-1
 
 The leaf uses ECDSA on a curve other than P-256, P-384, or P-521. Pragmatic: fail (advisory-1); CNSA: fail (advisory-1). Action: replace it with a supported profile-approved key.
 
 ### tls.certificate.key_ed25519
+Catalog: tls pragmatic=warn@advisory-1; cnsa=fail@advisory-1
+Catalog note: tls/cnsa: PP-26-4956 action 1 flags EdDSA, including Ed25519
+Catalog: imap-starttls pragmatic=warn@advisory-1; cnsa=fail@advisory-1
+Catalog note: imap-starttls/cnsa: PP-26-4956 action 1 flags EdDSA, including Ed25519
+Catalog: smtp-starttls pragmatic=warn@advisory-1; cnsa=fail@advisory-1
+Catalog note: smtp-starttls/cnsa: PP-26-4956 action 1 flags EdDSA, including Ed25519
 
 The leaf uses Ed25519. Pragmatic: warn (advisory-1); CNSA: fail (advisory-1). Action: deploy a supported post-quantum signing certificate where required.
 
 ### tls.certificate.key_rsa_2048_to_3071
+Catalog: tls pragmatic=warn@advisory-3; cnsa=fail@cnsa-1.0
+Catalog note: tls/cnsa: CNSA 1.0 specifies a 3072-bit RSA minimum; this key is smaller
+Catalog: imap-starttls pragmatic=warn@advisory-3; cnsa=fail@cnsa-1.0
+Catalog note: imap-starttls/cnsa: CNSA 1.0 specifies a 3072-bit RSA minimum; this key is smaller
+Catalog: smtp-starttls pragmatic=warn@advisory-3; cnsa=fail@cnsa-1.0
+Catalog note: smtp-starttls/cnsa: CNSA 1.0 specifies a 3072-bit RSA minimum; this key is smaller
 
 The leaf uses RSA from 2048 through 3071 bits. Pragmatic: warn (advisory-3); CNSA: fail (cnsa-1.0). Action: rotate to at least RSA-3072 for the CNSA 1.0 interim path or to a post-quantum key.
 
 ### tls.certificate.key_rsa_below_2048
+Catalog: tls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
+Catalog: imap-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
+Catalog: smtp-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 
 The leaf uses RSA below 2048 bits. Pragmatic: fail (local-policy); CNSA: fail (cnsa-1.0). Action: replace it with a supported stronger key.
 
 ### tls.certificate.key_dsa
+Catalog: tls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
+Catalog: imap-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
+Catalog: smtp-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 
 The leaf uses DSA. Pragmatic: fail (local-policy); CNSA: fail (cnsa-1.0). Action: replace the DSA certificate.
 
 ### tls.certificate.signature_sha1
+Catalog: tls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
+Catalog: imap-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
+Catalog: smtp-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 
 The leaf certificate signature uses SHA-1. Pragmatic: fail (local-policy); CNSA: fail (cnsa-1.0). Action: reissue the certificate with a supported signature algorithm.
 
 ### tls.certificate.signature_md5
+Catalog: tls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
+Catalog: imap-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
+Catalog: smtp-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 
 The leaf certificate signature uses MD5. Pragmatic: fail (local-policy); CNSA: fail (cnsa-1.0). Action: reissue the certificate with a supported signature algorithm.
 
 ### tls.certificate.chain_below_leaf
+Catalog: tls pragmatic=info@none; cnsa=info@none
+Catalog: imap-starttls pragmatic=info@none; cnsa=info@none
+Catalog: smtp-starttls pragmatic=info@none; cnsa=info@none
 
 At least one recorded chain key ranks below the leaf key under the local comparison. Pragmatic: info (no anchor); CNSA: info (no anchor). Action: review the reported chain keys and replace weaker certificates where required.
 

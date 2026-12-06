@@ -1,5 +1,5 @@
 # tls.groups: TLS key exchange groups
-Tool: tls | Advisory actions: 1, 2, 6
+Tool: tls, imap-starttls, smtp-starttls | Advisory actions: 1, 2, 6
 
 ## What it checks
 
@@ -7,7 +7,7 @@ The check classifies the group selected by a baseline handshake and whether each
 
 ## How it checks it
 
-One target scan makes ten TLS handshakes: one baseline, one for each of eight single-group ClientHellos, and one TLS 1.2 handshake for the version check. It sends no application data or ALPN. SNI uses the target name. Each dial and handshake is bounded by `--timeout` (default 10 seconds), with a default 250 ms minimum interval between sessions to one host. A failed baseline suppresses membership claims. Remote certificate and protocol text is sanitized; observed evidence is capped at 4 KiB. No server files are read.
+After a successful baseline, a complete target scan makes ten TLS handshakes: one baseline, one for each of eight single-group ClientHellos, and one TLS 1.2 handshake for the version check. A failed baseline ends early and suppresses membership claims. It sends no application data or ALPN. SNI uses the target name. Each dial and handshake is bounded by `--timeout` (default 10 seconds), with a default 250 ms minimum interval between sessions to one host. Remote certificate and protocol text is sanitized; observed evidence is capped at 4 KiB. No server files are read.
 
 ## Why it matters
 
@@ -29,11 +29,13 @@ example.org {
 
 ### nginx
 
-Configure the installed nginx/OpenSSL build with supported group names:
+Configure the installed nginx/OpenSSL build with the hybrid first and its classical fallback:
 
 ```nginx
 ssl_ecdh_curve X25519MLKEM768:secp384r1;
 ```
+
+The hybrid group requires OpenSSL >= 3.5; confirm the installed nginx build exposes that group.
 
 ### HAProxy
 
@@ -42,6 +44,8 @@ Set the bind groups supported by the installed TLS library:
 ```haproxy
 ssl-default-bind-curves X25519MLKEM768:secp384r1
 ```
+
+The hybrid group requires OpenSSL >= 3.5; confirm HAProxy and its TLS library accept it.
 
 ### Stalwart
 
@@ -58,20 +62,20 @@ Use a server release with an explicit supported group setting if the group list 
 Postfix with a compatible OpenSSL build can set its automatically negotiated ECDH curve list:
 
 ```text
-tls_eecdh_auto_curves = X25519:P-384
+tls_eecdh_auto_curves = X25519MLKEM768, X25519, P-384
 ```
 
-This list does not configure post-quantum hybrids; confirm library support before expecting hybrid groups.
+The hybrid group requires Postfix 3.10 or later with OpenSSL >= 3.5. Keep it first; retain the classical groups only as client-compatibility fallbacks. Postfix accepts whitespace- or comma-separated list values.
 
 ### Dovecot
 
 Dovecot's `ssl_curve_list` orders elliptic curves supported by its SSL library:
 
 ```text
-ssl_curve_list = P-384
+ssl_curve_list = X25519MLKEM768:P-384
 ```
 
-This setting does not by itself enable post-quantum groups; confirm library support and retain a compatible curve list.
+The hybrid group requires OpenSSL >= 3.5 and a Dovecot/TLS-library build that exposes it. Keep it first and retain P-384 as a classical compatibility fallback.
 
 ### Go servers
 
@@ -84,42 +88,87 @@ Set an explicit curve preference list when appropriate:
 ## Results
 
 ### tls.groups.default_hybrid_cnsa
+Catalog: tls pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
+Catalog: imap-starttls pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
+Catalog: smtp-starttls pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 
 The baseline selected SecP384r1MLKEM1024 or MLKEM1024. Pragmatic: pass (cnsa-2.0); CNSA: pass (cnsa-2.0). Action: retain the CNSA-sized hybrid.
 
 ### tls.groups.default_hybrid
+Catalog: tls pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
+Catalog note: tls/cnsa: CNSA 2.0 specifies ML-KEM-1024; the selected hybrid uses ML-KEM-768
+Catalog: imap-starttls pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
+Catalog note: imap-starttls/cnsa: CNSA 2.0 specifies ML-KEM-1024; the selected hybrid uses ML-KEM-768
+Catalog: smtp-starttls pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
+Catalog note: smtp-starttls/cnsa: CNSA 2.0 specifies ML-KEM-1024; the selected hybrid uses ML-KEM-768
 
 The baseline selected X25519MLKEM768 or SecP256r1MLKEM768. Pragmatic: pass (valsorda); CNSA: warn (cnsa-2.0). Action: use a CNSA 2.0 method when that profile applies.
 
 ### tls.groups.default_classical_pq_available
+Catalog: tls pragmatic=warn@advisory-5; cnsa=fail@advisory-2
+Catalog note: tls/cnsa: PP-26-4956 action 2: enable PQC where available; server selected classical although a hybrid is accepted
+Catalog: imap-starttls pragmatic=warn@advisory-5; cnsa=fail@advisory-2
+Catalog note: imap-starttls/cnsa: PP-26-4956 action 2: enable PQC where available; server selected classical although a hybrid is accepted
+Catalog: smtp-starttls pragmatic=warn@advisory-5; cnsa=fail@advisory-2
+Catalog note: smtp-starttls/cnsa: PP-26-4956 action 2: enable PQC where available; server selected classical although a hybrid is accepted
 
 A classical group was selected although a hybrid completed alone. Pragmatic: warn (advisory-5); CNSA: fail (advisory-2). Action: review server preference and enable the required hybrid by default.
 
 ### tls.groups.default_classical_no_pq
+Catalog: tls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
+Catalog: imap-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
+Catalog: smtp-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 
 A classical group was selected and every hybrid membership probe was explicitly rejected. Pragmatic: fail (advisory-2); CNSA: fail (advisory-2). Action: upgrade or configure a TLS stack that supports a hybrid.
 
 ### tls.groups.classical_accepted_alone
+Catalog: tls pragmatic=warn@advisory-2; cnsa=fail@advisory-2
+Catalog note: tls/cnsa: PP-26-4956 action 2: remove weaker curves; X25519 and P-256 are not CNSA-approved
+Catalog: imap-starttls pragmatic=warn@advisory-2; cnsa=fail@advisory-2
+Catalog note: imap-starttls/cnsa: PP-26-4956 action 2: remove weaker curves; X25519 and P-256 are not CNSA-approved
+Catalog: smtp-starttls pragmatic=warn@advisory-2; cnsa=fail@advisory-2
+Catalog note: smtp-starttls/cnsa: PP-26-4956 action 2: remove weaker curves; X25519 and P-256 are not CNSA-approved
 
 X25519 or P-256 completed a single-group handshake. Pragmatic: warn (advisory-2); CNSA: fail (advisory-2). Action: remove the flagged groups when required clients support the remaining groups.
 
 ### tls.groups.p384_accepted_alone
+Catalog: tls pragmatic=info@cnsa-1.0; cnsa=info@cnsa-1.0
+Catalog: imap-starttls pragmatic=info@cnsa-1.0; cnsa=info@cnsa-1.0
+Catalog: smtp-starttls pragmatic=info@cnsa-1.0; cnsa=info@cnsa-1.0
 
 P-384 completed a single-group handshake. Pragmatic: info (cnsa-1.0); CNSA: info (cnsa-1.0). Action: retain as a classical interim option while enabling post-quantum groups.
 
 ### tls.groups.p521_accepted_alone
+Catalog: tls pragmatic=info@advisory-1; cnsa=warn@advisory-1
+Catalog note: tls/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
+Catalog: imap-starttls pragmatic=info@advisory-1; cnsa=warn@advisory-1
+Catalog note: imap-starttls/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
+Catalog: smtp-starttls pragmatic=info@advisory-1; cnsa=warn@advisory-1
+Catalog note: smtp-starttls/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
 
 P-521 completed a single-group handshake. Pragmatic: info (advisory-1); CNSA: warn (advisory-1). Action: follow the selected profile and prefer P-384 where CNSA 1.0 applies.
 
 ### tls.groups.no_interim_fallback
+Catalog: tls pragmatic=info@local-policy; cnsa=warn@cnsa-1.0
+Catalog note: tls/cnsa: CNSA 1.0 Table II specifies P-384; P-384 and P-521 both rejected alone
+Catalog: imap-starttls pragmatic=info@local-policy; cnsa=warn@cnsa-1.0
+Catalog note: imap-starttls/cnsa: CNSA 1.0 Table II specifies P-384; P-384 and P-521 both rejected alone
+Catalog: smtp-starttls pragmatic=info@local-policy; cnsa=warn@cnsa-1.0
+Catalog note: smtp-starttls/cnsa: CNSA 1.0 Table II specifies P-384; P-384 and P-521 both rejected alone
 
 P-384 and P-521 were both explicitly rejected alone. Pragmatic: info (local-policy); CNSA: warn (cnsa-1.0). Action: enable P-384 when the CNSA 1.0 interim path applies.
 
 ### tls.groups.pq_only
+Catalog: tls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
+Catalog: imap-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
+Catalog: smtp-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 
 All four classical groups were explicitly rejected alone. Pragmatic: pass (advisory-2); CNSA: pass (advisory-2). Action: retain the accepted post-quantum configuration and verify client interoperability.
 
 ### tls.groups.inconclusive
+Catalog: tls pragmatic=error@none; cnsa=error@none
+Catalog: imap-starttls pragmatic=error@none; cnsa=error@none
+Catalog: smtp-starttls pragmatic=error@none; cnsa=error@none
 
 At least one group probe neither completed nor received an explicit rejection. Pragmatic: error (no grade); CNSA: error (no grade). Action: inspect the group and stable error code, then repeat under reachable network conditions.
 

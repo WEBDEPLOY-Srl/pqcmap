@@ -14,7 +14,7 @@ Operator-named files are opened with `O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_NOCTTY|O_
 
 ## Markdown output
 
-`scan --format markdown` writes a Markdown report with target and finding tables, plus inventory, unchecked, and coverage sections when those report fields are present. Values are sanitized and Markdown table delimiters and metacharacters are escaped. `render --format markdown FILE.json` reads a stored report locally and writes the same format.
+`scan --format markdown` writes a Markdown report with target and finding tables, plus inventory, unchecked, and coverage sections when those report fields are present. It retains a row for every target, including repeated IDs with different names. Values are sanitized and Markdown table delimiters and metacharacters are escaped. `render --format markdown FILE.json` reads a stored report locally and writes the same format.
 
 ## Prometheus exposition
 
@@ -25,17 +25,19 @@ Operator-named files are opened with `O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_NOCTTY|O_
 # TYPE pqgrade_info gauge
 pqgrade_info{version="0.2.0",commit="<sha>",catalogVersion="<v>",profile="pragmatic",mode="scan"} 1
 # TYPE pqgrade_scan_timestamp_seconds gauge        (generatedAt, unix seconds)
+# HELP pqgrade_scan_duration_seconds Sum of target probe durations in seconds.
 # TYPE pqgrade_scan_duration_seconds gauge
 # TYPE pqgrade_targets gauge                       {verdict="pass|warn|fail|error"} count from summary
 # TYPE pqgrade_target_verdict gauge
 pqgrade_target_verdict{target="tls://ms.example.org:443",tool="tls",host="gp-wd",name="ms.example.org",verdict="fail"} 0
    (four series per target, one per verdict value, exactly one of them 1)
 # TYPE pqgrade_finding gauge
-pqgrade_finding{target="...",tool="...",host="...",check="tls.groups",reason="tls.groups.classical_accepted_alone",outcome="warn",anchor="advisory-2"} 1
-# TYPE pqgrade_target_errors gauge                 {target,tool,host} count of errors[]
+pqgrade_finding{target="...",tool="...",host="...",name="...",check="tls.groups",reason="tls.groups.classical_accepted_alone",outcome="warn",anchor="advisory-2"} 1
+# TYPE pqgrade_target_errors gauge                 {target,tool,host,name} count of errors[]
+pqgrade_target_errors{target="...",tool="...",host="...",name="..."} 0
 # TYPE pqgrade_unchecked gauge                     {host,kind,reason} count
 ```
 
-`pqgrade_info` identifies the build and run. `pqgrade_targets` exports the report summary counts. There are four `pqgrade_target_verdict` samples per target, exactly one with value 1. `pqgrade_finding` exports one sample per finding. `pqgrade_target_errors` counts each target's `errors[]`; `pqgrade_unchecked` aggregates by subject as `host`, `kind`, and `reason`. Output order is stable and duplicate series are omitted. The pragmatic alert contract is `pqgrade_target_verdict{verdict="fail"} == 1`.
+`pqgrade_info` identifies the build and run. `pqgrade_scan_timestamp_seconds` is the report generation time; `pqgrade_scan_duration_seconds` is the sum of target probe durations. `pqgrade_targets` exports the report summary counts. There are four `pqgrade_target_verdict` samples per target identity `(id,name)`, exactly one with value 1. Every per-target metric carries the target `name` label; this distinguishes virtual hosts when one address is scanned with multiple SNI names. An exact duplicate `(id,name)` is rejected before metrics are written. Markdown retains a row for every target. `pqgrade_finding` exports one sample per finding. `pqgrade_target_errors` counts each target's `errors[]`; `pqgrade_unchecked` groups by `inventory.hostname` (empty when absent), `kind`, and `reason`, not by `subject`. Output order is stable. The pragmatic alert contract is `pqgrade_target_verdict{verdict="fail"} == 1`.
 
-`render` accepts stored reports with a known `schemaVersion`, rejects invalid JSON and unknown schema versions with exit 2, and makes no network connections.
+`render` accepts stored reports with a known `schemaVersion`, rejects invalid JSON and unknown schema versions with exit 2, and makes no network connections. It rejects unknown struct fields and requires top-level `schemaVersion`, `scanner`, `profile`, `generatedAt`, `targets`, and `summary`. It also requires scanner and summary members, and each target, finding, error, observation, and STARTTLS object's report-v1 required members; optional `unchecked`, `inventory`, and `coverage` sections are validated when present. Closed enum values are parsed through their typed parsers. It enforces renderer-relevant limits: finding titles and error messages 256 characters; STARTTLS greetings 1024 characters, at most 64 capabilities of 128 characters each; unchecked rows 501 with subject 128 and detail 256; inventory sockets and files 500 each, software 100, socket target lists 20 with target strings 256, hostname 253, platform 128, socket bind/process/netns/hint 128 and banner prefix 64, file paths/resolved paths 4096 and file tool 128, software package/version/hint 128; coverage arrays 32 examined sources, 32 skipped sources, 16 supported protocols, 32 unsupported protocols, and 8 notes of 200 characters, with at most 4 ports per unsupported protocol. It does not invoke a general JSON Schema engine or reconcile summary counts against target records.

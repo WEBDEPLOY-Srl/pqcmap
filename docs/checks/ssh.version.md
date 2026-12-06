@@ -28,18 +28,22 @@ Use only names supported by the installed release.
 ## Results
 
 ### ssh.version.openssh_10_6_or_later
+Catalog: ssh pragmatic=info@advisory-5; cnsa=info@advisory-5
 
 The banner indicates OpenSSH 10.6 or later. Pragmatic: info (advisory-5); CNSA: info (advisory-5). Action: verify KEXINIT and host-key results; the banner is not proof.
 
 ### ssh.version.openssh_9_9_to_10_5
+Catalog: ssh pragmatic=info@advisory-5; cnsa=info@advisory-5
 
 The banner indicates OpenSSH 9.9 through 10.5. Pragmatic: info (advisory-5); CNSA: info (advisory-5). Action: verify the deployed algorithms and plan an update when needed.
 
 ### ssh.version.openssh_below_9_9
+Catalog: ssh pragmatic=info@advisory-5; cnsa=info@advisory-5
 
 The banner indicates an earlier OpenSSH version. Pragmatic: info (advisory-5); CNSA: info (advisory-5). Action: update through the platform's supported process and re-check KEXINIT.
 
 ### ssh.version.not_openssh_or_hidden
+Catalog: ssh pragmatic=info@none; cnsa=info@none
 
 The banner is not a recognized OpenSSH version. Pragmatic: info (no anchor); CNSA: info (no anchor). Action: identify the implementation and assess its supported algorithms directly.
 

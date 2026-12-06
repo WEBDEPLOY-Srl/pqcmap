@@ -1,5 +1,5 @@
 # tls.versions: TLS protocol versions
-Tool: tls | Advisory actions: 2, 5
+Tool: tls, imap-starttls, smtp-starttls | Advisory actions: 2, 5
 
 ## What it checks
 
@@ -7,7 +7,7 @@ The check reports whether the baseline supports TLS 1.3 and whether a separate T
 
 ## How it checks it
 
-The baseline handshake is shared with `tls.groups` and `tls.certificate`. One separate TLS 1.2-only handshake uses every cipher suite exposed by Go's `tls.CipherSuites()` and `tls.InsecureCipherSuites()`, including RSA key-exchange suites. Go's standard library has no DHE cipher suites, so a DHE-only TLS 1.2 server may appear to reject TLS 1.2. The complete target scan makes ten handshakes total; dials and handshakes use `--timeout` (default 10 seconds) and a default 250 ms minimum interval per host. No application data or ALPN is sent, no server files are read, and observed evidence is capped at 4 KiB.
+The baseline handshake is shared with `tls.groups` and `tls.certificate`. One separate TLS 1.2-only handshake uses every cipher suite exposed by Go's `tls.CipherSuites()` and `tls.InsecureCipherSuites()`, including RSA key-exchange suites. Go's standard library has no DHE cipher suites, so a DHE-only TLS 1.2 server may appear to reject TLS 1.2. After a successful baseline, the complete target scan makes ten handshakes total; a failed baseline ends early. Dials and handshakes use `--timeout` (default 10 seconds) and a default 250 ms minimum interval per host. No application data or ALPN is sent, no server files are read, and observed evidence is capped at 4 KiB.
 
 ## Why it matters
 
@@ -70,18 +70,32 @@ Set disabled versions per listener. For a TLS 1.3-only listener, disable TLS 1.2
 ## Results
 
 ### tls.versions.tls13_only
+Catalog: tls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
+Catalog: imap-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
+Catalog: smtp-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 
 TLS 1.3 completed and TLS 1.2 was explicitly rejected. Pragmatic: pass (advisory-2); CNSA: pass (advisory-2). Action: retain the TLS 1.3 configuration and check client compatibility.
 
 ### tls.versions.tls12_accepted
+Catalog: tls pragmatic=warn@advisory-2; cnsa=warn@cnsa-1.0
+Catalog: imap-starttls pragmatic=warn@advisory-2; cnsa=warn@cnsa-1.0
+Catalog: smtp-starttls pragmatic=info@advisory-2; cnsa=info@advisory-2
+Catalog note: smtp-starttls/cnsa: PP-26-4956 action 2: SMTP peers negotiate TLS opportunistically and many senders still need TLS 1.2; the advisory allows TLS 1.2 where TLS 1.3 is not possible
+Catalog note: smtp-starttls/pragmatic: PP-26-4956 action 2: SMTP peers negotiate TLS opportunistically and many senders still need TLS 1.2; the advisory allows TLS 1.2 where TLS 1.3 is not possible
 
-The TLS 1.2 handshake completed. Pragmatic: warn (advisory-2); CNSA: warn (cnsa-1.0). Action: enable TLS 1.3 and retain TLS 1.2 only where interoperability requires it.
+The TLS 1.2 handshake completed. For `tls` and `imap-starttls`, Pragmatic: warn (advisory-2); CNSA: warn (cnsa-1.0). For `smtp-starttls`, Pragmatic and CNSA: info (advisory-2), with the catalog note above explaining SMTP interoperability. Action: enable TLS 1.3 and retain TLS 1.2 only where interoperability requires it; for SMTP, plan TLS 1.3 rollout while preserving required TLS 1.2 compatibility.
 
 ### tls.versions.tls13_unsupported
+Catalog: tls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
+Catalog: imap-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
+Catalog: smtp-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 
 The baseline completed below TLS 1.3. Pragmatic: fail (advisory-2); CNSA: fail (advisory-2). Action: upgrade or reconfigure the TLS stack to support TLS 1.3.
 
 ### tls.versions.inconclusive
+Catalog: tls pragmatic=error@none; cnsa=error@none
+Catalog: imap-starttls pragmatic=error@none; cnsa=error@none
+Catalog: smtp-starttls pragmatic=error@none; cnsa=error@none
 
 No explicit alert or completed handshake determined the version result. Pragmatic: error (no grade); CNSA: error (no grade). Action: inspect `errors[]` and the stable probe code, then repeat the check.
 

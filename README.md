@@ -90,9 +90,13 @@ Browse the [check guide index](docs/checks/README.md) for every check's method, 
 
 ## How pqgrade relates to other tools
 
-Several open-source tools check remote TLS and SSH endpoints for post-quantum support, for example [pqcscan](https://github.com/anvilsecure/pqcutils/tree/main/pqcscan), [testssl.sh](https://github.com/testssl/testssl.sh) and [ssh-audit](https://github.com/jtesta/ssh-audit). For cryptographic assets in directories and container images, see [cbomkit-theia](https://github.com/cbomkit/cbomkit-theia).
+Several open-source tools check remote TLS and SSH endpoints for post-quantum support, for example [pqcscan](https://github.com/anvilsecure/pqcutils), [testssl.sh](https://github.com/testssl/testssl.sh) and [ssh-audit](https://github.com/jtesta/ssh-audit). For cryptographic assets in directories and container images, see [cbomkit-theia](https://github.com/cbomkit/cbomkit-theia).
 
 pqgrade's role is host-side inventory, including sockets, network namespaces, and configuration audits; advisory grading with two profiles and anchors; and coverage honesty through explicit unchecked results and a coverage manifest. See the check guides and output-format documentation for the grading and report contracts.
+
+CBOM output (CycloneDX 1.6) is planned for 0.2.0.
+
+CBOM output (CycloneDX 1.6) is planned for 0.2.0.
 
 ## Exit codes
 
