@@ -8,7 +8,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
@@ -188,17 +187,4 @@ func uncheckedReasons(us []report.Unchecked) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-// requireRootOwnedSystem skips tests that check the host's real programs
-// when / or /usr is not owned by uid 0 as seen from the test, as in rootless
-// containers and user-namespace sandboxes with unusual uid mappings.
-func requireRootOwnedSystem(t *testing.T) {
-	t.Helper()
-	for _, dir := range []string{"/", "/usr"} {
-		var st syscall.Stat_t
-		if err := syscall.Stat(dir, &st); err != nil || st.Uid != 0 {
-			t.Skipf("%s is not owned by uid 0 here (rootless or user-namespace sandbox); the real program checks need a root-owned system tree", dir)
-		}
-	}
 }

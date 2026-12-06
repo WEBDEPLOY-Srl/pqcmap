@@ -20,7 +20,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
@@ -185,9 +184,9 @@ func TestAuditGoldens(t *testing.T) {
 				}
 				d, err := os.Open(home)
 				return d, []discover.ChainStat{
-					{Path: "/", Mode: syscall.S_IFDIR | 0o755}, {Path: "/home", Mode: syscall.S_IFDIR | 0o755},
-					{Path: "/home/alice", Mode: syscall.S_IFDIR | 0o750, Uid: uint32(tc.euid)},
-					{Path: "/home/alice/.gnupg", Mode: syscall.S_IFDIR | 0o700, Uid: uint32(tc.euid)},
+					{Path: "/", Mode: testModeDirectory | 0o755}, {Path: "/home", Mode: testModeDirectory | 0o755},
+					{Path: "/home/alice", Mode: testModeDirectory | 0o750, Uid: uint32(tc.euid)},
+					{Path: "/home/alice/.gnupg", Mode: testModeDirectory | 0o700, Uid: uint32(tc.euid)},
 				}, discover.ReasonNone, err
 			}
 			args := append(tc.args, "--"+string(FlagFormat), string(FormatJSON))
@@ -230,9 +229,7 @@ func TestAuditUsageErrors(t *testing.T) {
 	}
 	_ = os.Chmod(writable, 0o777)
 	fifo := filepath.Join(dir, "fifo")
-	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	createFIFO(t, fifo, 0o600)
 	ex := &fakeExec{}
 	real := testAuditDeps(base, 0, ex)
 	real.validateRoot = discover.ValidateOperatorRoot

@@ -244,6 +244,8 @@ var allowedFileOpenPaths = map[string]bool{
 	"discover/sockets_linux.go": true,
 	"discover/privilege.go":     true,
 	"cli/reportfile.go":         true,
+	"cli/input_unix.go":         true,
+	"cli/input_other.go":        true,
 	// Operator-named input files (targets list, stored report, nmap XML): final-component O_NOFOLLOW, fstat regular, size cap; not discovered data.
 	"cli/input.go": true,
 }

@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -148,9 +147,7 @@ func TestScanTargetsRejectsSymlinkFIFOAndMaxPlusOne(t *testing.T) {
 	}
 
 	fifo := filepath.Join(dir, "targets.pipe")
-	if err := syscall.Mkfifo(fifo, 0600); err != nil {
-		t.Fatal(err)
-	}
+	createFIFO(t, fifo, 0600)
 	done := make(chan struct {
 		code   int
 		stderr string

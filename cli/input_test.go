@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"syscall"
 )
 
 func TestOpenOperatorFileEnforcesMaxPlusOneAndRegularNoFollow(t *testing.T) {
@@ -80,9 +78,7 @@ func TestOpenTargetsSizeBoundaryOnRegularFiles(t *testing.T) {
 
 func TestOpenOperatorFileRejectsFIFOWithoutBlocking(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "pipe")
-	if err := syscall.Mkfifo(path, 0600); err != nil {
-		t.Fatal(err)
-	}
+	createFIFO(t, path, 0600)
 	done := make(chan error, 1)
 	go func() { _, err := openOperatorFile(path, 16); done <- err }()
 	select {

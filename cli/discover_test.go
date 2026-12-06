@@ -20,7 +20,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -562,9 +561,7 @@ func TestCheckEndToEndWithRealProbes(t *testing.T) {
 func TestDiscoveryFlagErrors(t *testing.T) {
 	dir := t.TempDir()
 	fifo := filepath.Join(dir, "fifo")
-	if err := syscall.Mkfifo(fifo, 0o644); err != nil {
-		t.Skip("mkfifo unavailable")
-	}
+	createFIFO(t, fifo, 0o644)
 	writable := filepath.Join(dir, "gw")
 	if err := os.Mkdir(writable, 0o775); err != nil {
 		t.Fatal(err)

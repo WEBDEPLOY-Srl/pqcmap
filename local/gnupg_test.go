@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -99,7 +98,7 @@ func trustAbove(base string) func(string, []string) (*os.File, []discover.ChainS
 		d, chain, reason, err := discover.OpenDirChainUnderRoots(p, roots)
 		for i := range chain {
 			if chain[i].Path != base && !strings.HasPrefix(chain[i].Path, base+"/") {
-				chain[i].Uid, chain[i].Mode = 0, syscall.S_IFDIR|0o755
+				chain[i].Uid, chain[i].Mode = 0, testModeDirectory|0o755
 			}
 		}
 		return d, chain, reason, err
@@ -226,9 +225,7 @@ func TestGnuPGHomeSelection(t *testing.T) {
 	})
 	t.Run("fifo", func(t *testing.T) {
 		fifo := filepath.Join(t.TempDir(), "fifo")
-		if err := syscall.Mkfifo(fifo, 0o600); err != nil {
-			t.Skipf("mkfifo: %v", err)
-		}
+		createFIFO(t, fifo, 0o600)
 		ex := gpgExec(colonFixture)
 		done := make(chan Result, 1)
 		go func() { done <- RunGnuPG(context.Background(), gnupgOptions(fifo, os.Geteuid(), ex)) }()
@@ -306,16 +303,16 @@ func TestGnuPGExitStatusKeepsOutput(t *testing.T) {
 func TestGnuPGAncestorsMustBeRootOrEUIDOwnedAndNotWritable(t *testing.T) {
 	home := gnupgHomeDir(t, 0o700)
 	euid := os.Geteuid()
-	dirMode := uint32(syscall.S_IFDIR | 0o755)
-	homeStat := discover.ChainStat{Path: "/srv/app/keys", Mode: syscall.S_IFDIR | 0o700, Uid: uint32(euid)}
+	dirMode := testModeDirectory | 0o755
+	homeStat := discover.ChainStat{Path: "/srv/app/keys", Mode: testModeDirectory | 0o700, Uid: uint32(euid)}
 	for _, tc := range []struct {
 		name   string
 		parent discover.ChainStat
 		detail string
 	}{
 		{"0755 parent owned by another uid", discover.ChainStat{Path: "/srv/app", Mode: dirMode, Uid: uint32(euid + 4242)}, "/srv/app is owned by uid"},
-		{"group-writable root-owned parent", discover.ChainStat{Path: "/srv/app", Mode: syscall.S_IFDIR | 0o775}, "/srv/app is group- or other-writable"},
-		{"sticky world-writable parent", discover.ChainStat{Path: "/srv/app", Mode: syscall.S_IFDIR | 0o1777}, "/srv/app is group- or other-writable"},
+		{"group-writable root-owned parent", discover.ChainStat{Path: "/srv/app", Mode: testModeDirectory | 0o775}, "/srv/app is group- or other-writable"},
+		{"sticky world-writable parent", discover.ChainStat{Path: "/srv/app", Mode: testModeDirectory | 0o1777}, "/srv/app is group- or other-writable"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ex := gpgExec(colonFixture)
@@ -327,12 +324,12 @@ func TestGnuPGAncestorsMustBeRootOrEUIDOwnedAndNotWritable(t *testing.T) {
 	// At euid 0 only root-owned ancestors are allowed.
 	ex := gpgExec(colonFixture)
 	opt := gnupgOptions(home, 0, ex)
-	opt.OpenDir = syntheticChain(home, []discover.ChainStat{{Path: "/", Mode: dirMode}, {Path: "/srv", Mode: dirMode, Uid: 1000}, {Path: "/srv/keys", Mode: syscall.S_IFDIR | 0o700}})
+	opt.OpenDir = syntheticChain(home, []discover.ChainStat{{Path: "/", Mode: dirMode}, {Path: "/srv", Mode: dirMode, Uid: 1000}, {Path: "/srv/keys", Mode: testModeDirectory | 0o700}})
 	assertForeign(t, RunGnuPG(context.Background(), opt), ex, "/srv is owned by uid 1000")
 	// Outside euid 0 an ancestor owned by the euid is accepted.
 	ex = gpgExec(colonFixture)
 	opt = gnupgOptions(home, euid, ex)
-	opt.OpenDir = syntheticChain(home, []discover.ChainStat{{Path: "/", Mode: dirMode}, {Path: "/home/me", Mode: dirMode, Uid: uint32(euid)}, {Path: "/home/me/.gnupg", Mode: syscall.S_IFDIR | 0o700, Uid: uint32(euid)}})
+	opt.OpenDir = syntheticChain(home, []discover.ChainStat{{Path: "/", Mode: dirMode}, {Path: "/home/me", Mode: dirMode, Uid: uint32(euid)}, {Path: "/home/me/.gnupg", Mode: testModeDirectory | 0o700, Uid: uint32(euid)}})
 	if res := RunGnuPG(context.Background(), opt); res.Target == nil || len(ex.calls) != 1 {
 		t.Fatalf("euid-owned ancestor refused: %+v", res.Unchecked)
 	}
@@ -440,12 +437,12 @@ func TestSystemProgramsAreTrustedOnThisHost(t *testing.T) {
 }
 
 func TestTrustedChain(t *testing.T) {
-	dir := uint32(syscall.S_IFDIR | 0o755)
-	ok := []discover.ChainStat{{Path: "/", Mode: dir}, {Path: "/usr", Mode: dir}, {Path: "/usr/local/bin/gpg", Mode: syscall.S_IFREG | 0o755}}
+	dir := testModeDirectory | 0o755
+	ok := []discover.ChainStat{{Path: "/", Mode: dir}, {Path: "/usr", Mode: dir}, {Path: "/usr/local/bin/gpg", Mode: testModeRegular | 0o755}}
 	if err := trustedChain(ok); err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []discover.ChainStat{{Path: "/usr", Mode: dir, Uid: 1000}, {Path: "/usr", Mode: syscall.S_IFDIR | 0o775}, {Path: "/usr", Mode: syscall.S_IFDIR | 0o1777}} {
+	for _, bad := range []discover.ChainStat{{Path: "/usr", Mode: dir, Uid: 1000}, {Path: "/usr", Mode: testModeDirectory | 0o775}, {Path: "/usr", Mode: testModeDirectory | 0o1777}} {
 		if err := trustedChain([]discover.ChainStat{ok[0], bad, ok[2]}); err == nil || !strings.HasPrefix(err.Error(), "/usr ") {
 			t.Errorf("%+v accepted: %v", bad, err)
 		}
