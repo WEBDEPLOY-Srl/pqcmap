@@ -41,6 +41,26 @@ func certificate(t *testing.T) tls.Certificate {
 	}
 	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
 }
+
+func TestScanUsesInjectedDialerForEveryHandshake(t *testing.T) {
+	config := &tls.Config{Certificates: []tls.Certificate{certificate(t)}, MinVersion: tls.VersionTLS12, MaxVersion: tls.VersionTLS13}
+	calls := 0
+	obs := Scan(context.Background(), Options{SNI: "example.org", Timeout: 2 * time.Second, Dial: func(context.Context) (net.Conn, error) {
+		calls++
+		client, server := net.Pipe()
+		go func() {
+			defer server.Close()
+			_ = tls.Server(server, config).Handshake()
+		}()
+		return client, nil
+	}})
+	if calls != 10 {
+		t.Fatalf("dialer called %d times; want one per handshake", calls)
+	}
+	if obs.Baseline.Result != Accepted {
+		t.Fatalf("baseline = %s, want accepted", obs.Baseline.Result)
+	}
+}
 func server(t *testing.T, cfg *tls.Config) (string, func()) {
 	t.Helper()
 	ln, e := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")

@@ -98,6 +98,7 @@ type Options struct {
 	Address, SNI         string
 	Timeout, MinInterval time.Duration
 	Resolver             *net.Resolver
+	Dial                 func(context.Context) (net.Conn, error)
 }
 type handshake struct {
 	state     tls.ConnectionState
@@ -205,8 +206,14 @@ func Scan(ctx context.Context, opt Options) Observation {
 func connect(ctx context.Context, opt Options, min, max uint16, groups []Group) handshake {
 	dialCtx, cancel := context.WithTimeout(ctx, opt.Timeout)
 	defer cancel()
-	d := net.Dialer{Resolver: opt.Resolver}
-	raw, err := d.DialContext(dialCtx, string(catalog.NetworkTCP), opt.Address)
+	var raw net.Conn
+	var err error
+	if opt.Dial != nil {
+		raw, err = opt.Dial(dialCtx)
+	} else {
+		d := net.Dialer{Resolver: opt.Resolver}
+		raw, err = d.DialContext(dialCtx, string(catalog.NetworkTCP), opt.Address)
+	}
 	if err != nil {
 		return handshake{err: err, errorCode: classifyNetError(err)}
 	}
