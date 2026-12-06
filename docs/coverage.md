@@ -4,7 +4,7 @@ Every `discover` and `check` report carries a `coverage` object that states what
 
 ## `sourcesExamined` and `sourcesSkipped`
 
-`sourcesExamined` lists the sources whose input was read in this run. `sourcesSkipped` lists `{source, reason}` for sources that were not read.
+`sourcesExamined` lists the sources whose input was read in this run. `sourcesSkipped` lists `{source, reason}` for sources that were not read, or not read completely. The two lists are aggregates per source: a source with several files, of which some were read and at least one was rejected as larger than the read bound, appears in `sourcesExamined` and in `sourcesSkipped` with reason `parse_error`.
 
 | Source | What it is |
 |---|---|
