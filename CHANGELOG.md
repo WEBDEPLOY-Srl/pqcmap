@@ -5,6 +5,7 @@
 ### Fixed
 
 - Support Windows builds; validate operator files with `Lstat` and `os.SameFile` on non-Unix platforms.
+- Open stored reports on Windows without following reparse points; remove `report.Observations.Local` so schema-v1 omits the reserved field.
 - Explain stored reports with identifiers from newer catalogs.
 
 ### Changed

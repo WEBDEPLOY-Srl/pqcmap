@@ -29,20 +29,6 @@ func TestBoundObserved(t *testing.T) {
 	}
 }
 
-func TestObservationsMarshalLocalAsReserved(t *testing.T) {
-	data, err := json.Marshal(Observations{TLS: nil, SSH: nil, Local: map[string]any{"evidence": "evidence marker"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got map[string]any
-	if err := json.Unmarshal(data, &got); err != nil {
-		t.Fatal(err)
-	}
-	if _, exists := got["local"]; exists {
-		t.Fatalf("observations.local emitted: %s", data)
-	}
-}
-
 func TestTextDoesNotReorderReportFindings(t *testing.T) {
 	first, second := catalog.ReasonSSHVersionNotOpenSSHOrHidden, catalog.ReasonTLSGroupsDefaultHybrid
 	r := Report{Targets: []Target{{ID: string(catalog.SchemeSSH) + "://example.org:22", Tool: catalog.ToolSSH, Name: "example.org", Verdict: catalog.Warn, Findings: []Finding{{Reason: first, Title: "last"}, {Reason: second, Title: "first"}}}}}

@@ -73,14 +73,6 @@ type Observations struct {
 	SSH any `json:"ssh"`
 	// STARTTLS observations must include ehloExtensions or capabilities, even when empty.
 	STARTTLS *StartTLSObservation `json:"starttls,omitempty"`
-	Local    any                  `json:"local,omitempty"`
-}
-
-// MarshalJSON keeps local-audit evidence out of observations in report schema v1.
-func (observations Observations) MarshalJSON() ([]byte, error) {
-	type schemaV1Observations Observations
-	observations.Local = nil
-	return json.Marshal(schemaV1Observations(observations))
 }
 
 type StartTLSObservation struct {

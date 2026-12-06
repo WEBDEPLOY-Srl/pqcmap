@@ -106,4 +106,4 @@ Host key algorithms are the effective `HostKeyAlgorithms` restricted to the pres
 
 ## Report shape
 
-Audit findings carry their evidence in `findings[].observed`; the keys are listed in each check guide. `observations.local` is reserved and always null in report schema v1. `x509-file` fills `observations.tls` with the synthesized leaf (`leaf`, `chainKeyAlgorithms`) for certificate files. Errors use the stage `audit`.
+Audit findings carry their evidence in `findings[].observed`; the keys are listed in each check guide. `observations.local` is absent (reserved) in report schema v1. `x509-file` fills `observations.tls` with the synthesized leaf (`leaf`, `chainKeyAlgorithms`) for certificate files. Errors use the stage `audit`.
