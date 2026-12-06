@@ -1,0 +1,287 @@
+{
+  "mode": "check",
+  "privilege": "default",
+  "unchecked": [
+    {
+      "kind": "socket",
+      "subject": "tcp 192.0.2.10:8080",
+      "reason": "sniff_inconclusive",
+      "detail": "nmap open|filtered"
+    },
+    {
+      "kind": "udp",
+      "subject": "udp 192.0.2.10:51820",
+      "reason": "udp_not_probeable",
+      "detail": "nmap: wireguard"
+    },
+    {
+      "kind": "socket",
+      "subject": "192.0.2.11",
+      "reason": "unreachable",
+      "detail": "nmap: host down"
+    },
+    {
+      "kind": "socket",
+      "subject": "tcp 192.0.2.10:2019",
+      "reason": "no_tool",
+      "detail": "caddy admin api, never probed"
+    },
+    {
+      "kind": "socket",
+      "subject": "tcp 192.0.2.10:5432",
+      "reason": "no_tool",
+      "detail": "on the skip list; pass --sniff-all to probe; nmap: postgresql"
+    }
+  ],
+  "coverage": {
+    "sourcesExamined": [
+      "nmap-xml",
+      "sniff-tcp",
+      "certificate-sans"
+    ],
+    "sourcesSkipped": [
+      {
+        "source": "proc-net-tcp",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "proc-net-udp",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "process-map",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "netns",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "caddyfile",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "caddy-json",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "nginx",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "postfix",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "hostname",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "dpkg",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "pacman",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "ssh-hostkeys-pub",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "sshd-config",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "wireguard-config",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "gnupg-keyring",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "letsencrypt",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "ssl-private",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "caddy-data",
+        "reason": "disabled_by_flag"
+      }
+    ],
+    "protocolsSupported": [
+      "tls",
+      "ssh"
+    ],
+    "protocolsNotSupported": [
+      {
+        "protocol": "ldaps",
+        "ports": [
+          636
+        ],
+        "transport": "tcp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "mqtt-tls",
+        "ports": [
+          8883
+        ],
+        "transport": "tcp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "dns-over-tls",
+        "ports": [
+          853
+        ],
+        "transport": "tcp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "postgresql-tls",
+        "ports": [
+          5432
+        ],
+        "transport": "tcp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "mysql-tls",
+        "ports": [
+          3306
+        ],
+        "transport": "tcp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "ipsec-ike",
+        "ports": [
+          500,
+          4500
+        ],
+        "transport": "udp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "openvpn",
+        "ports": [
+          1194
+        ],
+        "transport": "tcp+udp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "quic-http3",
+        "ports": [
+          443
+        ],
+        "transport": "udp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "pop3-stls",
+        "ports": [
+          110
+        ],
+        "transport": "tcp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "dnssec",
+        "ports": [],
+        "transport": "dns",
+        "reason": "phase_3"
+      },
+      {
+        "protocol": "dkim",
+        "ports": [],
+        "transport": "dns",
+        "reason": "phase_3"
+      },
+      {
+        "protocol": "haproxy-config",
+        "ports": [],
+        "transport": "file",
+        "reason": "no_tool"
+      }
+    ],
+    "notes": [
+      "containers in other network namespaces are visible only when pqgrade runs as root",
+      "UDP listeners are inventoried, not probed",
+      "port hints and nmap service names never identify a service",
+      "files the invoking user cannot read are listed as root_required; rerun with sudo to include them",
+      "pqgrade never scans ports; remote hosts come from an nmap XML file"
+    ]
+  },
+  "schemaVersion": "pqgrade-report/v1",
+  "scanner": {
+    "name": "pqgrade",
+    "version": "0.1.0",
+    "commit": "development",
+    "catalogVersion": "2026.12"
+  },
+  "profile": "pragmatic",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "ssh://www.example.org:<port>",
+      "tool": "ssh",
+      "address": "192.0.2.10:<port>",
+      "name": "www.example.org",
+      "host": "www.example.org",
+      "source": "nmap",
+      "verdict": "pass",
+      "findings": [],
+      "observations": {
+        "tls": null,
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    },
+    {
+      "id": "tls://www.example.org:<port>",
+      "tool": "tls",
+      "address": "192.0.2.10:<port>",
+      "name": "www.example.org",
+      "host": "www.example.org",
+      "source": "nmap",
+      "verdict": "pass",
+      "findings": [],
+      "observations": {
+        "tls": null,
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    },
+    {
+      "id": "tls://host10.example.org:<port>",
+      "tool": "tls",
+      "address": "192.0.2.10:<port>",
+      "name": "host10.example.org",
+      "host": "www.example.org",
+      "source": "nmap",
+      "verdict": "pass",
+      "findings": [],
+      "observations": {
+        "tls": null,
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 3,
+    "pass": 3,
+    "warn": 0,
+    "fail": 0,
+    "error": 0
+  }
+}

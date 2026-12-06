@@ -1,0 +1,327 @@
+{
+  "mode": "discover",
+  "privilege": "default",
+  "inventory": {
+    "hostname": "testhost",
+    "platform": "linux/amd64",
+    "sockets": [
+      {
+        "proto": "tcp",
+        "bind": "0.0.0.0",
+        "port": 22,
+        "scope": "public",
+        "uid": 0,
+        "process": null,
+        "netns": "host",
+        "identified": "ssh",
+        "hint": "ssh",
+        "targets": [
+          "ssh://testhost:22"
+        ]
+      },
+      {
+        "proto": "tcp",
+        "bind": "::",
+        "port": 22,
+        "scope": "public",
+        "uid": 0,
+        "process": null,
+        "netns": "host",
+        "identified": "ssh",
+        "hint": "ssh",
+        "targets": [
+          "ssh://testhost:22"
+        ]
+      },
+      {
+        "proto": "tcp",
+        "bind": "127.0.0.1",
+        "port": 25,
+        "scope": "loopback",
+        "uid": 0,
+        "process": null,
+        "netns": "host",
+        "identified": "smtp",
+        "hint": "smtp",
+        "targets": []
+      },
+      {
+        "proto": "tcp",
+        "bind": "0.0.0.0",
+        "port": 443,
+        "scope": "public",
+        "uid": 33,
+        "process": null,
+        "netns": "host",
+        "identified": "tls",
+        "hint": "https",
+        "targets": [
+          "tls://example.org:443",
+          "tls://www.example.org:443"
+        ]
+      },
+      {
+        "proto": "tcp",
+        "bind": "127.0.0.1",
+        "port": 2019,
+        "scope": "loopback",
+        "uid": 33,
+        "process": null,
+        "netns": "host",
+        "identified": "excluded",
+        "hint": "caddy-admin",
+        "targets": []
+      },
+      {
+        "proto": "tcp",
+        "bind": "127.0.0.1",
+        "port": 5432,
+        "scope": "loopback",
+        "uid": 70,
+        "process": null,
+        "netns": "host",
+        "identified": "skipped",
+        "hint": "postgresql",
+        "targets": []
+      },
+      {
+        "proto": "udp",
+        "bind": "0.0.0.0",
+        "port": 51820,
+        "scope": "public",
+        "uid": 0,
+        "process": null,
+        "netns": "host",
+        "identified": "skipped",
+        "hint": "wireguard",
+        "targets": []
+      }
+    ],
+    "names": {
+      "sources": [
+        "caddyfile"
+      ],
+      "count": 2
+    },
+    "files": [
+      {
+        "path": "/etc/ssl/certs/web.pem",
+        "tool": "x509-file",
+        "readable": true
+      }
+    ]
+  },
+  "unchecked": [
+    {
+      "kind": "socket",
+      "subject": "tcp 127.0.0.1:25",
+      "reason": "no_tool",
+      "detail": "smtp; no tool is registered for it"
+    },
+    {
+      "kind": "socket",
+      "subject": "tcp 127.0.0.1:2019",
+      "reason": "no_tool",
+      "detail": "caddy admin api, never probed"
+    },
+    {
+      "kind": "socket",
+      "subject": "tcp 127.0.0.1:5432",
+      "reason": "no_tool",
+      "detail": "on the skip list; pass --sniff-all to probe"
+    },
+    {
+      "kind": "udp",
+      "subject": "udp 0.0.0.0:51820",
+      "reason": "udp_not_probeable",
+      "detail": "wireguard"
+    },
+    {
+      "kind": "name",
+      "subject": "*.wild.example.org",
+      "reason": "tls_name_unknown",
+      "detail": "wildcard"
+    },
+    {
+      "kind": "package",
+      "subject": "package manager",
+      "reason": "unsupported_package_manager",
+      "detail": "no dpkg or pacman database found"
+    }
+  ],
+  "coverage": {
+    "sourcesExamined": [
+      "proc-net-tcp",
+      "proc-net-udp",
+      "caddyfile",
+      "sniff-tcp"
+    ],
+    "sourcesSkipped": [
+      {
+        "source": "process-map",
+        "reason": "root_required"
+      },
+      {
+        "source": "netns",
+        "reason": "root_required"
+      },
+      {
+        "source": "caddy-json",
+        "reason": "not_present"
+      },
+      {
+        "source": "nginx",
+        "reason": "not_present"
+      },
+      {
+        "source": "postfix",
+        "reason": "not_present"
+      },
+      {
+        "source": "wireguard-config",
+        "reason": "root_required"
+      },
+      {
+        "source": "letsencrypt",
+        "reason": "root_required"
+      },
+      {
+        "source": "ssl-private",
+        "reason": "root_required"
+      },
+      {
+        "source": "caddy-data",
+        "reason": "root_required"
+      },
+      {
+        "source": "dpkg",
+        "reason": "not_present"
+      },
+      {
+        "source": "pacman",
+        "reason": "not_present"
+      }
+    ],
+    "protocolsSupported": [
+      "tls",
+      "ssh"
+    ],
+    "protocolsNotSupported": [
+      {
+        "protocol": "ldaps",
+        "ports": [
+          636
+        ],
+        "transport": "tcp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "mqtt-tls",
+        "ports": [
+          8883
+        ],
+        "transport": "tcp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "dns-over-tls",
+        "ports": [
+          853
+        ],
+        "transport": "tcp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "postgresql-tls",
+        "ports": [
+          5432
+        ],
+        "transport": "tcp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "mysql-tls",
+        "ports": [
+          3306
+        ],
+        "transport": "tcp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "ipsec-ike",
+        "ports": [
+          500,
+          4500
+        ],
+        "transport": "udp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "openvpn",
+        "ports": [
+          1194
+        ],
+        "transport": "tcp+udp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "quic-http3",
+        "ports": [
+          443
+        ],
+        "transport": "udp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "pop3-stls",
+        "ports": [
+          110
+        ],
+        "transport": "tcp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "dnssec",
+        "ports": [],
+        "transport": "dns",
+        "reason": "phase_3"
+      },
+      {
+        "protocol": "dkim",
+        "ports": [],
+        "transport": "dns",
+        "reason": "phase_3"
+      },
+      {
+        "protocol": "haproxy-config",
+        "ports": [],
+        "transport": "file",
+        "reason": "no_tool"
+      }
+    ],
+    "notes": [
+      "containers in other network namespaces are visible only when pqgrade runs as root",
+      "UDP listeners are inventoried, not probed",
+      "port hints and nmap service names never identify a service",
+      "files the invoking user cannot read are listed as root_required; rerun with sudo to include them",
+      "pqgrade never scans ports; remote hosts come from an nmap XML file"
+    ]
+  },
+  "schemaVersion": "pqgrade-report/v1",
+  "scanner": {
+    "name": "pqgrade",
+    "version": "0.1.0",
+    "commit": "development",
+    "catalogVersion": "2026.12"
+  },
+  "profile": "pragmatic",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [],
+  "summary": {
+    "targets": 0,
+    "pass": 0,
+    "warn": 0,
+    "fail": 0,
+    "error": 0
+  }
+}
