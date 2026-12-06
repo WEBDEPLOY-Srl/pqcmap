@@ -205,8 +205,13 @@ type nmapPortState struct {
 	service  string
 }
 
+// maxNmapErrorBytes bounds the decoder text kept in an error message.
+const maxNmapErrorBytes = 512
+
+// invalidNmap wraps a parse failure. encoding/xml copies raw element and
+// attribute names into its messages, so the text is sanitized here.
 func invalidNmap(format string, args ...any) error {
-	return fmt.Errorf("%w: %s", ErrInvalidNmap, fmt.Sprintf(format, args...))
+	return fmt.Errorf("%w: %s", ErrInvalidNmap, sanitize.Remote([]byte(fmt.Sprintf(format, args...)), maxNmapErrorBytes))
 }
 
 // ReadNmapXML reads an nmap XML document of at most 16 MiB with a strict

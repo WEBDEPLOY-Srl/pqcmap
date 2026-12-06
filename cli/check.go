@@ -8,11 +8,15 @@ import (
 	"io"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/discover"
+	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
 	"github.com/WEBDEPLOY-Srl/pqgrade/report"
 )
 
 // stdinArgument names standard input for --from-nmap.
 const stdinArgument = "-"
+
+// maxErrorText bounds hostile-input error text printed to stderr.
+const maxErrorText = 512
 
 // runCheck discovers local services, or reads an nmap XML file, and grades
 // every identified service and audit file through the shared target path.
@@ -90,10 +94,10 @@ func readNmapInput(arg string, deps discoveryDeps, errOut io.Writer) (*discover.
 		fmt.Fprintf(errOut, "nmap XML %v\n", err)
 		return nil, 2
 	case errors.Is(err, discover.ErrInvalidNmap):
-		fmt.Fprintln(errOut, err)
+		fmt.Fprintln(errOut, sanitize.Remote([]byte(err.Error()), maxErrorText))
 		return nil, 2
 	case err != nil:
-		fmt.Fprintf(errOut, "read nmap XML: %v\n", err)
+		fmt.Fprintf(errOut, "read nmap XML: %s\n", sanitize.Remote([]byte(err.Error()), maxErrorText))
 		return nil, 2
 	}
 	return scan, 0

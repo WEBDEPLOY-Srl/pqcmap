@@ -23,6 +23,7 @@ import (
 	"syscall"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
 	"github.com/WEBDEPLOY-Srl/pqgrade/discover"
@@ -412,6 +413,7 @@ func TestCheckFromNmapInputErrors(t *testing.T) {
 		{"exactly 16 MiB", exact, nil, 0, ""},
 		{"16 MiB plus one byte", exact + " ", nil, 2, "nmap XML larger than 16 MiB"},
 		{"not xml", "plain text", nil, 2, "invalid nmap XML"},
+		{"hostile element name", "<nmaprun><a\xc2\x9b31m\xe2\x80\xae\xff></a></nmaprun>", nil, 2, "invalid nmap XML: XML syntax error on line 1: invalid XML name: a"},
 		{"empty nmaprun", "<nmaprun></nmaprun>", nil, 0, ""},
 		{"file argument", "", []string{"--" + string(FlagFromNmap), "scan.xml"}, 2, "pipe the file with --from-nmap -"},
 	} {
@@ -425,6 +427,9 @@ func TestCheckFromNmapInputErrors(t *testing.T) {
 			code, r, _, stderr := runDiscoveryCLI(t, runCheck, args, nmapDeps(t, tc.input))
 			if code != tc.code || (tc.stderr != "" && !strings.Contains(stderr, tc.stderr)) {
 				t.Fatalf("exit %d stderr %q", code, stderr)
+			}
+			if !utf8.ValidString(stderr) || strings.ContainsAny(stderr, "\u009b\u202e\x1b") {
+				t.Fatalf("unsanitized stderr %q", stderr)
 			}
 			if tc.name == "empty nmaprun" && len(r.Targets) != 0 {
 				t.Fatalf("targets %v", r.Targets)

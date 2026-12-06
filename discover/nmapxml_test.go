@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/report"
 )
@@ -239,5 +240,25 @@ func TestNmapEnumParsers(t *testing.T) {
 		if f("bogus") == nil {
 			t.Fatal("parser accepted an unknown value")
 		}
+	}
+}
+
+func TestNmapErrorsAreSanitized(t *testing.T) {
+	for name, element := range map[string]string{
+		"c1 csi":       "<a\xc2\x9b31m>",
+		"bidi":         "<a\xe2\x80\xaeb>",
+		"invalid utf8": "<a\xff\xfeb>",
+		"escape":       "<a\x1b[2J>",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := ReadNmapXML(strings.NewReader(nmapPrologue + element + "</nmaprun>"))
+			if !errors.Is(err, ErrInvalidNmap) {
+				t.Fatalf("err=%v", err)
+			}
+			msg := err.Error()
+			if !utf8.ValidString(msg) || strings.ContainsAny(msg, "\u009b‮\x1b") || strings.ContainsRune(msg, 0xfffd) && strings.Contains(msg, "\xff") {
+				t.Fatalf("unsanitized error %q", msg)
+			}
+		})
 	}
 }
