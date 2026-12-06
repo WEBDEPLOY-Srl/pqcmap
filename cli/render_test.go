@@ -144,6 +144,30 @@ func TestDecodeStoredReportRejectsUnknownFields(t *testing.T) {
 	}
 }
 
+func TestRenderExplainsToolFromNewerCatalog(t *testing.T) {
+	stored := report.New(catalog.Pragmatic, "0.2.0", "test")
+	stored.Targets = []report.Target{{
+		ID: "dnssec-zone://example.org", Tool: catalog.ToolID("dnssec-zone"), Address: "example.org", Name: "example.org",
+		Verdict: catalog.Pass, Findings: []report.Finding{}, Observations: report.Observations{TLS: nil, SSH: nil}, Errors: []report.Error{},
+	}}
+	stored.Recount()
+	path := filepath.Join(t.TempDir(), "report.json")
+	file, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := stored.JSON(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var out, stderr bytes.Buffer
+	if code := render(string(ProgramPQCMap), []string{"--format", string(report.FormatText), path}, &out, &stderr); code != 2 || !strings.Contains(stderr.String(), `report uses tool "dnssec-zone" from a newer catalog; upgrade pqcmap to render it`) {
+		t.Fatalf("exit=%d stderr=%q", code, stderr.String())
+	}
+}
+
 func TestDecodeStoredReportValidatesRequiredFieldsAndRendererBounds(t *testing.T) {
 	stored := report.New(catalog.Pragmatic, "test", "test-sha")
 	stored.Targets = []report.Target{{

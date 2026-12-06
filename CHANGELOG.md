@@ -5,6 +5,7 @@
 ### Fixed
 
 - Support Windows builds; validate operator files with `Lstat` and `os.SameFile` on non-Unix platforms.
+- Explain stored reports with identifiers from newer catalogs.
 
 ### Changed
 

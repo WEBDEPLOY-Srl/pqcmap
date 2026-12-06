@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -17,6 +18,8 @@ import (
 )
 
 type storedReportField string
+
+var catalogIdentifierPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{1,39}$`)
 
 const (
 	storedFieldSchemaVersion         storedReportField = "schemaVersion"
@@ -272,6 +275,9 @@ func readStoredReport(path string) ([]byte, error) {
 }
 
 func decodeStoredReport(data []byte) (report.Report, error) {
+	if err := explainNewerCatalogIdentifiers(data); err != nil {
+		return report.Report{}, err
+	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	var stored report.Report
@@ -298,6 +304,68 @@ func decodeStoredReport(data []byte) (report.Report, error) {
 		return report.Report{}, err
 	}
 	return stored, nil
+}
+
+func explainNewerCatalogIdentifiers(data []byte) error {
+	var document any
+	if err := json.Unmarshal(data, &document); err != nil {
+		return nil
+	}
+	var walk func(any, string) error
+	walk = func(value any, path string) error {
+		if identifier, ok := value.(string); ok {
+			field, parse := openCatalogIdentifierParser(path)
+			if parse != nil {
+				if err := parse(identifier); err != nil && catalogIdentifierPattern.MatchString(identifier) {
+					return fmt.Errorf("report uses %s %q from a newer catalog; upgrade pqcmap to render it", field, identifier)
+				}
+			}
+			return nil
+		}
+		switch node := value.(type) {
+		case map[string]any:
+			for key, child := range node {
+				childPath := key
+				if path != "" {
+					childPath = path + "." + key
+				}
+				if err := walk(child, childPath); err != nil {
+					return err
+				}
+			}
+		case []any:
+			for index, child := range node {
+				if err := walk(child, fmt.Sprintf("%s[%d]", path, index)); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+	return walk(document, "")
+}
+
+func openCatalogIdentifierParser(path string) (string, func(string) error) {
+	switch {
+	case strings.HasPrefix(path, "targets[") && strings.HasSuffix(path, "].tool"):
+		return string(storedFieldTool), func(value string) error { _, err := catalog.ParseToolID(value); return err }
+	case strings.HasPrefix(path, "coverage.sourcesExamined["):
+		return "coverage source", func(value string) error { _, err := catalog.ParseCoverageSource(value); return err }
+	case strings.HasPrefix(path, "coverage.sourcesSkipped[") && strings.HasSuffix(path, "].source"):
+		return "coverage source", func(value string) error { _, err := catalog.ParseCoverageSource(value); return err }
+	case strings.HasPrefix(path, "coverage.protocolsSupported["):
+		return "supported protocol", func(value string) error { _, err := catalog.ParseSupportedProtocol(value); return err }
+	case strings.HasPrefix(path, "coverage.protocolsNotSupported[") && strings.HasSuffix(path, "].protocol"):
+		return "coverage protocol", func(value string) error { _, err := catalog.ParseCoverageProtocol(value); return err }
+	case strings.HasPrefix(path, "inventory.sockets[") && strings.HasSuffix(path, "].identified"):
+		return "socket identification", func(value string) error { _, err := report.ParseSocketIdentified(value); return err }
+	case strings.HasPrefix(path, "inventory.names.sources["):
+		return "name source", func(value string) error { _, err := report.ParseNameSource(value); return err }
+	case strings.HasPrefix(path, "inventory.software[") && strings.HasSuffix(path, "].source"):
+		return "software source", func(value string) error { _, err := report.ParseSoftwareSource(value); return err }
+	default:
+		return "", nil
+	}
 }
 
 func validateStoredReport(data []byte, stored report.Report) error {
