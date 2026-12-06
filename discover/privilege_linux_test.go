@@ -79,7 +79,7 @@ func TestProcessMapAndNamespacesFromFixture(t *testing.T) {
 		t.Fatalf("process map %v", names)
 	}
 	sockets, _, err := ProcSockets(proc)
-	if err != nil || len(sockets) != 1 || sockets[0].NetNS != NetNSHost {
+	if err != nil || len(sockets) != 1 || sockets[0].NetNS != string(NetNSHost) {
 		t.Fatalf("host sockets %v err=%v", sockets, err)
 	}
 	other, _, nsErr := NamespaceSockets(proc)

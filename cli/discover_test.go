@@ -247,13 +247,13 @@ func normalizeDiscoveryGolden(data []byte) []byte {
 
 func goldenDeps(t *testing.T, route map[string]string) discoveryDeps {
 	sockets := []discover.RawSocket{
-		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("0.0.0.0"), Port: 22, UID: 0, NetNS: discover.NetNSHost},
-		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("::"), Port: 22, UID: 0, NetNS: discover.NetNSHost},
-		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("127.0.0.1"), Port: 25, UID: 0, NetNS: discover.NetNSHost},
-		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("0.0.0.0"), Port: 443, UID: 33, NetNS: discover.NetNSHost},
-		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("127.0.0.1"), Port: 2019, UID: 33, NetNS: discover.NetNSHost},
-		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("127.0.0.1"), Port: 5432, UID: 70, NetNS: discover.NetNSHost},
-		{Proto: report.SocketUDP, Addr: netip.MustParseAddr("0.0.0.0"), Port: 51820, UID: 0, NetNS: discover.NetNSHost},
+		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("0.0.0.0"), Port: 22, UID: 0, NetNS: string(discover.NetNSHost)},
+		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("::"), Port: 22, UID: 0, NetNS: string(discover.NetNSHost)},
+		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("127.0.0.1"), Port: 25, UID: 0, NetNS: string(discover.NetNSHost)},
+		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("0.0.0.0"), Port: 443, UID: 33, NetNS: string(discover.NetNSHost)},
+		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("127.0.0.1"), Port: 2019, UID: 33, NetNS: string(discover.NetNSHost)},
+		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("127.0.0.1"), Port: 5432, UID: 70, NetNS: string(discover.NetNSHost)},
+		{Proto: report.SocketUDP, Addr: netip.MustParseAddr("0.0.0.0"), Port: 51820, UID: 0, NetNS: string(discover.NetNSHost)},
 	}
 	base := checkFixture(t)
 	if err := os.MkdirAll(base+"/etc/postfix", 0o755); err != nil {
@@ -463,10 +463,10 @@ func TestCheckEndToEndWithRealProbes(t *testing.T) {
 	}
 	pTLS, pSSH, pSMTP := port(tlsAddr), port(ssh), port(smtp)
 	sockets := []discover.RawSocket{
-		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("127.0.0.1"), Port: pTLS, NetNS: discover.NetNSHost},
-		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("127.0.0.1"), Port: pSSH, NetNS: discover.NetNSHost},
-		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("127.0.0.1"), Port: pSMTP, NetNS: discover.NetNSHost},
-		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("127.0.0.1"), Port: 2019, NetNS: discover.NetNSHost},
+		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("127.0.0.1"), Port: pTLS, NetNS: string(discover.NetNSHost)},
+		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("127.0.0.1"), Port: pSSH, NetNS: string(discover.NetNSHost)},
+		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("127.0.0.1"), Port: pSMTP, NetNS: string(discover.NetNSHost)},
+		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("127.0.0.1"), Port: 2019, NetNS: string(discover.NetNSHost)},
 	}
 	route := map[string]string{tlsAddr: tlsAddr, ssh: ssh, smtp: smtp}
 	registry, audited := withAuditScanner(scanners)

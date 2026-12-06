@@ -1,0 +1,531 @@
+// SPDX-License-Identifier: Apache-2.0
+package starttls
+
+import (
+	"bufio"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
+	"net"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/probe/tlsprobe"
+)
+
+func TestSMTPWithoutSTARTTLSQuitsAndReportsNo(t *testing.T) {
+	dial, quit, _, _ := smtpFake(t, false, false, false)
+	got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: 2 * time.Second}, catalog.UpgradeSMTP, dial)
+	if got.Outcome != OfferNo {
+		t.Fatalf("outcome = %s, want no", got.Outcome)
+	}
+	if got.TLS == nil || got.TLS.Baseline.Result != tlsprobe.Inconclusive {
+		t.Fatalf("no-capability TLS observation missing: %+v", got.TLS)
+	}
+	if !<-quit {
+		t.Fatal("SMTP client did not send QUIT")
+	}
+}
+
+func TestSMTPSTARTTLSUsesFreshConnectionForEachTLSHandshake(t *testing.T) {
+	dial, _, sessions, serverErrors := smtpFake(t, true, false, false)
+	got := scanWithDial(context.Background(), Options{Address: "unused", SNI: "mail.example", Timeout: 3 * time.Second}, catalog.UpgradeSMTP, dial)
+	if got.Outcome != OfferYes || got.TLS == nil || got.TLS.Baseline.Result != tlsprobe.Accepted {
+		var serverErr any = "no server handshake result"
+		select {
+		case serverErr = <-serverErrors:
+		case <-time.After(100 * time.Millisecond):
+		}
+		t.Fatalf("unexpected scan result: %+v; tls=%+v; server=%v; sessions=%d", got, got.TLS, serverErr, sessions.Load())
+	}
+	if n := sessions.Load(); n != 10 {
+		t.Fatalf("sessions = %d, want one for each TLS handshake", n)
+	}
+	if len(got.EHLOExtensions) == 0 || !hasSMTPStartTLS(got.EHLOExtensions) {
+		t.Fatalf("EHLO extensions = %#v", got.EHLOExtensions)
+	}
+}
+
+func TestSMTPRejectedEHLOQuitsAndIsInconclusive(t *testing.T) {
+	dial, quit, _, _ := smtpFake(t, false, true, false)
+	got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: 2 * time.Second}, catalog.UpgradeSMTP, dial)
+	if got.Outcome != OfferInconclusive {
+		t.Fatalf("outcome = %s, want inconclusive", got.Outcome)
+	}
+	if !<-quit {
+		t.Fatal("SMTP client did not send QUIT after refused EHLO")
+	}
+}
+
+func TestSMTPHostileLongGreetingKeepsSameOfferFinding(t *testing.T) {
+	clean := smtpWithoutSTARTTLS(t, "220 mail.example ready\r\n")
+	var greeting strings.Builder
+	for range 21 {
+		greeting.WriteString("220-" + strings.Repeat("x", 90) + "\x1b\r\n")
+	}
+	greeting.WriteString("220 mail.example ready\r\n")
+	hostile := smtpWithoutSTARTTLS(t, greeting.String())
+	if clean.Outcome != OfferNo || hostile.Outcome != clean.Outcome {
+		t.Fatalf("clean outcome=%s hostile=%s", clean.Outcome, hostile.Outcome)
+	}
+	if len(hostile.Greeting) > maxLineBytes || strings.ContainsRune(hostile.Greeting, '\x1b') {
+		t.Fatalf("hostile greeting not bounded/sanitized: %q", hostile.Greeting)
+	}
+}
+
+func TestSMTPReplyBoundSendsQUITAfter100Lines(t *testing.T) {
+	quit := make(chan string, 1)
+	dial := func(context.Context) (net.Conn, error) {
+		client, server := net.Pipe()
+		go func() {
+			defer server.Close()
+			reader := bufio.NewReader(server)
+			_, _ = server.Write([]byte("220 mail.example ready\r\n"))
+			if _, err := reader.ReadString('\n'); err != nil {
+				return
+			}
+			go func() {
+				for range 100 {
+					if _, err := server.Write([]byte("250-extension\r\n")); err != nil {
+						return
+					}
+				}
+			}()
+			line, _ := reader.ReadString('\n')
+			quit <- line
+		}()
+		return client, nil
+	}
+	got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: 2 * time.Second}, catalog.UpgradeSMTP, dial)
+	if got.Outcome != OfferInconclusive {
+		t.Fatalf("outcome = %s, want inconclusive", got.Outcome)
+	}
+	if line := <-quit; line != string(smtpCommandQUIT) {
+		t.Fatalf("QUIT = %q", line)
+	}
+}
+
+func TestSMTPDropAfterSTARTTLSIsInconclusive(t *testing.T) {
+	dial, _, _, _ := smtpFake(t, true, false, true)
+	got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: 2 * time.Second}, catalog.UpgradeSMTP, dial)
+	if got.Outcome != OfferInconclusive {
+		t.Fatalf("outcome = %s, want inconclusive", got.Outcome)
+	}
+}
+
+func TestSMTPSTARTTLSRefusalSendsQUIT(t *testing.T) {
+	commands := make(chan string, 2)
+	dial := func(context.Context) (net.Conn, error) {
+		client, server := net.Pipe()
+		go func() {
+			defer server.Close()
+			reader := bufio.NewReader(server)
+			_, _ = server.Write([]byte("220 mail.example ready\r\n"))
+			commands <- readWireLine(reader)
+			_, _ = server.Write([]byte("250-mail.example\r\n250-STARTTLS\r\n250 HELP\r\n"))
+			commands <- readWireLine(reader)
+			_, _ = server.Write([]byte("454 TLS temporarily unavailable\r\n"))
+			commands <- readWireLine(reader)
+		}()
+		return client, nil
+	}
+	got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: time.Second}, catalog.UpgradeSMTP, dial)
+	if got.Outcome != OfferInconclusive || !got.Offered {
+		t.Fatalf("outcome = %s, want inconclusive", got.Outcome)
+	}
+	if got.TLS == nil || got.TLS.Baseline.Result != tlsprobe.Inconclusive {
+		t.Fatalf("unexpected TLS result: %+v", got.TLS)
+	}
+	if first, second, third := <-commands, <-commands, <-commands; first != string(smtpCommandEHLO) || second != string(smtpCommandSTARTTLS) || third != string(smtpCommandQUIT) {
+		t.Fatalf("SMTP commands = %q, %q, %q", first, second, third)
+	}
+}
+
+func TestSMTPBadGreetingSendsQUIT(t *testing.T) {
+	command := make(chan string, 1)
+	dial := func(context.Context) (net.Conn, error) {
+		client, server := net.Pipe()
+		go func() {
+			defer server.Close()
+			_, _ = server.Write([]byte("554 service unavailable\r\n"))
+			command <- readWireLine(bufio.NewReader(server))
+		}()
+		return client, nil
+	}
+	got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: time.Second}, catalog.UpgradeSMTP, dial)
+	if got.Outcome != OfferInconclusive || <-command != string(smtpCommandQUIT) {
+		t.Fatalf("bad greeting outcome=%s; command was not QUIT", got.Outcome)
+	}
+}
+
+func TestSMTPGreetingOver1024BytesIsInconclusiveAtScanLevel(t *testing.T) {
+	command := make(chan string, 1)
+	dial := func(context.Context) (net.Conn, error) {
+		client, server := net.Pipe()
+		go func() {
+			defer server.Close()
+			reader := bufio.NewReader(server)
+			written := make(chan struct{})
+			go func() {
+				_, _ = server.Write([]byte("220 " + strings.Repeat("x", maxLineBytes+1) + "\r\n"))
+				close(written)
+			}()
+			command <- readWireLine(reader)
+			<-written
+		}()
+		return client, nil
+	}
+	got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: time.Second}, catalog.UpgradeSMTP, dial)
+	if got.Outcome != OfferInconclusive || <-command != string(smtpCommandQUIT) {
+		t.Fatalf("oversized greeting outcome=%s; command was not QUIT", got.Outcome)
+	}
+}
+
+func TestSMTPPreludeDoesNotCountEHLODomainAsExtension(t *testing.T) {
+	reply := smtpReply{code: smtpReply250, lines: []string{"250-mail.example", "250-STARTTLS", "250 HELP"}}
+	got := smtpExtensions(reply)
+	if len(got) != 2 || got[0] != string(CapabilitySTARTTLS) || got[1] != "HELP" {
+		t.Fatalf("EHLO extensions = %#v", got)
+	}
+}
+
+func TestSMTPPreludeRejectsBufferedPlaintextAfter220(t *testing.T) {
+	client, server := net.Pipe()
+	command := make(chan string, 1)
+	go func() {
+		defer server.Close()
+		reader := bufio.NewReader(server)
+		_, _ = server.Write([]byte("220 mail.example ready\r\n"))
+		_ = readWireLine(reader)
+		_, _ = server.Write([]byte("250-mail.example\r\n250-STARTTLS\r\n250 HELP\r\n"))
+		_ = readWireLine(reader)
+		_, _ = server.Write([]byte("220 begin TLS\r\nplaintext\r\n"))
+		command <- readWireLine(reader)
+	}()
+	_, err := smtpPrelude(client)
+	if err == nil {
+		t.Fatal("buffered plaintext after 220 accepted")
+	}
+	if got := <-command; got != string(smtpCommandQUIT) {
+		t.Fatalf("command after protocol error = %q, want QUIT", got)
+	}
+}
+
+func TestSMTPFirstSessionOfferSurvivesLaterSessionRefusal(t *testing.T) {
+	cert := startTLSCertificate(t)
+	config := &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, MaxVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.SecP256r1MLKEM768, tls.SecP384r1MLKEM1024, tls.MLKEM1024, tls.X25519, tls.CurveP256, tls.CurveP384, tls.CurveP521}}
+	var sessions atomic.Int32
+	dial := func(context.Context) (net.Conn, error) {
+		client, server := net.Pipe()
+		current := sessions.Add(1)
+		go func() {
+			defer server.Close()
+			reader := bufio.NewReader(server)
+			_, _ = server.Write([]byte("220 mail.example ready\r\n"))
+			_ = readWireLine(reader)
+			if current == 1 {
+				_, _ = server.Write([]byte("250-mail.example\r\n250-STARTTLS\r\n250 HELP\r\n"))
+				_ = readWireLine(reader)
+				_, _ = server.Write([]byte("220 begin TLS\r\n"))
+				_ = tls.Server(server, config).Handshake()
+				return
+			}
+			_, _ = server.Write([]byte("250-mail.example\r\n250 HELP\r\n"))
+			_ = readWireLine(reader)
+		}()
+		return client, nil
+	}
+	got := scanWithDial(context.Background(), Options{Address: "unused", SNI: "mail.example", Timeout: 3 * time.Second}, catalog.UpgradeSMTP, dial)
+	if got.Outcome != OfferYes || got.TLS == nil || got.TLS.Baseline.Result != tlsprobe.Accepted || got.ErrorCode == "" || len(got.TLS.Inconclusive) == 0 {
+		t.Fatalf("later refusal discarded baseline result: %+v", got)
+	}
+}
+
+func TestIMAPPREAUTHLogsOutAndIsInconclusive(t *testing.T) {
+	seen := make(chan string, 1)
+	dial := func(context.Context) (net.Conn, error) {
+		client, server := net.Pipe()
+		go func() {
+			defer server.Close()
+			_, _ = server.Write([]byte("* PREAUTH ready\r\n"))
+			line, _ := bufio.NewReader(server).ReadString('\n')
+			seen <- line
+		}()
+		return client, nil
+	}
+	got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: 2 * time.Second}, catalog.UpgradeIMAP, dial)
+	if got.Outcome != OfferInconclusive {
+		t.Fatalf("outcome = %s, want inconclusive", got.Outcome)
+	}
+	if line := <-seen; line != string(imapTagA001)+" "+string(imapCommandLOGOUT)+"\r\n" {
+		t.Fatalf("logout = %q", line)
+	}
+}
+
+func TestIMAPWithoutSTARTTLSLogsOut(t *testing.T) {
+	dial, logout, _ := imapFake(t, false)
+	got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: 2 * time.Second}, catalog.UpgradeIMAP, dial)
+	if got.Outcome != OfferNo {
+		t.Fatalf("outcome = %s, want no", got.Outcome)
+	}
+	if !<-logout {
+		t.Fatal("IMAP client did not send LOGOUT")
+	}
+}
+
+func TestIMAPSTARTTLSUsesFreshConnectionForEachTLSHandshake(t *testing.T) {
+	dial, _, sessions := imapFake(t, true)
+	got := scanWithDial(context.Background(), Options{Address: "unused", SNI: "mail.example", Timeout: 3 * time.Second}, catalog.UpgradeIMAP, dial)
+	if got.Outcome != OfferYes || got.TLS == nil || got.TLS.Baseline.Result != tlsprobe.Accepted {
+		t.Fatalf("unexpected scan result: %+v; tls=%+v", got, got.TLS)
+	}
+	if n := sessions.Load(); n != 10 {
+		t.Fatalf("sessions = %d, want one for each TLS handshake", n)
+	}
+	if !hasIMAPStartTLS(got.Capabilities) {
+		t.Fatalf("IMAP capabilities = %#v", got.Capabilities)
+	}
+}
+
+func TestIMAPDropAfterSTARTTLSIsInconclusive(t *testing.T) {
+	dial := func(context.Context) (net.Conn, error) {
+		client, server := net.Pipe()
+		go func() {
+			defer server.Close()
+			reader := bufio.NewReader(server)
+			_, _ = server.Write([]byte("* OK mail.example ready\r\n"))
+			_, _ = reader.ReadString('\n')
+			_, _ = server.Write([]byte("* CAPABILITY IMAP4rev1 STARTTLS\r\na001 OK capabilities complete\r\n"))
+			_, _ = reader.ReadString('\n')
+			_, _ = server.Write([]byte("a002 OK begin TLS\r\n"))
+		}()
+		return client, nil
+	}
+	got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: 2 * time.Second}, catalog.UpgradeIMAP, dial)
+	if got.Outcome != OfferInconclusive {
+		t.Fatalf("outcome = %s, want inconclusive", got.Outcome)
+	}
+}
+
+func TestIMAPSTARTTLSRefusalUsesTaggedLOGOUT(t *testing.T) {
+	commands := make(chan string, 3)
+	dial := func(context.Context) (net.Conn, error) {
+		client, server := net.Pipe()
+		go func() {
+			defer server.Close()
+			reader := bufio.NewReader(server)
+			_, _ = server.Write([]byte("* OK mail.example ready\r\n"))
+			commands <- readWireLine(reader)
+			_, _ = server.Write([]byte("* CAPABILITY IMAP4rev1 STARTTLS\r\na001 OK capabilities complete\r\n"))
+			commands <- readWireLine(reader)
+			_, _ = server.Write([]byte("a002 NO TLS unavailable\r\n"))
+			commands <- readWireLine(reader)
+		}()
+		return client, nil
+	}
+	got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: time.Second}, catalog.UpgradeIMAP, dial)
+	if got.Outcome != OfferInconclusive || !got.Offered {
+		t.Fatalf("outcome = %s, want inconclusive", got.Outcome)
+	}
+	if first, second, third := <-commands, <-commands, <-commands; first != string(imapTagA001)+" "+string(imapCommandCAPABILITY)+"\r\n" || second != string(imapTagA002)+" "+string(imapCommandSTARTTLS)+"\r\n" || third != string(imapTagA003)+" "+string(imapCommandLOGOUT)+"\r\n" {
+		t.Fatalf("IMAP commands = %q, %q, %q", first, second, third)
+	}
+}
+
+func TestIMAPSTARTTLSReplySkipsUntaggedLinesAndCapsCapabilities(t *testing.T) {
+	client, server := net.Pipe()
+	go func() {
+		defer server.Close()
+		reader := bufio.NewReader(server)
+		_, _ = server.Write([]byte("* OK mail.example ready\r\n"))
+		_ = readWireLine(reader)
+		first := "* CAPABILITY " + strings.Repeat("A ", 40) + string(CapabilitySTARTTLS) + "\r\n"
+		second := "* CAPABILITY " + strings.Repeat("B ", 40) + "\r\n"
+		_, _ = server.Write([]byte(first + second + "a001 OK capabilities complete\r\n"))
+		_ = readWireLine(reader)
+		_, _ = server.Write([]byte("* OK negotiating TLS\r\na002 OK begin TLS\r\n"))
+		_ = readWireLine(reader)
+	}()
+	outcome, err := imapPrelude(client)
+	if err != nil {
+		t.Fatalf("IMAP prelude: %v", err)
+	}
+	if len(outcome.capabilities) != 64 || !outcome.offered {
+		t.Fatalf("capabilities=%d offered=%t", len(outcome.capabilities), outcome.offered)
+	}
+}
+
+func TestIMAPPreludeRejectsBufferedPlaintextAfterTaggedOK(t *testing.T) {
+	client, server := net.Pipe()
+	command := make(chan string, 1)
+	go func() {
+		defer server.Close()
+		reader := bufio.NewReader(server)
+		_, _ = server.Write([]byte("* OK mail.example ready\r\n"))
+		_ = readWireLine(reader)
+		_, _ = server.Write([]byte("* CAPABILITY IMAP4rev1 STARTTLS\r\na001 OK capabilities complete\r\n"))
+		_ = readWireLine(reader)
+		_, _ = server.Write([]byte("a002 OK begin TLS\r\nplaintext\r\n"))
+		command <- readWireLine(reader)
+	}()
+	_, err := imapPrelude(client)
+	if err == nil {
+		t.Fatal("buffered plaintext after tagged OK accepted")
+	}
+	if got := <-command; got != string(imapTagA003)+" "+string(imapCommandLOGOUT)+"\r\n" {
+		t.Fatalf("command after protocol error = %q", got)
+	}
+}
+
+func TestSilentSMTPServerHitsDeadline(t *testing.T) {
+	dial := func(context.Context) (net.Conn, error) {
+		client, server := net.Pipe()
+		go func() { defer server.Close(); _, _ = bufio.NewReader(server).ReadString('\n') }()
+		return client, nil
+	}
+	started := time.Now()
+	got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: 50 * time.Millisecond}, catalog.UpgradeSMTP, dial)
+	if got.Outcome != OfferInconclusive || got.ErrorCode == "" || time.Since(started) > time.Second {
+		t.Fatalf("silent server result=%+v elapsed=%s", got, time.Since(started))
+	}
+}
+
+func readWireLine(reader *bufio.Reader) string {
+	line, _ := reader.ReadString('\n')
+	return line
+}
+
+func smtpFake(t *testing.T, offered, rejectEHLO, drop bool) (func(context.Context) (net.Conn, error), <-chan bool, *atomic.Int32, <-chan error) {
+	t.Helper()
+	quit := make(chan bool, 1)
+	serverErrors := make(chan error, 10)
+	var sessions atomic.Int32
+	cert := startTLSCertificate(t)
+	config := &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, MaxVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.SecP256r1MLKEM768, tls.SecP384r1MLKEM1024, tls.MLKEM1024, tls.X25519, tls.CurveP256, tls.CurveP384, tls.CurveP521}}
+	dial := func(context.Context) (net.Conn, error) {
+		client, server := net.Pipe()
+		sessions.Add(1)
+		go func() {
+			defer server.Close()
+			reader := bufio.NewReader(server)
+			_, _ = server.Write([]byte("220 mail.example ESMTP ready\r\n"))
+			if _, err := reader.ReadString('\n'); err != nil {
+				return
+			}
+			if rejectEHLO {
+				_, _ = server.Write([]byte("500 no EHLO\r\n"))
+				line, _ := reader.ReadString('\n')
+				quit <- line == string(smtpCommandQUIT)
+				return
+			}
+			if offered {
+				_, _ = server.Write([]byte("250-mail.example\r\n250-STARTTLS\r\n250 HELP\r\n"))
+			} else {
+				_, _ = server.Write([]byte("250-mail.example\r\n250 HELP\r\n"))
+			}
+			line, _ := reader.ReadString('\n')
+			if !offered {
+				quit <- line == string(smtpCommandQUIT)
+				return
+			}
+			if line != string(smtpCommandSTARTTLS) {
+				return
+			}
+			_, _ = server.Write([]byte("220 begin TLS\r\n"))
+			if drop {
+				return
+			}
+			serverErrors <- tls.Server(server, config).Handshake()
+		}()
+		return client, nil
+	}
+	return dial, quit, &sessions, serverErrors
+}
+
+func imapFake(t *testing.T, offered bool) (func(context.Context) (net.Conn, error), <-chan bool, *atomic.Int32) {
+	t.Helper()
+	logout := make(chan bool, 1)
+	var sessions atomic.Int32
+	cert := startTLSCertificate(t)
+	config := &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12, MaxVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.SecP256r1MLKEM768, tls.SecP384r1MLKEM1024, tls.MLKEM1024, tls.X25519, tls.CurveP256, tls.CurveP384, tls.CurveP521}}
+	dial := func(context.Context) (net.Conn, error) {
+		client, server := net.Pipe()
+		sessions.Add(1)
+		go func() {
+			defer server.Close()
+			reader := bufio.NewReader(server)
+			_, _ = server.Write([]byte("* OK mail.example ready\r\n"))
+			line, err := reader.ReadString('\n')
+			if err != nil || line != string(imapTagA001)+" "+string(imapCommandCAPABILITY)+"\r\n" {
+				return
+			}
+			if offered {
+				_, _ = server.Write([]byte("* CAPABILITY IMAP4rev1 STARTTLS\r\na001 OK capabilities complete\r\n"))
+				line, err = reader.ReadString('\n')
+				if err != nil || line != string(imapTagA002)+" "+string(imapCommandSTARTTLS)+"\r\n" {
+					return
+				}
+				_, _ = server.Write([]byte("a002 OK begin TLS\r\n"))
+				_ = tls.Server(server, config).Handshake()
+				return
+			}
+			_, _ = server.Write([]byte("* CAPABILITY IMAP4rev1\r\na001 OK capabilities complete\r\n"))
+			line, _ = reader.ReadString('\n')
+			logout <- line == string(imapTagA002)+" "+string(imapCommandLOGOUT)+"\r\n"
+		}()
+		return client, nil
+	}
+	return dial, logout, &sessions
+}
+
+func smtpWithoutSTARTTLS(t *testing.T, greeting string) Observation {
+	t.Helper()
+	dial := func(context.Context) (net.Conn, error) {
+		client, server := net.Pipe()
+		go func() {
+			defer server.Close()
+			reader := bufio.NewReader(server)
+			_, _ = server.Write([]byte(greeting))
+			if _, err := reader.ReadString('\n'); err != nil {
+				return
+			}
+			_, _ = server.Write([]byte("250 HELP\r\n"))
+			_, _ = reader.ReadString('\n')
+		}()
+		return client, nil
+	}
+	return scanWithDial(context.Background(), Options{Address: "unused", Timeout: 2 * time.Second}, catalog.UpgradeSMTP, dial)
+}
+
+func startTLSCertificate(t *testing.T) tls.Certificate {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "mail.example"}, DNSNames: []string{"mail.example"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	private, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	certificatePEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: private})
+	cert, err := tls.X509KeyPair(certificatePEM, keyPEM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cert
+}

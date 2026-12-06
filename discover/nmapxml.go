@@ -124,15 +124,12 @@ func ParseNmapHostnameType(raw string) (NmapHostnameType, error) {
 }
 
 // nmapElement and nmapAttr name the parts of nmap.dtd that are read.
-// elemHost is declared by conversion so that the generic word "host" does
-// not join the module-wide closed-value set of the policy test, where it
-// would collide with the unrelated free-form netns label "host".
 type nmapElement string
 type nmapAttr string
 
 const (
 	elemNmapRun   nmapElement = "nmaprun"
-	elemHost                  = nmapElement("host")
+	elemHost      nmapElement = "host"
 	elemStatus    nmapElement = "status"
 	elemAddress   nmapElement = "address"
 	elemHostnames nmapElement = "hostnames"

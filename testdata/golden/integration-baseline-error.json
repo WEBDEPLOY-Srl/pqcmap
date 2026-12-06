@@ -13,7 +13,7 @@
       "id": "tls://127.0.0.1:<port>",
       "tool": "tls",
       "address": "127.0.0.1:<port>",
-      "name": "127.0.0.1",
+      "name": "example.org",
       "host": null,
       "verdict": "error",
       "findings": [],

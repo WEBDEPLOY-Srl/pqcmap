@@ -133,7 +133,7 @@ func garbageFake(t *testing.T) string {
 }
 
 func loopback(port int) RawSocket {
-	return RawSocket{Proto: report.SocketTCP, Addr: netip.AddrFrom4([4]byte{127, 0, 0, 1}), Port: port, NetNS: NetNSHost}
+	return RawSocket{Proto: report.SocketTCP, Addr: netip.AddrFrom4([4]byte{127, 0, 0, 1}), Port: port, NetNS: string(NetNSHost)}
 }
 
 func uncheckedSet(us []report.Unchecked) []string {
@@ -176,12 +176,12 @@ func TestLocalDiscoveryNonRoot(t *testing.T) {
 	writeFile(t, base+"/etc/hostname", "testhost\n", 0o644)
 	fa := &prefixAccess{base: base}
 
-	any6 := RawSocket{Proto: report.SocketTCP, Addr: netip.IPv6Loopback(), Port: pSSH, NetNS: NetNSHost}
+	any6 := RawSocket{Proto: report.SocketTCP, Addr: netip.IPv6Loopback(), Port: pSSH, NetNS: string(NetNSHost)}
 	raw := []RawSocket{
 		loopback(pSSH), any6,
-		{Proto: report.SocketTCP, Addr: netip.IPv4Unspecified(), Port: pTLS, NetNS: NetNSHost},
+		{Proto: report.SocketTCP, Addr: netip.IPv4Unspecified(), Port: pTLS, NetNS: string(NetNSHost)},
 		loopback(pSMTP), loopback(pGarbage), loopback(2019), loopback(5432),
-		{Proto: report.SocketUDP, Addr: netip.IPv4Unspecified(), Port: 51820, NetNS: NetNSHost},
+		{Proto: report.SocketUDP, Addr: netip.IPv4Unspecified(), Port: 51820, NetNS: string(NetNSHost)},
 		loopback(pSSH),
 	}
 	d := &redirectDialer{route: func(a string) string {
@@ -519,9 +519,9 @@ func TestLocalDialsOnlyAssignedAddresses(t *testing.T) {
 		return ""
 	}}
 	sockets := []RawSocket{
-		{Proto: report.SocketTCP, Addr: freebind, Port: 443, NetNS: NetNSHost},
-		{Proto: report.SocketTCP, Addr: assigned, Port: port, NetNS: NetNSHost},
-		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("::ffff:198.51.100.4"), Port: 8443, NetNS: NetNSHost},
+		{Proto: report.SocketTCP, Addr: freebind, Port: 443, NetNS: string(NetNSHost)},
+		{Proto: report.SocketTCP, Addr: assigned, Port: port, NetNS: string(NetNSHost)},
+		{Proto: report.SocketTCP, Addr: netip.MustParseAddr("::ffff:198.51.100.4"), Port: 8443, NetNS: string(NetNSHost)},
 	}
 	res := Local(context.Background(), Options{
 		Privilege:  fakePrivilege{euid: 1000},
@@ -776,8 +776,8 @@ func TestLocalSkipsLinkLocalBinds(t *testing.T) {
 		Files:     &prefixAccess{base: fixture(t)},
 		Sockets: func(string) ([]RawSocket, []report.Unchecked, error) {
 			return []RawSocket{
-				{Proto: report.SocketTCP, Addr: v4, Port: 443, NetNS: NetNSHost},
-				{Proto: report.SocketTCP, Addr: v6, Port: 22, NetNS: NetNSHost},
+				{Proto: report.SocketTCP, Addr: v4, Port: 443, NetNS: string(NetNSHost)},
+				{Proto: report.SocketTCP, Addr: v6, Port: 22, NetNS: string(NetNSHost)},
 			}, nil, nil
 		},
 		LocalAddrs: func() ([]netip.Addr, error) { return []netip.Addr{v4, v6}, nil },
@@ -812,7 +812,7 @@ func TestLocalInterfaceAddrsFailureDegrades(t *testing.T) {
 		Privilege: fakePrivilege{euid: 1000},
 		Files:     &prefixAccess{base: fixture(t)},
 		Sockets: func(string) ([]RawSocket, []report.Unchecked, error) {
-			return []RawSocket{loopback(port), {Proto: report.SocketTCP, Addr: assigned, Port: 22, NetNS: NetNSHost}}, nil, nil
+			return []RawSocket{loopback(port), {Proto: report.SocketTCP, Addr: assigned, Port: 22, NetNS: string(NetNSHost)}}, nil, nil
 		},
 		LocalAddrs: func() ([]netip.Addr, error) {
 			return nil, errors.New("route ip+net: netlinkrib: operation not permitted")

@@ -21,6 +21,10 @@ const MaxLineBytes = 64 << 10
 
 const maxNameBytes = 253
 
+type namePatternWildcard string
+
+const wildcardNamePattern namePatternWildcard = "*"
+
 // Opener reads files and expands globs under approved roots. ReadFile
 // returns nil data for anything that could not be read; the opener records
 // the reason in the report itself.

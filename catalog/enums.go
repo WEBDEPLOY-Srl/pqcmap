@@ -20,12 +20,13 @@ const (
 )
 
 const (
-	CheckSSHHostkeys    CheckID = "ssh.hostkeys"
-	CheckSSHKEX         CheckID = "ssh.kex"
-	CheckSSHVersion     CheckID = "ssh.version"
-	CheckTLSCertificate CheckID = "tls.certificate"
-	CheckTLSGroups      CheckID = "tls.groups"
-	CheckTLSVersions    CheckID = "tls.versions"
+	CheckSSHHostkeys     CheckID = "ssh.hostkeys"
+	CheckSSHKEX          CheckID = "ssh.kex"
+	CheckSSHVersion      CheckID = "ssh.version"
+	CheckTLSCertificate  CheckID = "tls.certificate"
+	CheckTLSGroups       CheckID = "tls.groups"
+	CheckTLSVersions     CheckID = "tls.versions"
+	CheckSTARTTLSOffered CheckID = "starttls.offered"
 )
 
 const (
@@ -43,6 +44,9 @@ const (
 	ReasonTLSVersionsTls12Accepted             Reason = "tls.versions.tls12_accepted"
 	ReasonTLSVersionsTls13Unsupported          Reason = "tls.versions.tls13_unsupported"
 	ReasonTLSVersionsInconclusive              Reason = "tls.versions.inconclusive"
+	ReasonSTARTTLSOfferedYes                   Reason = "starttls.offered.yes"
+	ReasonSTARTTLSOfferedNo                    Reason = "starttls.offered.no"
+	ReasonSTARTTLSOfferedInconclusive          Reason = "starttls.offered.inconclusive"
 	ReasonTLSCertificateKeyMLDSA87             Reason = "tls.certificate.key_mldsa_87"
 	ReasonTLSCertificateKeyMLDSA44Or65         Reason = "tls.certificate.key_mldsa_44_or_65"
 	ReasonTLSCertificateKeyRSA3072OrMore       Reason = "tls.certificate.key_rsa_3072_or_more"
@@ -97,9 +101,9 @@ const (
 
 var ToolIDs = []ToolID{ToolSSH, ToolTLS, ToolSMTPSTARTTLS, ToolIMAPSTARTTLS, ToolSSHDConfig, ToolWireGuardConfig, ToolCaddyfile, ToolGnuPGKeyring, ToolX509File, ToolJWKSFile}
 
-var CheckIDs = []CheckID{CheckSSHHostkeys, CheckSSHKEX, CheckSSHVersion, CheckTLSCertificate, CheckTLSGroups, CheckTLSVersions}
+var CheckIDs = []CheckID{CheckSSHHostkeys, CheckSSHKEX, CheckSSHVersion, CheckTLSCertificate, CheckTLSGroups, CheckTLSVersions, CheckSTARTTLSOffered}
 
-var ReasonCodes = []Reason{ReasonTLSGroupsDefaultHybridCNSA, ReasonTLSGroupsDefaultHybrid, ReasonTLSGroupsDefaultClassicalPQAvailable, ReasonTLSGroupsDefaultClassicalNoPQ, ReasonTLSGroupsClassicalAcceptedAlone, ReasonTLSGroupsP384AcceptedAlone, ReasonTLSGroupsP521AcceptedAlone, ReasonTLSGroupsNoInterimFallback, ReasonTLSGroupsPQOnly, ReasonTLSGroupsInconclusive, ReasonTLSVersionsTls13Only, ReasonTLSVersionsTls12Accepted, ReasonTLSVersionsTls13Unsupported, ReasonTLSVersionsInconclusive, ReasonTLSCertificateKeyMLDSA87, ReasonTLSCertificateKeyMLDSA44Or65, ReasonTLSCertificateKeyRSA3072OrMore, ReasonTLSCertificateKeyP384, ReasonTLSCertificateKeyP521, ReasonTLSCertificateKeyP256, ReasonTLSCertificateKeyOtherEcdsa, ReasonTLSCertificateKeyEd25519, ReasonTLSCertificateKeyDsa, ReasonTLSCertificateKeyRSA2048To3071, ReasonTLSCertificateKeyRSABelow2048, ReasonTLSCertificateSignatureSHA1, ReasonTLSCertificateSignatureMD, ReasonTLSCertificateChainBelowLeaf, ReasonSSHKEXMlkemHybridOffered, ReasonSSHKEXMlkem1024P384Offered, ReasonSSHKEXSntrupOnlyPQOffered, ReasonSSHKEXNoPQKEXOffered, ReasonSSHKEXWeakCurveKEXOffered, ReasonSSHKEXECDHP384Offered, ReasonSSHKEXECDHP521Offered, ReasonSSHKEXFFDH3072OrMoreOffered, ReasonSSHKEXDHGexOffered, ReasonSSHKEXWeakKEXOffered, ReasonSSHHostkeysMLDSAHybridOffered, ReasonSSHHostkeysNoPQHostkeyOffered, ReasonSSHHostkeysEcdsaP256Offered, ReasonSSHHostkeysEcdsaP384Offered, ReasonSSHHostkeysEcdsaP521Offered, ReasonSSHHostkeysEd25519Offered, ReasonSSHHostkeysRSAOffered, ReasonSSHHostkeysDsaOffered, ReasonSSHVersionOpenSSH106OrLater, ReasonSSHVersionOpenSSH99To105, ReasonSSHVersionOpenSSHBelow99, ReasonSSHVersionNotOpenSSHOrHidden}
+var ReasonCodes = []Reason{ReasonTLSGroupsDefaultHybridCNSA, ReasonTLSGroupsDefaultHybrid, ReasonTLSGroupsDefaultClassicalPQAvailable, ReasonTLSGroupsDefaultClassicalNoPQ, ReasonTLSGroupsClassicalAcceptedAlone, ReasonTLSGroupsP384AcceptedAlone, ReasonTLSGroupsP521AcceptedAlone, ReasonTLSGroupsNoInterimFallback, ReasonTLSGroupsPQOnly, ReasonTLSGroupsInconclusive, ReasonTLSVersionsTls13Only, ReasonTLSVersionsTls12Accepted, ReasonTLSVersionsTls13Unsupported, ReasonTLSVersionsInconclusive, ReasonSTARTTLSOfferedYes, ReasonSTARTTLSOfferedNo, ReasonSTARTTLSOfferedInconclusive, ReasonTLSCertificateKeyMLDSA87, ReasonTLSCertificateKeyMLDSA44Or65, ReasonTLSCertificateKeyRSA3072OrMore, ReasonTLSCertificateKeyP384, ReasonTLSCertificateKeyP521, ReasonTLSCertificateKeyP256, ReasonTLSCertificateKeyOtherEcdsa, ReasonTLSCertificateKeyEd25519, ReasonTLSCertificateKeyDsa, ReasonTLSCertificateKeyRSA2048To3071, ReasonTLSCertificateKeyRSABelow2048, ReasonTLSCertificateSignatureSHA1, ReasonTLSCertificateSignatureMD, ReasonTLSCertificateChainBelowLeaf, ReasonSSHKEXMlkemHybridOffered, ReasonSSHKEXMlkem1024P384Offered, ReasonSSHKEXSntrupOnlyPQOffered, ReasonSSHKEXNoPQKEXOffered, ReasonSSHKEXWeakCurveKEXOffered, ReasonSSHKEXECDHP384Offered, ReasonSSHKEXECDHP521Offered, ReasonSSHKEXFFDH3072OrMoreOffered, ReasonSSHKEXDHGexOffered, ReasonSSHKEXWeakKEXOffered, ReasonSSHHostkeysMLDSAHybridOffered, ReasonSSHHostkeysNoPQHostkeyOffered, ReasonSSHHostkeysEcdsaP256Offered, ReasonSSHHostkeysEcdsaP384Offered, ReasonSSHHostkeysEcdsaP521Offered, ReasonSSHHostkeysEd25519Offered, ReasonSSHHostkeysRSAOffered, ReasonSSHHostkeysDsaOffered, ReasonSSHVersionOpenSSH106OrLater, ReasonSSHVersionOpenSSH99To105, ReasonSSHVersionOpenSSHBelow99, ReasonSSHVersionNotOpenSSHOrHidden}
 
 type Scheme string
 type ReasonGroup string
@@ -173,6 +177,7 @@ const (
 	EvidenceServerOrder             EvidenceKey = "serverOrder"
 	EvidenceSHA256                  EvidenceKey = "sha256"
 	EvidenceSignatureAlgorithm      EvidenceKey = "signatureAlgorithm"
+	EvidenceSTARTTLSOffered         EvidenceKey = "starttlsOffered"
 	EvidenceTLS12                   EvidenceKey = "tls12"
 	EvidenceTruncated               EvidenceKey = "truncated"
 	EvidenceVerifiedWithSystemRoots EvidenceKey = "verifiedWithSystemRoots"
@@ -328,7 +333,7 @@ func (v *CheckID) UnmarshalText(b []byte) error {
 	return err
 }
 func ParseReason(raw string) (Reason, error) {
-	return parseCatalogEnum(raw, ReasonCodes, "reason")
+	return parseCatalogEnum(raw, ReasonCodes, "reason code")
 }
 func (v *Reason) UnmarshalText(b []byte) error {
 	parsed, err := ParseReason(string(b))

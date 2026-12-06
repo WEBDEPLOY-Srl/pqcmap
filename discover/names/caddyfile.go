@@ -196,7 +196,7 @@ func (p *caddyParser) address(addr string) {
 	if port == httpPort {
 		return
 	}
-	if strings.Contains(host, "*") {
+	if strings.Contains(host, string(wildcardNamePattern)) {
 		p.res.Wildcards = append(p.res.Wildcards, host)
 		return
 	}

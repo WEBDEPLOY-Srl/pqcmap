@@ -67,5 +67,5 @@ func readProcNet(dir, netns string) ([]RawSocket, []report.Unchecked, error) {
 
 // ProcSockets lists the listening sockets of the host network namespace.
 func ProcSockets(proc string) ([]RawSocket, []report.Unchecked, error) {
-	return readProcNet(path.Join(proc, "net"), NetNSHost)
+	return readProcNet(path.Join(proc, "net"), string(NetNSHost))
 }

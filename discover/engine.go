@@ -277,8 +277,8 @@ func sortSockets(raw []RawSocket) []RawSocket {
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
-		if (a.NetNS == NetNSHost) != (b.NetNS == NetNSHost) {
-			return a.NetNS == NetNSHost
+		if (a.NetNS == string(NetNSHost)) != (b.NetNS == string(NetNSHost)) {
+			return a.NetNS == string(NetNSHost)
 		}
 		if a.NetNS != b.NetNS {
 			return a.NetNS < b.NetNS
@@ -353,10 +353,10 @@ func (b *targetBuilder) capTargets(max int, log *runLog) []Candidate {
 		}
 	}
 	if network > 0 {
-		log.add(NewUnchecked(report.UncheckedKindSocket, "targets", report.UncheckedTruncated, omittedDetail(network)+"; raise --max-targets"))
+		log.add(NewUnchecked(report.UncheckedKindSocket, string(truncatedSubjectTargets), report.UncheckedTruncated, omittedDetail(network)+"; raise --max-targets"))
 	}
 	if audits > 0 {
-		log.add(NewUnchecked(report.UncheckedKindFile, "targets", report.UncheckedTruncated, omittedDetail(audits)+"; raise --max-targets"))
+		log.add(NewUnchecked(report.UncheckedKindFile, string(truncatedSubjectTargets), report.UncheckedTruncated, omittedDetail(audits)+"; raise --max-targets"))
 	}
 	return b.list[:max]
 }
@@ -424,7 +424,7 @@ func Local(ctx context.Context, opt Options) Result {
 	}
 	sockets := sortSockets(raw)
 	if len(sockets) > MaxSockets {
-		socketNotes = append(socketNotes, NewUnchecked(report.UncheckedKindSocket, "sockets", report.UncheckedTruncated, omittedDetail(len(sockets)-MaxSockets)))
+		socketNotes = append(socketNotes, NewUnchecked(report.UncheckedKindSocket, string(truncatedSubjectSockets), report.UncheckedTruncated, omittedDetail(len(sockets)-MaxSockets)))
 		sockets = sockets[:MaxSockets]
 	}
 
@@ -475,7 +475,7 @@ func Local(ctx context.Context, opt Options) Result {
 			sock.Process = &n
 		}
 		subject := SocketSubject(s.Proto, s.Addr, s.Port)
-		otherNS := s.NetNS != NetNSHost
+		otherNS := s.NetNS != string(NetNSHost)
 		switch {
 		case s.Proto == report.SocketUDP:
 			sock.Identified = report.IdentifiedSkipped
@@ -603,7 +603,7 @@ func Local(ctx context.Context, opt Options) Result {
 	files, audited := auditFiles(&opt, rec, cov, isRoot, tb, hostLabel)
 	inv.Files = files
 	if len(inv.Files) > maxFiles {
-		log.add(NewUnchecked(report.UncheckedKindFile, "files", report.UncheckedTruncated, omittedDetail(len(inv.Files)-maxFiles)))
+		log.add(NewUnchecked(report.UncheckedKindFile, string(truncatedSubjectFiles), report.UncheckedTruncated, omittedDetail(len(inv.Files)-maxFiles)))
 		inv.Files = inv.Files[:maxFiles]
 	}
 	if !isRoot {

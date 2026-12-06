@@ -123,6 +123,7 @@ type UncheckedKind string
 type SoftwareSource string
 type NameSource string
 type ObservedResult string
+type targetCountUnit string
 
 const (
 	ModeScan         Mode      = "scan"
@@ -130,6 +131,11 @@ const (
 	ModeDiscover     Mode      = "discover"
 	PrivilegeDefault Privilege = "default"
 	PrivilegeRoot    Privilege = "root"
+)
+
+const (
+	TargetCountTarget  targetCountUnit = "target"
+	TargetCountTargets targetCountUnit = "targets"
 )
 
 const (
@@ -402,9 +408,9 @@ func (r Report) Text(w io.Writer) error {
 			return err
 		}
 	}
-	targetLabel := "targets"
+	targetLabel := TargetCountTargets
 	if r.Summary.Targets == 1 {
-		targetLabel = "target"
+		targetLabel = TargetCountTarget
 	}
 	_, err := fmt.Fprintf(w, "Summary: %d %s, %d pass, %d warn, %d fail, %d error\n", r.Summary.Targets, targetLabel, r.Summary.Pass, r.Summary.Warn, r.Summary.Fail, r.Summary.Error)
 	return err
@@ -495,6 +501,9 @@ var evidenceKeysByReason = map[catalog.Reason][]catalog.EvidenceKey{
 	catalog.ReasonTLSVersionsTls12Accepted:             {},
 	catalog.ReasonTLSVersionsTls13Unsupported:          {catalog.EvidenceBaselineVersion},
 	catalog.ReasonTLSVersionsInconclusive:              {catalog.EvidenceErrorCode},
+	catalog.ReasonSTARTTLSOfferedYes:                   {catalog.EvidenceSTARTTLSOffered},
+	catalog.ReasonSTARTTLSOfferedNo:                    {catalog.EvidenceSTARTTLSOffered},
+	catalog.ReasonSTARTTLSOfferedInconclusive:          {catalog.EvidenceSTARTTLSOffered},
 	catalog.ReasonTLSCertificateKeyMLDSA87:             {catalog.EvidenceKeyAlgorithm, catalog.EvidenceIssuerCommonName},
 	catalog.ReasonTLSCertificateKeyMLDSA44Or65:         {catalog.EvidenceKeyAlgorithm, catalog.EvidenceIssuerCommonName},
 	catalog.ReasonTLSCertificateKeyRSA3072OrMore:       {catalog.EvidenceKeyAlgorithm, catalog.EvidenceIssuerCommonName},

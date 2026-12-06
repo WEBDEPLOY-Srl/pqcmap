@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqgrade/discover"
 	"github.com/WEBDEPLOY-Srl/pqgrade/report"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
@@ -143,7 +144,7 @@ func TestTypedReportMarshalsAndValidates(t *testing.T) {
 	r.Mode, r.Privilege = report.ModeDiscover, report.PrivilegeDefault
 	r.Inventory = &report.Inventory{
 		Hostname: "example.org", Platform: "linux/amd64",
-		Sockets:  []report.Socket{{Proto: report.SocketTCP, Bind: "127.0.0.1", Port: 443, Scope: report.ScopeLoopback, UID: 1000, Process: &process, NetNS: "host", Identified: report.IdentifiedTLS, Hint: &hint, Targets: nil}},
+		Sockets:  []report.Socket{{Proto: report.SocketTCP, Bind: "127.0.0.1", Port: 443, Scope: report.ScopeLoopback, UID: 1000, Process: &process, NetNS: string(discover.NetNSHost), Identified: report.IdentifiedTLS, Hint: &hint, Targets: nil}},
 		Names:    report.Names{Sources: []report.NameSource{report.NameSourceHostname}, Count: 1},
 		Files:    []report.File{{Path: "/etc/ssl/cert.pem", Tool: catalog.ToolX509File, Readable: true}},
 		Software: []report.Software{{Package: "openssh-server", Version: "10.6", Source: report.SoftwareSourceDPKG, Hint: "sshd"}},

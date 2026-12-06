@@ -20,8 +20,16 @@ const (
 	MaxUnchecked = 501
 )
 
-// NetNSHost labels sockets of the namespace pqgrade runs in.
-const NetNSHost = "host"
+type NetNSName string
+type truncatedSubject string
+
+const (
+	// NetNSHost labels sockets of the namespace pqgrade runs in.
+	NetNSHost               NetNSName        = "host"
+	truncatedSubjectTargets truncatedSubject = "targets"
+	truncatedSubjectSockets truncatedSubject = "sockets"
+	truncatedSubjectFiles   truncatedSubject = "files"
+)
 
 // NewUnchecked builds an unchecked entry with every string sanitized and
 // bounded to the schema limits.

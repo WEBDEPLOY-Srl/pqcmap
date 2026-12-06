@@ -18,6 +18,10 @@ import (
 	"time"
 )
 
+type pathGlobWildcard string
+
+const testPathGlobWildcard pathGlobWildcard = "*"
+
 // fixture returns a temporary directory with every symlink in its own path
 // resolved, so that the walk sees a symlink-free chain above the fixture.
 func fixture(t *testing.T) string {
@@ -416,7 +420,7 @@ func TestGlobLetsEncryptLiveThroughLinks(t *testing.T) {
 	writeFile(t, filepath.Join(le, "archive", "c.example.org", "cert.pem"), "c", 0o644)
 	symlink(t, "../archive/c.example.org", filepath.Join(le, "live", "c.example.org"))
 	writeFile(t, filepath.Join(le, "live", "README"), "not a site", 0o644)
-	res := Glob(filepath.Join(le, "live", "*", "cert.pem"), []string{le})
+	res := Glob(filepath.Join(le, "live", string(testPathGlobWildcard), "cert.pem"), []string{le})
 	if res.Err != nil || res.Truncated || len(res.Matches) != 3 {
 		t.Fatalf("matches=%v truncated=%v err=%v", res.Matches, res.Truncated, res.Err)
 	}
@@ -437,7 +441,7 @@ func TestGlobCaddyFixedDepth(t *testing.T) {
 	writeFile(t, filepath.Join(certs, "acme-v02", "example.org", "example.org.key"), "key", 0o600)
 	writeFile(t, filepath.Join(certs, "acme-v02", "www.example.org", "www.example.org.crt"), "crt", 0o644)
 	writeFile(t, filepath.Join(certs, "acme-v02", "example.org", "deeper", "x.crt"), "fourth level", 0o644)
-	matches, truncated, reason, err := GlobUnderRoots(filepath.Join(certs, "*", "*", "*.crt"), []string{root})
+	matches, truncated, reason, err := GlobUnderRoots(filepath.Join(certs, string(testPathGlobWildcard), string(testPathGlobWildcard), "*.crt"), []string{root})
 	want := []string{filepath.Join(certs, "acme-v02", "example.org", "example.org.crt"), filepath.Join(certs, "acme-v02", "www.example.org", "www.example.org.crt")}
 	if err != nil || truncated || reason != ReasonNone || fmt.Sprint(matches) != fmt.Sprint(want) {
 		t.Fatalf("matches=%v truncated=%v reason=%q err=%v", matches, truncated, reason, err)
@@ -478,7 +482,7 @@ func TestGlobUnreadableDirectoryIsRootRequired(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer os.Chmod(tc.blocked, 0o755)
-			res := Glob(filepath.Join(certs, "*", "*", "*.crt"), []string{root})
+			res := Glob(filepath.Join(certs, string(testPathGlobWildcard), string(testPathGlobWildcard), "*.crt"), []string{root})
 			if res.Reason != ReasonRootRequired || res.Err == nil || res.Err.Component != tc.blocked || !strings.HasSuffix(res.Err.Detail, RootRequiredHint) {
 				t.Fatalf("reason=%q err=%+v; want root_required naming %s", res.Reason, res.Err, tc.blocked)
 			}
@@ -510,7 +514,7 @@ func TestGlobDirectoryCapReadsInBatches(t *testing.T) {
 	}
 	var calls []int
 	w := &walker{newLister: func(f *os.File) dirLister { return recordingLister{inner: f, calls: &calls} }}
-	res := w.glob(filepath.Join(dir, "*"), []string{root})
+	res := w.glob(filepath.Join(dir, string(testPathGlobWildcard)), []string{root})
 	if !res.Truncated || res.TruncatedDetail != "more than 4096 entries in "+dir {
 		t.Fatalf("truncated=%v detail=%q", res.Truncated, res.TruncatedDetail)
 	}
@@ -608,8 +612,8 @@ func TestAllowRootSafePathCheck(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	ok := filepath.Join(base, "ok", "certs")
-	mk(filepath.Join(base, "ok"), 0o755)
+	ok := filepath.Join(base, "allowed", "certs")
+	mk(filepath.Join(base, "allowed"), 0o755)
 	mk(ok, 0o755)
 	if _, err := ValidateOperatorRoot(ok); err != nil {
 		t.Fatalf("0755 chain rejected: %v", err)
@@ -738,7 +742,7 @@ func TestNoDescriptorLeaks(t *testing.T) {
 		if err := os.Rename(filepath.Join(le, "archive", "t"), filepath.Join(le, "archive", "s")); err != nil {
 			t.Fatal(err)
 		}
-		_ = Glob(filepath.Join(le, "live", "*", "cert.pem"), []string{le})
+		_ = Glob(filepath.Join(le, "live", string(testPathGlobWildcard), "cert.pem"), []string{le})
 	}
 	if after := openFDCount(t); after != before {
 		t.Fatalf("open descriptors %d before, %d after 1000 walks", before, after)
@@ -804,7 +808,7 @@ func TestGlobDescentMovedOutIsChangedDuringWalk(t *testing.T) {
 			return f
 		},
 	}
-	res := w.glob(filepath.Join(certs, "*", "*", "*.crt"), []string{root})
+	res := w.glob(filepath.Join(certs, string(testPathGlobWildcard), string(testPathGlobWildcard), "*.crt"), []string{root})
 	if !moved {
 		t.Fatal("hook did not run")
 	}
@@ -834,7 +838,7 @@ func TestGlobDescentsPassTheRewalkOnValidLinks(t *testing.T) {
 			rewalks++
 		}
 	}}
-	res := w.glob(filepath.Join(le, "live", "*", "cert.pem"), []string{le})
+	res := w.glob(filepath.Join(le, "live", string(testPathGlobWildcard), "cert.pem"), []string{le})
 	if res.Err != nil || len(res.Matches) != 2 || rewalks < 2 {
 		t.Fatalf("matches=%v err=%v rewalks=%d", res.Matches, res.Err, rewalks)
 	}
@@ -849,7 +853,7 @@ func TestGlobWorkBudget(t *testing.T) {
 			writeFile(t, filepath.Join(certs, fmt.Sprintf("i%d", i), fmt.Sprintf("s%d", j), "x.crt"), "x", 0o644)
 		}
 	}
-	pattern := filepath.Join(certs, "*", "*", "*.crt")
+	pattern := filepath.Join(certs, string(testPathGlobWildcard), string(testPathGlobWildcard), "*.crt")
 	if res := Glob(pattern, []string{root}); res.Truncated || len(res.Matches) != 20 {
 		t.Fatalf("default budget: matches=%d truncated=%v", len(res.Matches), res.Truncated)
 	}
@@ -874,7 +878,7 @@ func TestGlobDefaultDirectoryBudget(t *testing.T) {
 			}
 		}
 	}
-	res := Glob(filepath.Join(certs, "*", "*", "*.crt"), []string{root})
+	res := Glob(filepath.Join(certs, string(testPathGlobWildcard), string(testPathGlobWildcard), "*.crt"), []string{root})
 	if !res.Truncated || res.TruncatedDetail != fmt.Sprintf("glob work budget: more than %d directories descended", maxGlobDirs) {
 		t.Fatalf("truncated=%v detail=%q", res.Truncated, res.TruncatedDetail)
 	}

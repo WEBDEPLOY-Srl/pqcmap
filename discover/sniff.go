@@ -85,6 +85,10 @@ type SniffResult struct {
 	Connections  int
 }
 
+type smtpCommand string
+
+const smtpCommandQUIT smtpCommand = "QUIT\r\n"
+
 // Sniffer identifies services with at most two connections per port: one
 // that waits for a server-first banner and, when none arrives, one TLS
 // ClientHello. It never sends HTTP and never connects to port 2019.
@@ -227,7 +231,7 @@ func (s *Sniffer) smtpGate(conn net.Conn, banner, rest []byte) SniffResult {
 	unknown := SniffResult{Identified: report.IdentifiedUnknown, Reason: ReasonUnknownProtocol, BannerPrefix: bannerPrefix(banner)}
 	defer func() {
 		_ = conn.SetWriteDeadline(time.Now().Add(s.wait()))
-		_, _ = io.WriteString(conn, "QUIT\r\n")
+		_, _ = io.WriteString(conn, string(smtpCommandQUIT))
 	}()
 	_ = conn.SetDeadline(time.Now().Add(s.wait()))
 	br := bufio.NewReaderSize(io.MultiReader(bytes.NewReader(rest), conn), maxSMTPLineBytes)

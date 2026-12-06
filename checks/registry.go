@@ -4,8 +4,10 @@ package checks
 import (
 	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
 	sshchecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/ssh"
+	starttlschecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/starttls"
 	tlschecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/tls"
 	"github.com/WEBDEPLOY-Srl/pqgrade/probe/sshprobe"
+	"github.com/WEBDEPLOY-Srl/pqgrade/probe/starttls"
 	"github.com/WEBDEPLOY-Srl/pqgrade/probe/tlsprobe"
 )
 
@@ -34,4 +36,11 @@ func init() {
 	bindSSH(catalog.CheckSSHKEX, sshchecks.KEX)
 	bindSSH(catalog.CheckSSHHostkeys, sshchecks.HostKeys)
 	bindSSH(catalog.CheckSSHVersion, sshchecks.Version)
+	catalog.BindRunner(catalog.CheckSTARTTLSOffered, func(obs catalog.Observations) []catalog.Finding {
+		value, ok := obs[catalog.ObservationSTARTTLS].(starttls.Observation)
+		if !ok {
+			return nil
+		}
+		return starttlschecks.Offered(value)
+	})
 }

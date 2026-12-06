@@ -15,6 +15,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
 	"github.com/WEBDEPLOY-Srl/pqgrade/probe/sshprobe"
+	"github.com/WEBDEPLOY-Srl/pqgrade/probe/starttls"
 	"github.com/WEBDEPLOY-Srl/pqgrade/probe/tlsprobe"
 	"github.com/WEBDEPLOY-Srl/pqgrade/report"
 )
@@ -144,11 +145,14 @@ func isCaddyAdminAddress(address string) bool {
 func parseTarget(raw, sni string) (targetArg, error) {
 	u, e := url.Parse(raw)
 	if e != nil || u.Host == "" || u.User != nil || u.Path != "" {
-		return targetArg{}, fmt.Errorf("invalid target %q; expected %s://host[:443] or %s://host[:22]", raw, catalog.SchemeTLS, catalog.SchemeSSH)
+		return targetArg{}, fmt.Errorf("invalid target %q; expected %s://host[:port], %s://host[:port], %s://host[:port], or %s://host[:port]", raw, catalog.SchemeTLS, catalog.SchemeSSH, catalog.SchemeSMTP, catalog.SchemeIMAP)
 	}
 	scheme, err := ParseTargetScheme(u.Scheme)
 	if err != nil {
 		return targetArg{}, err
+	}
+	if scheme == catalog.SchemeSSH && sni != "" {
+		return targetArg{}, fmt.Errorf("sni is not supported for %s targets", catalog.SchemeSSH)
 	}
 	entry := scanners[scheme]
 	host := u.Hostname()
@@ -169,7 +173,7 @@ func parseTarget(raw, sni string) (targetArg, error) {
 	if sn == "" {
 		sn = host
 	}
-	name := host
+	name := sn
 	return targetArg{raw: fmt.Sprintf("%s://%s", scheme, net.JoinHostPort(host, port)), scheme: scheme, name: name, address: addr, sni: sn}, nil
 }
 func safeTargetScan(target targetArg, scan func() report.Target) (result report.Target) {
@@ -248,24 +252,73 @@ func scanKnownTarget(ctx context.Context, t targetArg, o scanOptions) report.Tar
 			findings = runChecks(catalog.ToolSSH, catalog.Observations{catalog.ObservationSSH: o})
 		}
 	}
-	for _, f := range findings {
-		_, spec, ok := catalog.ReasonByCode(f.Reason)
+	appendReportFindings(&target, findings, o.profile)
+	target.DurationMS = time.Since(start).Milliseconds()
+	return target
+}
+
+func scanSMTP(ctx context.Context, t targetArg, options scanOptions) report.Target {
+	return scanSTARTTLS(ctx, t, options, catalog.ToolSMTPSTARTTLS, starttls.ScanSMTP)
+}
+
+func scanIMAP(ctx context.Context, t targetArg, options scanOptions) report.Target {
+	return scanSTARTTLS(ctx, t, options, catalog.ToolIMAPSTARTTLS, starttls.ScanIMAP)
+}
+
+func scanSTARTTLS(ctx context.Context, t targetArg, options scanOptions, tool catalog.ToolID, scan func(context.Context, starttls.Options) starttls.Observation) report.Target {
+	started := time.Now()
+	address := effectiveAddress(t)
+	result := scan(ctx, starttls.Options{Address: address, SNI: t.sni, Timeout: options.timeout, MinInterval: options.interval})
+	target := report.Target{ID: t.raw, Tool: tool, Address: address, Name: t.name, Host: t.host, Source: t.source, Verdict: catalog.Pass, Findings: []report.Finding{}, Errors: []report.Error{}, Observations: report.Observations{}}
+	if result.Protocol == catalog.UpgradeSMTP {
+		target.Observations.STARTTLS = report.NewSMTPStartTLSObservation(result.Greeting, result.EHLOExtensions, result.Offered, result.TLS)
+	} else {
+		target.Observations.STARTTLS = report.NewIMAPStartTLSObservation(result.Greeting, result.Capabilities, result.Offered, result.TLS)
+	}
+	var observations catalog.Observations = catalog.Observations{catalog.ObservationSTARTTLS: result}
+	if result.Outcome == starttls.OfferInconclusive || result.ErrorCode != codes.CodeUnset {
+		code := result.ErrorCode
+		if code == codes.CodeUnset {
+			code = codes.CodeProtocol
+		}
+		target.Errors = append(target.Errors, report.Error{Stage: codes.StageSTARTTLS, Code: code, Message: "STARTTLS negotiation was inconclusive"})
+	}
+	if result.TLS != nil {
+		target.Observations.TLS = *result.TLS
+		if result.Outcome == starttls.OfferYes && result.TLS.Baseline.Result == tlsprobe.Accepted {
+			observations[catalog.ObservationTLS] = *result.TLS
+			if len(result.TLS.Inconclusive) > 0 {
+				for _, probe := range result.TLS.Inconclusive {
+					target.Errors = append(target.Errors, report.Error{Stage: codes.StageTLSGroup, Code: defaultCode(probe.ErrorCode), Message: "TLS group probe was inconclusive"})
+				}
+			}
+			if result.TLS.TLS12 != nil && result.TLS.TLS12.Result == tlsprobe.Inconclusive {
+				target.Errors = append(target.Errors, report.Error{Stage: codes.StageTLS12, Code: defaultCode(result.TLS.TLS12.ErrorCode), Message: "TLS 1.2 probe was inconclusive"})
+			}
+		}
+	}
+	appendReportFindings(&target, runChecks(tool, observations), options.profile)
+	target.DurationMS = time.Since(started).Milliseconds()
+	return target
+}
+
+func appendReportFindings(target *report.Target, findings []catalog.Finding, profile catalog.Profile) {
+	for _, finding := range findings {
+		spec, ok := catalog.ReasonFor(target.Tool, finding.Reason)
 		if !ok {
 			continue
 		}
-		anchor := strings.ReplaceAll(string(f.Reason), ".", "")
-		finding := report.Finding{
-			Check: f.Check, Reason: f.Reason, Outcome: spec.Outcomes[o.profile], Anchor: spec.Anchors[o.profile],
-			Title: spec.Summary, Observed: report.BoundObserved(f.Observed),
-			DocURL: fmt.Sprintf("https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v%s/docs/checks/%s.md#%s", version, f.Check, anchor),
+		anchor := strings.ReplaceAll(string(finding.Reason), ".", "")
+		reportFinding := report.Finding{
+			Check: finding.Check, Reason: finding.Reason, Outcome: spec.Outcomes[profile], Anchor: spec.Anchors[profile],
+			Title: spec.Summary, Observed: report.BoundObserved(finding.Observed),
+			DocURL: fmt.Sprintf("https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v%s/docs/checks/%s.md#%s", version, finding.Check, anchor),
 		}
-		target.Findings = append(target.Findings, finding)
-		if severity(finding.Outcome) > severity(target.Verdict) {
-			target.Verdict = finding.Outcome
+		target.Findings = append(target.Findings, reportFinding)
+		if severity(reportFinding.Outcome) > severity(target.Verdict) {
+			target.Verdict = reportFinding.Outcome
 		}
 	}
-	target.DurationMS = time.Since(start).Milliseconds()
-	return target
 }
 func runChecks(id catalog.ToolID, observed catalog.Observations) []catalog.Finding {
 	var out []catalog.Finding
