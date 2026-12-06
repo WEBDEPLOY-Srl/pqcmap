@@ -1,6 +1,6 @@
 # Adding a tool
 
-This guide follows the repository layout. A network tool adds a probe, catalog rows, checks, a CLI scanner registration, check documentation, and deterministic goldens. A local audit uses `local/` and is outside this network-tool walkthrough.
+This guide follows the repository layout. A network tool adds a probe, catalog rows, checks, a CLI scanner registration, check documentation, and deterministic goldens. A local audit uses `local/`; its differences are in [Adding a local audit](#adding-a-local-audit).
 
 Start with the [check guide index](checks/README.md) and read the relevant probe and catalog code before editing.
 
@@ -42,6 +42,20 @@ Add the check to the [check guide index](checks/README.md). `TestCatalogDocsCons
 
 Add or update a golden for each new target/report behavior. Run the acceptance commands for the assigned workstream. Commit the catalog, probe, check, CLI, docs, and golden changes as coherent commits.
 
+## Adding a local audit
+
+A local audit reads files or runs a fixed program on the host and grades what it finds, with no network connection. The steps follow the network-tool guide; the differences are below.
+
+1. **Name the types first.** Every closed set the audit meets (directive or key names, record types, algorithm ids, curve names) is a named Go type with typed constants and one validating parser. Use an integer enum where single-letter or common words would collide with other constants (the policy test rejects a string literal equal to any typed constant's value outside its declaration). File content, paths and labels stay `string`.
+2. **Catalog entry.** Add `catalog/tool_<id>.go` with `Register(Tool{Kind: KindLocal, ...})`. `Detection.ConfigFiles` lists globs read in every tier, `RootOnly` globs read only at euid 0, and `Roots` the approved roots; globs have at most 3 wildcard components and no `**` (`TestDetectionGlobsAreBounded`). A check reused from another tool is added as `check.With()` (no replaced rows), which delegates to the runner bound to the original; its guide then lists the new tool on its Tool line and in its `Catalog:` rows. New check ids, reasons and evidence keys go in `catalog/local_enums.go`.
+3. **Parser under `local/<tool>/`.** A pure package: it takes bytes or a `Source` (for includes and imports) and returns a typed observation. It never opens a file itself. Bound everything (files, lines, includes, records), and report problems with a file and line number, never the line.
+4. **Runner in `local/`.** Add `Run<Tool>(ctx, Options) Result` and list it in `local.Runners`. Open files only through the auditor (`a.read`, `a.readSecret` for files that can hold key material, `a.glob`), which uses `discover.OpenUnderRoots` and `GlobUnderRoots` with the tool's roots plus `--allow-root`, reads at most 1 MiB with the max+1 rule and turns every failure into `root_required`, `not_found`, `symlink_escape`, `path_outside_roots`, `not_regular_file` or `changed_during_walk`. Use `discover.OpenDirUnderRoots` for directories. Sanitize every path and label before it goes into an observation, and clear buffers that held secrets. If the entry has drop-ins or companion files, make `local.IsEntry` return false for them so `check` audits them through their entry.
+5. **External programs.** Only `local/` may import `os/exec`, and every `exec.CommandContext` names its program as a string literal: add a `Program` constant and one `case` with a literal absolute path in `SystemExec.Run`. Pass fixed arguments, never a shell, never an environment variable; output is bounded at 1 MiB. Tests inject a recording `Exec`.
+6. **Checks.** Pure functions from the typed observation to `[]catalog.Finding` under `checks/<tool>/`, bound with `bindLocal` in `checks/registry.go`. Runners grade through `catalog.RunChecks` and `report.Target.AppendFindings`, the same path the network scanners use. Add an emitting case for every reason to `TestEveryDeclaredReasonIsEmitted` and the observed fields the text report shows to `report/local_evidence.go`.
+7. **CLI.** `cli/audit.go` registers `audit:<tool>` for every runner in `local.Runners`, so `check` and `audit` pick the tool up without further code.
+8. **What never reaches the report.** No file content, key material, preshared key, user ID or environment value; paths and labels sanitized; parse errors by line number. Add a test that renders every output format and asserts that the fixture's secrets appear in none, with a planted-leak test proving the assertion works.
+9. **Docs and goldens.** One `docs/checks/<check>.md` per new check in the six-section standard (section 6 above, with a `What to do` subsection per software listed in `requiredSoftwareSections` in `catalog/docs_test.go`), a section in [audits.md](audits.md) (inputs, tier, roots, what is read, what is never read or shown, a verification command), the check index row, and an `audit-<tool>.json` golden generated with `go test ./cli -update`.
+
 ## What a PR adding a check must include
 
 - [ ] Typed catalog constants for the tool, check, and every reason; one parser for each new external closed set.
@@ -55,3 +69,4 @@ Add or update a golden for each new target/report behavior. Run the acceptance c
 - [ ] A README mention and a `docs/coverage.md` row when the tool changes supported-protocol coverage.
 - [ ] Golden reports regenerated with `go test ./cli -update` and the diff reviewed.
 - [ ] Acceptance commands completed for the workstream, with any unavailable command and its exact error recorded in the PR.
+- [ ] For a local audit: every file opened through the auditor (`a.read`, `a.readSecret`, `a.glob`) with the tool's approved roots, no file-open code of its own, programs only from literal paths in `SystemExec.Run`, a section in `docs/audits.md`, and no-leak tests over JSON, text, Markdown and Prometheus output.
