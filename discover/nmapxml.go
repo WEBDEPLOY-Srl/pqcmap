@@ -211,7 +211,8 @@ func invalidNmap(format string, args ...any) error {
 
 // ReadNmapXML reads an nmap XML document of at most 16 MiB with a strict
 // encoding/xml token stream: no entity map, no charset reader, element depth
-// capped at 16, 256 up hosts and 1024 open TCP ports per host.
+// capped at 16, 256 host elements (in any state) and 1024 open TCP ports per
+// host. Every host needs a status and every port a state.
 func ReadNmapXML(r io.Reader) (*NmapScan, error) {
 	data, err := ReadBounded(r, MaxNmapBytes)
 	if err != nil {
@@ -224,8 +225,8 @@ func ReadNmapXML(r io.Reader) (*NmapScan, error) {
 	var host *nmapHostState
 	var port *nmapPortState
 	sawRoot := false
+	hostElements := 0
 	omittedHosts := 0
-	upHosts := 0
 	for {
 		tok, err := d.Token()
 		if err == io.EOF {
@@ -254,6 +255,13 @@ func ReadNmapXML(r io.Reader) (*NmapScan, error) {
 			}
 			switch {
 			case name == elemHost && parent == elemNmapRun:
+				// Every host element counts toward the cap, whatever its state.
+				hostElements++
+				host = nil
+				if hostElements > MaxNmapHosts {
+					omittedHosts++
+					continue
+				}
 				host = &nmapHostState{}
 			case host == nil:
 			case name == elemStatus && parent == elemHost:
@@ -318,20 +326,20 @@ func ReadNmapXML(r io.Reader) (*NmapScan, error) {
 			stack = stack[:len(stack)-1]
 			switch {
 			case name == elemPort && port != nil && host != nil:
+				if port.state == "" {
+					return nil, invalidNmap("port %d without a state", port.port)
+				}
 				host.addPort(*port)
 				port = nil
 			case name == elemHost && host != nil && len(stack) == 1:
 				if !host.addr.IsValid() {
 					return nil, invalidNmap("host without an IP address")
 				}
+				if host.state == "" {
+					return nil, invalidNmap("host %s without a status", host.addr)
+				}
 				if host.state != NmapHostUp {
 					scan.Unchecked = append(scan.Unchecked, NewUnchecked(report.UncheckedKindSocket, host.addr.String(), report.UncheckedUnreachable, "nmap: host "+string(host.state)))
-					host = nil
-					continue
-				}
-				upHosts++
-				if upHosts > MaxNmapHosts {
-					omittedHosts++
 					host = nil
 					continue
 				}

@@ -81,6 +81,10 @@ func TestNmapXMLEmptyAndInvalid(t *testing.T) {
 		"truncated":       nmapPrologue + "<host>",
 		"unknown entity":  nmapDoc("&nbsp;"),
 		"host no address": nmapDoc(`<host><status state="up"/></host>`),
+		"host no status":  nmapDoc(`<host><address addr="192.0.2.1" addrtype="ipv4"/></host>`),
+		"status no state": nmapDoc(`<host><status reason="syn-ack"/><address addr="192.0.2.1" addrtype="ipv4"/></host>`),
+		"port no state":   nmapDoc(nmapHost("192.0.2.1", NmapHostUp, "", `<port protocol="tcp" portid="22"><service name="ssh"/></port>`)),
+		"state no value":  nmapDoc(nmapHost("192.0.2.1", NmapHostUp, "", `<port protocol="tcp" portid="22"><state reason="syn-ack"/></port>`)),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := ReadNmapXML(strings.NewReader(doc)); !errors.Is(err, ErrInvalidNmap) {
@@ -192,6 +196,32 @@ func TestNmapXMLCaps(t *testing.T) {
 	scan, err = ReadNmapXML(strings.NewReader(nmapDoc(nmapHost("192.0.2.2", NmapHostUp, "", ports.String()))))
 	if err != nil || len(scan.Hosts[0].Ports) != 1024 || len(scan.Unchecked) != 1 || scan.Unchecked[0].Detail != "omitted 976" {
 		t.Fatalf("2000 ports: %v ports=%d unchecked=%+v", err, len(scan.Hosts[0].Ports), scan.Unchecked)
+	}
+}
+
+func TestNmapHostCapCountsEveryHostElement(t *testing.T) {
+	var down strings.Builder
+	for i := 0; i < 300; i++ {
+		down.WriteString(nmapHost(fmt.Sprintf("192.0.2.%d", i%250+1), NmapHostDown, "", ""))
+	}
+	scan, err := ReadNmapXML(strings.NewReader(nmapDoc(down.String())))
+	if err != nil || len(scan.Hosts) != 0 || len(scan.Unchecked) != 257 {
+		t.Fatalf("300 down hosts: err=%v hosts=%d unchecked=%d", err, len(scan.Hosts), len(scan.Unchecked))
+	}
+	last := scan.Unchecked[256]
+	if last.Subject != "nmap hosts" || last.Reason != report.UncheckedTruncated || last.Detail != "omitted 44" {
+		t.Fatalf("cap entry %+v", last)
+	}
+	var mixed strings.Builder
+	for i := 0; i < 260; i++ {
+		mixed.WriteString(nmapHost(fmt.Sprintf("192.0.2.%d", i%250+1), NmapHostDown, "", ""))
+	}
+	for i := 0; i < 5; i++ {
+		mixed.WriteString(nmapHost("198.51.100.1", NmapHostUp, "", nmapPort(NmapTCP, 443, NmapOpen, "")))
+	}
+	scan, err = ReadNmapXML(strings.NewReader(nmapDoc(mixed.String())))
+	if err != nil || len(scan.Hosts) != 0 || scan.Unchecked[len(scan.Unchecked)-1].Detail != "omitted 9" {
+		t.Fatalf("mixed: err=%v hosts=%d last=%+v", err, len(scan.Hosts), scan.Unchecked[len(scan.Unchecked)-1])
 	}
 }
 
