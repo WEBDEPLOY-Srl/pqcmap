@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 // Bounds on /proc/net parsing.

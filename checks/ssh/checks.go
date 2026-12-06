@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
-	"github.com/WEBDEPLOY-Srl/pqgrade/probe/sshprobe"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/sshprobe"
 )
 
 func f(check catalog.CheckID, reason catalog.Reason, observed map[string]any) catalog.Finding {

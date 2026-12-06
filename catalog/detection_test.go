@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/discover"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
 )
 
 // detectionGlobErrors lists every ConfigFiles or RootOnly glob that the

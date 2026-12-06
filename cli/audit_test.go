@@ -24,13 +24,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/discover"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
-	"github.com/WEBDEPLOY-Srl/pqgrade/local"
-	"github.com/WEBDEPLOY-Srl/pqgrade/local/gnupg"
-	"github.com/WEBDEPLOY-Srl/pqgrade/local/wireguard"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/gnupg"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/wireguard"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 type fakeExec struct {
@@ -87,7 +87,7 @@ func testAuditDeps(base string, euid int, ex *fakeExec) auditDeps {
 func runAuditCLI(t *testing.T, args []string, deps auditDeps) (int, report.Report, []byte, string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
-	code := runAudit(string(ProgramPQGrade), args, &out, &errOut, deps)
+	code := runAudit(string(ProgramPQCMap), args, &out, &errOut, deps)
 	var r report.Report
 	if out.Len() > 0 && strings.HasPrefix(strings.TrimSpace(out.String()), "{") {
 		if err := json.Unmarshal(out.Bytes(), &r); err != nil {
@@ -245,7 +245,7 @@ func TestAuditUsageErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{nil, "usage: pqgrade audit TOOL [PATH]"},
+		{nil, "usage: pqcmap audit TOOL [PATH]"},
 		{[]string{string(catalog.ToolTLS)}, `unknown audit tool "` + string(catalog.ToolTLS) + `"`},
 		{[]string{"nope"}, `unknown audit tool "nope"`},
 		{[]string{string(catalog.ToolGnuPGKeyring), "/home/bob/.gnupg"}, "gnupg-keyring takes no PATH"},
@@ -256,7 +256,7 @@ func TestAuditUsageErrors(t *testing.T) {
 		{[]string{string(catalog.ToolJWKSFile), filepath.Join(writable, "keys.json")}, "unsafe jwks-file directory " + writable + ": "},
 		{[]string{string(catalog.ToolSSHDConfig), "--" + string(FlagAllowRoot), fifo}, "--allow-root " + fifo + ": not a directory"},
 		{[]string{string(catalog.ToolSSHDConfig), "--" + string(FlagFormat), string(FormatMarkdown)}, "invalid audit options"},
-		{[]string{string(catalog.ToolSSHDConfig), "a", "b"}, "usage: pqgrade audit"},
+		{[]string{string(catalog.ToolSSHDConfig), "a", "b"}, "usage: pqcmap audit"},
 	} {
 		code, _, out, stderr := runAuditCLI(t, tc.args, real)
 		if code != 2 || !strings.Contains(stderr, tc.want) || len(out) != 0 {
@@ -279,7 +279,7 @@ func TestAuditFlagsAfterPositionalsAndHelp(t *testing.T) {
 		}
 	}
 	var out, errOut bytes.Buffer
-	if code := run([]string{string(CommandAudit), string(FlagHelpShort)}, &out, &errOut); code != 0 || !strings.Contains(out.String(), "usage: pqgrade audit TOOL [PATH]") || !strings.Contains(out.String(), "-"+string(FlagSSHDT)) {
+	if code := run([]string{string(CommandAudit), string(FlagHelpShort)}, &out, &errOut); code != 0 || !strings.Contains(out.String(), "usage: pqcmap audit TOOL [PATH]") || !strings.Contains(out.String(), "-"+string(FlagSSHDT)) {
 		t.Fatalf("help: %d %q %q", code, out.String(), errOut.String())
 	}
 	out.Reset()
@@ -294,7 +294,7 @@ func TestAuditOutputsNeverCarryPSK(t *testing.T) {
 	writeFixture(t, base, map[string]string{"/etc/wireguard/wg0.conf": "[Interface]\nPrivateKey = " + priv + "\n[Peer]\nPresharedKey = " + psk + "\nPresharedKey = bad\n"})
 	for _, format := range []OutputFormat{FormatJSON, FormatText} {
 		var out, errOut bytes.Buffer
-		runAudit(string(ProgramPQGrade), []string{string(catalog.ToolWireGuardConfig), "/etc/wireguard/wg0.conf", "--" + string(FlagFormat), string(format)}, &out, &errOut, testAuditDeps(base, 0, &fakeExec{}))
+		runAudit(string(ProgramPQCMap), []string{string(catalog.ToolWireGuardConfig), "/etc/wireguard/wg0.conf", "--" + string(FlagFormat), string(format)}, &out, &errOut, testAuditDeps(base, 0, &fakeExec{}))
 		all := out.String() + errOut.String()
 		if strings.Contains(all, psk) || strings.Contains(all, priv) || out.Len() == 0 {
 			t.Fatalf("%s output carries key material or is empty: %q", format, all)

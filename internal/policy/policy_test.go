@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 )
 
 var privateIPv4 = regexp.MustCompile(`(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3})`)
@@ -32,6 +32,8 @@ type violation struct {
 type GoPackageName string
 
 const CatalogPackageName GoPackageName = "catalog"
+
+const oldProjectName = "pq" + "grade"
 
 func TestSourcePolicy(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", ".."))
@@ -64,6 +66,35 @@ func TestSourcePolicy(t *testing.T) {
 	}
 }
 
+func TestOldProjectNameGuard(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"README.md":         strings.ToUpper(oldProjectName),
+		"CHANGELOG.md":      oldProjectName,
+		"docs/CHANGELOG.md": oldProjectName,
+		".git":              oldProjectName,
+		"vendor/lib.go":     oldProjectName,
+	}
+	for name, contents := range files {
+		full := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(contents), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	found := map[string]bool{}
+	for _, result := range scanTree(root) {
+		if result.rule == "old-project-name" {
+			found[result.path] = true
+		}
+	}
+	if len(found) != 2 || !found["README.md"] || !found["docs/CHANGELOG.md"] {
+		t.Fatalf("old-name matches = %v; want README.md and docs/CHANGELOG.md", found)
+	}
+}
+
 func scanTree(root string) []violation {
 	allowedTLS := filepath.ToSlash(filepath.Join("probe", "tlsprobe", "tlsprobe.go"))
 	var results []violation
@@ -75,8 +106,11 @@ func scanTree(root string) []violation {
 			add(path, "walk-error")
 			return nil
 		}
+		if entry.Name() == ".git" && !entry.IsDir() {
+			return nil
+		}
 		if entry.IsDir() {
-			if path != root && strings.HasPrefix(entry.Name(), ".") && entry.Name() != ".woodpecker" {
+			if path != root && (entry.Name() == "vendor" || strings.HasPrefix(entry.Name(), ".") && entry.Name() != ".woodpecker") {
 				return filepath.SkipDir
 			}
 			return nil
@@ -94,6 +128,9 @@ func scanTree(root string) []violation {
 			return nil
 		}
 		content := string(data)
+		if rel != "CHANGELOG.md" && strings.Contains(strings.ToLower(content), oldProjectName) {
+			add(rel, "old-project-name")
+		}
 		if privateIPv4.Match(data) || privateIPv6.Match(data) {
 			add(rel, "private-address")
 		}

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/discover"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 func TestReadOnceBoundAndWipe(t *testing.T) {

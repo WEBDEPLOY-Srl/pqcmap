@@ -25,9 +25,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 func TestScanCLIExactReasonsByProfile(t *testing.T) {
@@ -121,7 +121,7 @@ func TestCaddyLikeTextReportFromInProcessFake(t *testing.T) {
                                    selected: X25519MLKEM768
   {{outcome.info}}  {{reason.tls.groups.no_interim_fallback}}  P-384 and P-521 both rejected alone
                                         P-384: rejected, P-521: rejected
-Run "pqgrade explain <reason>" for what it means and how to fix it.
+Run "pqcmap explain <reason>" for what it means and how to fix it.
 Summary: 1 target, 0 pass, 1 warn, 0 fail, 0 error
 `},
 		{catalog.CNSA, `{{scheme}}://caddy.example:443  FAIL
@@ -142,7 +142,7 @@ Summary: 1 target, 0 pass, 1 warn, 0 fail, 0 error
                                         CNSA 1.0 Table II specifies P-384; P-384 and P-521 both
                                         rejected alone
   {{outcome.warn}}  {{reason.tls.versions.tls12_accepted}}  TLS 1.2 accepted
-Run "pqgrade explain <reason>" for what it means and how to fix it.
+Run "pqcmap explain <reason>" for what it means and how to fix it.
 Summary: 1 target, 0 pass, 0 warn, 1 fail, 0 error
 `},
 	} {

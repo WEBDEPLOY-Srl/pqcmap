@@ -4,7 +4,7 @@ package names
 import (
 	"crypto/x509"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 // maxSANs bounds the names kept from one certificate before the per-port

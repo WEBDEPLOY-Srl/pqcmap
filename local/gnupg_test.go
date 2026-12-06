@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/discover"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
-	"github.com/WEBDEPLOY-Srl/pqgrade/local/gnupg"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/gnupg"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 // colon builds one --with-colons record with 20 fields.

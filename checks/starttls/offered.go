@@ -2,8 +2,8 @@
 package starttls
 
 import (
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/probe/starttls"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/starttls"
 )
 
 func Offered(observation starttls.Observation) []catalog.Finding {

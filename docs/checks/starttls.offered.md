@@ -7,7 +7,7 @@ The check records whether the mail server offers a STARTTLS upgrade, refuses it,
 
 ## How it checks it
 
-For SMTP, each session reads `220-` continuation lines through the final `220 ` greeting, sends `EHLO pqgrade.invalid`, requires a `250` reply, and checks its extension keywords. If `STARTTLS` is present, it sends `STARTTLS`, requires `220`, then hands the same connection to the TLS probe. If absent or the session exits before TLS, it attempts `QUIT`.
+For SMTP, each session reads `220-` continuation lines through the final `220 ` greeting, sends `EHLO pqcmap.invalid`, requires a `250` reply, and checks its extension keywords. If `STARTTLS` is present, it sends `STARTTLS`, requires `220`, then hands the same connection to the TLS probe. If absent or the session exits before TLS, it attempts `QUIT`.
 
 For IMAP, each session reads `* OK`, sends `a001 CAPABILITY`, reads through the tagged `a001 OK`, and checks `* CAPABILITY` values. A `* PREAUTH` greeting is inconclusive and causes `a001 LOGOUT`. If `STARTTLS` is present, it sends `a002 STARTTLS` and requires `a002 OK`; pre-TLS exits attempt `LOGOUT`.
 

@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/local/caddyfile"
-	"github.com/WEBDEPLOY-Srl/pqgrade/local/sshdconfig"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/caddyfile"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/sshdconfig"
 )
 
 // within fails the test when fn does not return before the deadline.

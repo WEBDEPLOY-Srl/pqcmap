@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 func TestParseTargetsFileMetadataCommentsAndMixedSchemes(t *testing.T) {
@@ -112,7 +112,7 @@ func TestScanTargetsRejectsSNIForSSHWithUsageExit(t *testing.T) {
 	defer func() { stdin = previous }()
 	stdin = strings.NewReader("sni=ssh.example ssh://ssh.example:22\n")
 	var output, stderr bytes.Buffer
-	if code := scan(string(ProgramPQGrade), []string{"--targets", operatorStdinPath}, &output, &stderr); code != 2 || !strings.Contains(stderr.String(), "sni is not supported for ssh targets") {
+	if code := scan(string(ProgramPQCMap), []string{"--targets", operatorStdinPath}, &output, &stderr); code != 2 || !strings.Contains(stderr.String(), "sni is not supported for ssh targets") {
 		t.Fatalf("SSH SNI target exit=%d stderr=%q", code, stderr.String())
 	}
 }
@@ -123,12 +123,12 @@ func TestScanTargetsFlagRejectsMixedTargetsAndInvalidFileBeforeDial(t *testing.T
 		t.Fatal(err)
 	}
 	var out, stderr bytes.Buffer
-	if code := scan(string(ProgramPQGrade), []string{"--targets", path}, &out, &stderr); code != 2 || !strings.Contains(stderr.String(), "unknown targets-file key") {
+	if code := scan(string(ProgramPQCMap), []string{"--targets", path}, &out, &stderr); code != 2 || !strings.Contains(stderr.String(), "unknown targets-file key") {
 		t.Fatalf("invalid targets file exit=%d stderr=%q", code, stderr.String())
 	}
 	out.Reset()
 	stderr.Reset()
-	if code := scan(string(ProgramPQGrade), []string{"--targets", path, "tls://example.org"}, &out, &stderr); code != 2 || !strings.Contains(stderr.String(), "invalid scan options") {
+	if code := scan(string(ProgramPQCMap), []string{"--targets", path, "tls://example.org"}, &out, &stderr); code != 2 || !strings.Contains(stderr.String(), "invalid scan options") {
 		t.Fatalf("mixed target sources exit=%d stderr=%q", code, stderr.String())
 	}
 }
@@ -183,7 +183,7 @@ func TestScanTargetsRejectsSymlinkFIFOAndMaxPlusOne(t *testing.T) {
 
 func scanTargetsPath(path string) (int, string) {
 	var output, stderr bytes.Buffer
-	code := scan(string(ProgramPQGrade), []string{"--targets", path}, &output, &stderr)
+	code := scan(string(ProgramPQCMap), []string{"--targets", path}, &output, &stderr)
 	return code, stderr.String()
 }
 

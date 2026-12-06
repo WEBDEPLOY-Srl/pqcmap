@@ -22,8 +22,8 @@ import (
 	"math/bits"
 	"strings"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
-	"github.com/WEBDEPLOY-Srl/pqgrade/probe/tlsprobe"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
 )
 
 // PEM block labels; they are free-form wire data, compared as strings.

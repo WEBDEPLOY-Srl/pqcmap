@@ -16,7 +16,7 @@ func (v *ReportSchemaVersion) UnmarshalText(data []byte) error {
 	return err
 }
 func ParseScannerName(raw string) (ScannerName, error) {
-	return parseReportEnum(raw, []ScannerName{ScannerPQGrade})
+	return parseReportEnum(raw, []ScannerName{ScannerPQCMap})
 }
 func (v *ScannerName) UnmarshalText(data []byte) error {
 	parsed, err := ParseScannerName(string(data))

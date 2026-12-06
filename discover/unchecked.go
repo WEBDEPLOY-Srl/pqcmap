@@ -4,8 +4,8 @@ package discover
 import (
 	"strconv"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 // Schema bounds for unchecked entries and inventory strings.
@@ -24,7 +24,7 @@ type NetNSName string
 type truncatedSubject string
 
 const (
-	// NetNSHost labels sockets of the namespace pqgrade runs in.
+	// NetNSHost labels sockets of the namespace pqcmap runs in.
 	NetNSHost               NetNSName        = "host"
 	truncatedSubjectTargets truncatedSubject = "targets"
 	truncatedSubjectSockets truncatedSubject = "sockets"

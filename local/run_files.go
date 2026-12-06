@@ -7,15 +7,15 @@ import (
 	"path"
 	"strings"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/discover"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
-	"github.com/WEBDEPLOY-Srl/pqgrade/local/caddyfile"
-	"github.com/WEBDEPLOY-Srl/pqgrade/local/jwks"
-	"github.com/WEBDEPLOY-Srl/pqgrade/local/wireguard"
-	"github.com/WEBDEPLOY-Srl/pqgrade/local/x509file"
-	"github.com/WEBDEPLOY-Srl/pqgrade/probe/tlsprobe"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/caddyfile"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/jwks"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/wireguard"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/x509file"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 const (

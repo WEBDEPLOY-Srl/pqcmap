@@ -6,8 +6,8 @@
 package caddy
 
 import (
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/local/caddyfile"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/caddyfile"
 )
 
 // reasonOrder is the order findings are emitted in.

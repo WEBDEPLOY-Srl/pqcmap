@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/docs"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/docs"
 )
 
 var requiredCheckSections = []string{"What it checks", "How it checks it", "Why it matters", "What to do", "Results", "References"}

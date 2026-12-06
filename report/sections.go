@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
 )
 
 func (r Report) writeTextSections(w io.Writer) error {

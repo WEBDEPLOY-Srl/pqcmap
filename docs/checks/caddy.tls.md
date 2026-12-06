@@ -36,7 +36,7 @@ example.org {
 }
 ```
 
-In JSON, set `"curves": ["x25519mlkem768", "secp384r1"]` and `"protocol_min": "tls1.3"` on each TLS connection policy and `"key_type": "p384"` on the automation policies. Reload with `caddy reload` and confirm with `pqgrade scan tls://example.org`.
+In JSON, set `"curves": ["x25519mlkem768", "secp384r1"]` and `"protocol_min": "tls1.3"` on each TLS connection policy and `"key_type": "p384"` on the automation policies. Reload with `caddy reload` and confirm with `pqcmap scan tls://example.org`.
 
 ## Results
 

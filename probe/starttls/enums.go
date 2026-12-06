@@ -30,7 +30,7 @@ const (
 )
 
 const (
-	smtpCommandEHLO     SMTPCommand = "EHLO pqgrade.invalid\r\n"
+	smtpCommandEHLO     SMTPCommand = "EHLO pqcmap.invalid\r\n"
 	smtpCommandSTARTTLS SMTPCommand = "STARTTLS\r\n"
 	smtpCommandQUIT     SMTPCommand = "QUIT\r\n"
 )

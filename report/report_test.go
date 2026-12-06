@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
 )
 
 func TestBoundObserved(t *testing.T) {
@@ -71,7 +71,7 @@ func TestTextRendersCaddyLikeReportWithEvidenceAndSeverityOrder(t *testing.T) {
 		"                                   selected: X25519MLKEM768\n" +
 		"  info  tls.groups.no_interim_fallback  P-384 and P-521 both rejected alone\n" +
 		"                                        P-384: rejected, P-521: rejected\n" +
-		"Run \"pqgrade explain <reason>\" for what it means and how to fix it.\n" +
+		"Run \"pqcmap explain <reason>\" for what it means and how to fix it.\n" +
 		"Summary: 1 target, 0 pass, 1 warn, 0 fail, 0 error\n"
 	if got := out.String(); got != want {
 		t.Fatalf("Text output mismatch\n--- got ---\n%s--- want ---\n%s", got, want)
@@ -302,7 +302,7 @@ func TestTextOrdersEveryOutcomeBySeverityThenReason(t *testing.T) {
 		fmt.Sprintf("  %s  %s  pass finding\n", catalog.Pass, catalog.ReasonTLSGroupsPQOnly) +
 		fmt.Sprintf("  %s  %s  info finding\n", catalog.Info, catalog.ReasonTLSGroupsP521AcceptedAlone) +
 		fmt.Sprintf("  %s  %s  skipped finding\n", catalog.Skipped, catalog.ReasonTLSGroupsInconclusive) +
-		"Run \"pqgrade explain <reason>\" for what it means and how to fix it.\n" +
+		"Run \"pqcmap explain <reason>\" for what it means and how to fix it.\n" +
 		fmt.Sprintf("Summary: 1 target, 0 %s, 0 %s, 1 %s, 0 %s\n", catalog.Pass, catalog.Warn, catalog.Fail, catalog.Error)
 	if got := out.String(); got != want {
 		t.Fatalf("Text order mismatch\n--- got ---\n%s--- want ---\n%s", got, want)
@@ -335,7 +335,7 @@ func TestReportEnumParsers(t *testing.T) {
 		value string
 	}{
 		{"schema version", func(s string) error { _, err := ParseReportSchemaVersion(s); return err }, string(ReportSchemaV1)},
-		{"scanner name", func(s string) error { _, err := ParseScannerName(s); return err }, string(ScannerPQGrade)},
+		{"scanner name", func(s string) error { _, err := ParseScannerName(s); return err }, string(ScannerPQCMap)},
 		{"mode parser", func(s string) error { _, err := ParseMode(s); return err }, string(ModeDiscover)},
 		{"privilege parser", func(s string) error { _, err := ParsePrivilege(s); return err }, string(PrivilegeRoot)},
 		{"target source", func(s string) error { _, err := ParseTargetSource(s); return err }, string(TargetSourceNmap)},

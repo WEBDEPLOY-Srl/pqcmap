@@ -4,8 +4,8 @@ package starttls
 import (
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/probe/starttls"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/starttls"
 )
 
 func TestOfferedEmitsEveryOutcome(t *testing.T) {

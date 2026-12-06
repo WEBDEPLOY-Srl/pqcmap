@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package report
 
-import "github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+import "github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 
 // localEvidenceKeys selects the observed fields the text renderer shows for
 // the local audit reasons. Kept apart from evidenceKeysByReason so the

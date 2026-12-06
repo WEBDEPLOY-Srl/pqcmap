@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/cli"
+	"github.com/WEBDEPLOY-Srl/pqcmap/cli"
 )
 
 type GoImportPath string
@@ -21,30 +21,30 @@ const GoFlagImportPath GoImportPath = "flag"
 
 func TestMainUsesEmbeddingProgramInHelp(t *testing.T) {
 	var out, errOut bytes.Buffer
-	if code := cli.Main("inwd pqgrade", []string{string(cli.CommandHelp)}, &out, &errOut); code != 0 {
+	if code := cli.Main("inwd pqcmap", []string{string(cli.CommandHelp)}, &out, &errOut); code != 0 {
 		t.Fatalf("exit=%d stderr=%q", code, errOut.String())
 	}
-	if !strings.Contains(out.String(), "usage: inwd pqgrade") {
+	if !strings.Contains(out.String(), "usage: inwd pqcmap") {
 		t.Fatalf("help lacks embedding program: %q", out.String())
 	}
 	out.Reset()
-	if code := cli.Main("inwd pqgrade", []string{string(cli.CommandHelp), string(cli.CommandScan)}, &out, &errOut); code != 0 {
+	if code := cli.Main("inwd pqcmap", []string{string(cli.CommandHelp), string(cli.CommandScan)}, &out, &errOut); code != 0 {
 		t.Fatalf("scan help exit=%d stderr=%q", code, errOut.String())
 	}
-	if !strings.Contains(out.String(), "usage: inwd pqgrade scan") {
+	if !strings.Contains(out.String(), "usage: inwd pqcmap scan") {
 		t.Fatalf("subcommand help lacks embedding program: %q", out.String())
 	}
 }
 
 func TestSequentialMainCallsDoNotShareFlags(t *testing.T) {
 	var jsonOut, textOut, errOut bytes.Buffer
-	if code := cli.Main(string(cli.ProgramPQGrade), []string{string(cli.CommandVersion), "--" + string(cli.FlagJSON)}, &jsonOut, &errOut); code != 0 {
+	if code := cli.Main(string(cli.ProgramPQCMap), []string{string(cli.CommandVersion), "--" + string(cli.FlagJSON)}, &jsonOut, &errOut); code != 0 {
 		t.Fatalf("JSON version exit=%d stderr=%q", code, errOut.String())
 	}
-	if code := cli.Main(string(cli.ProgramPQGrade), []string{string(cli.CommandVersion)}, &textOut, &errOut); code != 0 {
+	if code := cli.Main(string(cli.ProgramPQCMap), []string{string(cli.CommandVersion)}, &textOut, &errOut); code != 0 {
 		t.Fatalf("text version exit=%d stderr=%q", code, errOut.String())
 	}
-	if !strings.HasPrefix(jsonOut.String(), "{") || !strings.HasPrefix(textOut.String(), "pqgrade ") {
+	if !strings.HasPrefix(jsonOut.String(), "{") || !strings.HasPrefix(textOut.String(), "pqcmap ") {
 		t.Fatalf("flag state leaked: JSON=%q text=%q", jsonOut.String(), textOut.String())
 	}
 }

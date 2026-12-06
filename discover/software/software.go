@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 // Opener opens files and expands globs under approved roots. Open returns

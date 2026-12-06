@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/cli"
-	"github.com/WEBDEPLOY-Srl/pqgrade/discover"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/cli"
+	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -142,7 +142,7 @@ func TestPhaseTwoReportAdditionsValidate(t *testing.T) {
 		return schema.Validate(decoded)
 	}
 	validReport := map[string]any{
-		"schemaVersion": report.ReportSchemaV1, "scanner": map[string]any{"name": report.ScannerPQGrade, "version": "0.1.1", "commit": "test", "catalogVersion": "2026.12"},
+		"schemaVersion": report.ReportSchemaV1, "scanner": map[string]any{"name": report.ScannerPQCMap, "version": "0.1.1", "commit": "test", "catalogVersion": "2026.12"},
 		"profile": catalog.Pragmatic, "mode": report.ModeDiscover, "privilege": report.PrivilegeDefault, "generatedAt": "2026-12-05T00:00:00Z",
 		"targets": []any{map[string]any{"id": string(catalog.SchemeTLS) + "://example.org:443", "tool": catalog.ToolTLS, "address": "example.org:443", "name": "example.org", "host": nil, "source": report.TargetSourceNmap, "verdict": catalog.Pass, "findings": []any{}, "observations": map[string]any{string(catalog.ObservationTLS): nil, string(catalog.ObservationSSH): nil, string(catalog.ObservationSTARTTLS): nil}, "errors": []any{}, "durationMs": 0}}, "summary": map[string]any{"targets": 1, string(catalog.Pass): 1, string(catalog.Warn): 0, string(catalog.Fail): 0, string(catalog.Error): 0},
 		"inventory": map[string]any{"hostname": "example.org", "platform": "linux/amd64", "sockets": []any{}, "names": map[string]any{"sources": []any{report.NameSourceHostname}, "count": 1}, "files": []any{}, "software": []any{}},

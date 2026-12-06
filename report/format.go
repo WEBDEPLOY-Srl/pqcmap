@@ -10,8 +10,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
 )
 
 type Format string
@@ -41,14 +41,14 @@ type labelName string
 type metricType string
 
 const (
-	metricInfo          metricName = metricName(ScannerPQGrade + "_info")
-	metricScanTimestamp metricName = metricName(ScannerPQGrade + "_scan_timestamp_seconds")
-	metricScanDuration  metricName = metricName(ScannerPQGrade + "_scan_duration_seconds")
-	metricTargets       metricName = metricName(ScannerPQGrade + "_targets")
-	metricTargetVerdict metricName = metricName(ScannerPQGrade + "_target_verdict")
-	metricFinding       metricName = metricName(ScannerPQGrade + "_finding")
-	metricTargetErrors  metricName = metricName(ScannerPQGrade + "_target_errors")
-	metricUnchecked     metricName = metricName(ScannerPQGrade + "_unchecked")
+	metricInfo          metricName = metricName(ScannerPQCMap + "_info")
+	metricScanTimestamp metricName = metricName(ScannerPQCMap + "_scan_timestamp_seconds")
+	metricScanDuration  metricName = metricName(ScannerPQCMap + "_scan_duration_seconds")
+	metricTargets       metricName = metricName(ScannerPQCMap + "_targets")
+	metricTargetVerdict metricName = metricName(ScannerPQCMap + "_target_verdict")
+	metricFinding       metricName = metricName(ScannerPQCMap + "_finding")
+	metricTargetErrors  metricName = metricName(ScannerPQCMap + "_target_errors")
+	metricUnchecked     metricName = metricName(ScannerPQCMap + "_unchecked")
 )
 
 const metricTypeGauge metricType = "gauge"
@@ -323,7 +323,7 @@ func prometheusEscape(value string) string {
 func (r Report) Markdown(w io.Writer) error {
 	scanner := r.Scanner.Name
 	if scanner == "" {
-		scanner = ScannerPQGrade
+		scanner = ScannerPQCMap
 	}
 	if _, err := fmt.Fprintf(w, "# %s report\n\nProfile: **%s**\n\nGenerated: %s\n\n", markdownEscape(string(scanner)), markdownEscape(string(r.Profile)), r.GeneratedAt.UTC().Format(time.RFC3339)); err != nil {
 		return err

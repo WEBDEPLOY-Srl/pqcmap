@@ -5,8 +5,8 @@
 package gnupg
 
 import (
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/local/gnupg"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/gnupg"
 )
 
 // ReasonFor maps a key class to its reason. Every class outside the mapping

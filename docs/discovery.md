@@ -1,14 +1,14 @@
 # Discovery and check
 
-`pqgrade discover` and `pqgrade check` let an administrator run the tool on their own host without knowing in advance what to check. Discovery finds what uses cryptography on the host, `check` grades everything a tool exists for, and both say plainly what was found but not checked, in the `unchecked` list and the [coverage manifest](coverage.md).
+`pqcmap discover` and `pqcmap check` let an administrator run the tool on their own host without knowing in advance what to check. Discovery finds what uses cryptography on the host, `check` grades everything a tool exists for, and both say plainly what was found but not checked, in the `unchecked` list and the [coverage manifest](coverage.md).
 
 | Command | What it does | Network |
 |---|---|---|
-| `pqgrade discover [flags]` | local inventory only, no grading: listening sockets, identified protocols, names, configuration files, package versions, the unchecked list and the coverage manifest | connections to the host's own listeners only |
-| `pqgrade check [flags]` | discover, then grade every identified service (probes against the host's own listeners, with the discovered names) and every readable audit file | connections to the host's own listeners only |
-| `pqgrade check --from-nmap -` | read an nmap XML document from standard input, identify each open TCP port with pqgrade's own sniff, grade what was identified | only the addresses and ports listed in the file |
+| `pqcmap discover [flags]` | local inventory only, no grading: listening sockets, identified protocols, names, configuration files, package versions, the unchecked list and the coverage manifest | connections to the host's own listeners only |
+| `pqcmap check [flags]` | discover, then grade every identified service (probes against the host's own listeners, with the discovered names) and every readable audit file | connections to the host's own listeners only |
+| `pqcmap check --from-nmap -` | read an nmap XML document from standard input, identify each open TCP port with pqcmap's own sniff, grade what was identified | only the addresses and ports listed in the file |
 
-`discover`, `check` and the local audits are Linux-only in this release: they read `/proc/net` and use the raw-descriptor path walk described below. On other platforms the report carries one `unchecked` entry of kind `platform` with reason `unsupported_platform` and the command exits 3; use `pqgrade scan` with explicit targets there.
+`discover`, `check` and the local audits are Linux-only in this release: they read `/proc/net` and use the raw-descriptor path walk described below. On other platforms the report carries one `unchecked` entry of kind `platform` with reason `unsupported_platform` and the command exits 3; use `pqcmap scan` with explicit targets there.
 
 An `unchecked` entry is visibility, not an error: it never changes the exit code. `check` uses the exit codes of `scan`.
 
@@ -19,7 +19,7 @@ The privilege tier is the effective uid and nothing else; there is no flag. Effe
 - A non-root run reads what the kernel lets the invoking user read. When any directory or file on the way to a configuration file cannot be opened (`EACCES` or `EPERM`), the file is listed as `unchecked: root_required`; the `detail` names the component that failed and ends with `rerun with sudo`. Root-only sources (WireGuard configurations, `/etc/letsencrypt/live`, `/etc/ssl/private`, the Caddy data directory) are not attempted and appear in `coverage.sourcesSkipped` with reason `root_required`. The process-to-socket map and other network namespaces are not read, so `process` is `null`.
 - A root run reads the same files with root's permissions and adds the process map (`/proc/<pid>/fd` links to `socket:[inode]`, names from `/proc/<pid>/comm`), the listening sockets of other network namespaces (distinct `/proc/<pid>/ns/net` inodes, read through `/proc/<pid>/net`; inventoried, never dialled), and the root-only sources. A permission error under euid 0 (special filesystems, immutable files) is an operator notice on standard error with code `permission_denied`, not `root_required`.
 
-`sudo pqgrade check` and `pqgrade check` therefore read different files and produce different reports on purpose. The non-root report lists every `root_required` path, so the operator knows exactly what a root run would add.
+`sudo pqcmap check` and `pqcmap check` therefore read different files and produce different reports on purpose. The non-root report lists every `root_required` path, so the operator knows exactly what a root run would add.
 
 ## Sources
 
@@ -33,7 +33,7 @@ The privilege tier is the effective uid and nothing else; there is no flag. Effe
 
 Each TCP listener of the host namespace is identified against its bound address (`0.0.0.0` and `::` become `127.0.0.1` and `::1`) with at most two connections, but only when that bind is the any-address, a loopback address or an address assigned to one of the host's interfaces (read once per run). Any other bound address, which an unprivileged user can create with `IP_FREEBIND` or a host can allow with `net.ipv4.ip_nonlocal_bind`, would make the tool connect to a remote party chosen by whoever opened the socket; it is reported as `unreachable` with the detail `bound address is not assigned to this host; not probed`. Link-local binds (`169.254.0.0/16`, `fe80::/10`) are never dialled, even when assigned, because they need an interface zone and may reach a neighbour: `unreachable` with the detail `link-local address; not probed`. When the interface addresses cannot be read (a sandbox or seccomp filter denying the netlink listing), the run continues, probes only loopback and any-address listeners, reports every other listener as `unreachable` with the detail `interface addresses unavailable; not probed`, and prints a notice on standard error. Identification uses:
 
-1. Connect and wait up to `--sniff-timeout` (2 s) for a server-first banner of at most 512 bytes. `SSH-` is `ssh`. `220` followed by a space or a hyphen starts the SMTP check: the sniffer sends `EHLO pqgrade.invalid` on the same connection, identifies `smtp` only when the reply starts with `250`, and sends `QUIT` before closing in every case, so FTP and other `220` speakers become `unknown_protocol`. `* OK` or `* PREAUTH` is `imap`; `+OK` is `pop3` (no tool). Any other bytes are `unknown_protocol`, and a sanitized 64-byte `bannerPrefix` is kept.
+1. Connect and wait up to `--sniff-timeout` (2 s) for a server-first banner of at most 512 bytes. `SSH-` is `ssh`. `220` followed by a space or a hyphen starts the SMTP check: the sniffer sends `EHLO pqcmap.invalid` on the same connection, identifies `smtp` only when the reply starts with `250`, and sends `QUIT` before closing in every case, so FTP and other `220` speakers become `unknown_protocol`. `* OK` or `* PREAUTH` is `imap`; `+OK` is `pop3` (no tool). Any other bytes are `unknown_protocol`, and a sanitized 64-byte `bannerPrefix` is kept.
 2. With no banner, a second connection sends one TLS ClientHello with the default groups and the first known name as SNI, through the same TLS client code as the TLS probe. The handshake is used only to identify the service and read the DNS SANs of the presented certificate, never to grade it, so the chain is not verified and no certificate alert reaches the server; the connection is closed with `close_notify`. Any TLS alert from the peer also means `tls` (`unrecognized name` means the server needs SNI). A non-TLS reply or a close without a TLS record is `plaintext_or_unknown`; a timeout is `sniff_inconclusive`; a refused connection is `unreachable`.
 
 Connections to one host start at least `--min-interval` apart: 250 ms locally (a lower value is raised to 250 ms) and 1 s for hosts from an nmap file. No HTTP request is ever sent. Port hints such as `https` for 443 label sockets; they never identify a service.
@@ -101,10 +101,10 @@ Directories are opened for reading, so a directory that grants search but not re
 
 ## Remote hosts from nmap
 
-pqgrade ships no port scanner. Run nmap against hosts you own or are authorised to test and pipe its XML output to `check`:
+pqcmap ships no port scanner. Run nmap against hosts you own or are authorised to test and pipe its XML output to `check`:
 
 ```sh
-nmap -sT -p- --open -oX - HOST | pqgrade check --from-nmap -
+nmap -sT -p- --open -oX - HOST | pqcmap check --from-nmap -
 ```
 
 Scan only systems you own or are authorised to test. Each open TCP port receives up to two identification connections and then the connections of the matching probe (ten TLS handshakes or one SSH connection per target).

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 )
 
 func coverageDoc(t *testing.T) string {

@@ -6,8 +6,8 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/probe/sshprobe"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/sshprobe"
 )
 
 func reasons(findings []catalog.Finding) []catalog.Reason {

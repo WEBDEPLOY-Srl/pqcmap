@@ -11,9 +11,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/discover/names"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/discover/names"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 // Bounds of the nmap XML reader (plan section 1.6).

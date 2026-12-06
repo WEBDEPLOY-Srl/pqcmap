@@ -4,18 +4,18 @@ package discover
 import (
 	"strings"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 // CoverageNotes are the fixed sentences of every coverage manifest.
 var CoverageNotes = []string{
-	"containers in other network namespaces are visible only when " + string(report.ScannerPQGrade) + " runs as root",
+	"containers in other network namespaces are visible only when " + string(report.ScannerPQCMap) + " runs as root",
 	"UDP listeners are inventoried, not probed",
 	"listeners in other network namespaces (unpublished container ports) are inventoried, not probed; published ports are probed through their host listener",
 	"port hints and nmap service names never identify a service",
 	"files the invoking user cannot read are listed as " + string(report.UncheckedRootRequired) + "; rerun with sudo to include them",
-	string(report.ScannerPQGrade) + " never scans ports; remote hosts come from an nmap XML file",
+	string(report.ScannerPQCMap) + " never scans ports; remote hosts come from an nmap XML file",
 }
 
 // rootOnlySources are the sources whose files are readable only by root on

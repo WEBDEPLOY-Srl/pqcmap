@@ -25,10 +25,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/discover"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 type testPrivilege struct{ euid int }
@@ -229,7 +229,7 @@ func runDiscoveryCLI(t *testing.T, fn func(string, []string, io.Writer, io.Write
 		t.Fatal("test deps must inject localAddrs")
 	}
 	var out, errOut bytes.Buffer
-	code := fn(string(ProgramPQGrade), args, &out, &errOut, deps)
+	code := fn(string(ProgramPQCMap), args, &out, &errOut, deps)
 	var r report.Report
 	if out.Len() > 0 {
 		if err := json.Unmarshal(out.Bytes(), &r); err != nil {
@@ -276,7 +276,7 @@ func goldenDeps(t *testing.T, route map[string]string) discoveryDeps {
 }
 
 // oversizeNotice is the stderr line for the golden fixture's oversize main.cf.
-var oversizeNotice = string(ProgramPQGrade) + ": /etc/postfix/main.cf: " + string(codes.CodeParseError) + ": larger than 1 MiB\n"
+var oversizeNotice = string(ProgramPQCMap) + ": /etc/postfix/main.cf: " + string(codes.CodeParseError) + ": larger than 1 MiB\n"
 
 func localRoute(t *testing.T) map[string]string {
 	ssh := sshServer(t, "SSH-2.0-OpenSSH_10.0", makeKEXINIT("mlkem768x25519-sha256,curve25519-sha256", "ssh-ed25519"))
@@ -386,7 +386,7 @@ func nmapDeps(t *testing.T, input string) discoveryDeps {
 func TestCheckFromNmapGolden(t *testing.T) {
 	deps := nmapDeps(t, nmapFixture)
 	code, r, output, stderr := runDiscoveryCLI(t, runCheck, []string{"--" + string(FlagFormat), string(FormatJSON), "--" + string(FlagSniffTimeout) + "=300ms", "--" + string(FlagFromNmap), "-"}, deps)
-	if code != 0 || stderr != "pqgrade: --min-interval raised to 1s for remote hosts\n" {
+	if code != 0 || stderr != "pqcmap: --min-interval raised to 1s for remote hosts\n" {
 		t.Fatalf("exit %d stderr %q", code, stderr)
 	}
 	d := deps.dialer.(*routeDialer)

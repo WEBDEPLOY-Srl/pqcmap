@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/local/x509file"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/x509file"
 )
 
 func TestCertificateFingerprintIsTheDERDigest(t *testing.T) {

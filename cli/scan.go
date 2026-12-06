@@ -11,13 +11,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
-	"github.com/WEBDEPLOY-Srl/pqgrade/probe/sshprobe"
-	"github.com/WEBDEPLOY-Srl/pqgrade/probe/starttls"
-	"github.com/WEBDEPLOY-Srl/pqgrade/probe/tlsprobe"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/sshprobe"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/starttls"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 type targetArg struct {
@@ -311,7 +311,7 @@ func appendReportFindings(target *report.Target, findings []catalog.Finding, pro
 // checkDocURL is the documentation link of a finding: the check guide of the
 // running release, anchored at the reason.
 func checkDocURL(check catalog.CheckID, reason catalog.Reason) string {
-	return fmt.Sprintf("https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v%s/docs/checks/%s.md#%s", version, check, strings.ReplaceAll(string(reason), ".", ""))
+	return fmt.Sprintf("https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v%s/docs/checks/%s.md#%s", version, check, strings.ReplaceAll(string(reason), ".", ""))
 }
 
 func defaultCode(s codes.ErrorCode) codes.ErrorCode {

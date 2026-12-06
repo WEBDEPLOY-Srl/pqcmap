@@ -8,8 +8,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 func TestNonLinuxStubsReportUnsupportedPlatform(t *testing.T) {

@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
 )
 
 func TestParseKEXINITRejectsLengthAbove32BitInt(t *testing.T) {
@@ -199,7 +199,7 @@ func TestClientIdentificationUsesConfiguredVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := <-clientBanner; got != "SSH-2.0-pqgrade_test-build\r\n" {
+	if got := <-clientBanner; got != "SSH-2.0-pqcmap_test-build\r\n" {
 		t.Fatalf("client banner %q", got)
 	}
 }

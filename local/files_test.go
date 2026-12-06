@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
-	"github.com/WEBDEPLOY-Srl/pqgrade/local/caddyfile"
-	"github.com/WEBDEPLOY-Srl/pqgrade/local/wireguard"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/caddyfile"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/wireguard"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 // testPSK returns a well-formed WireGuard key built at test time, so no key

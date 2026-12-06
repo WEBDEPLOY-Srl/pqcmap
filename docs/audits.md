@@ -1,6 +1,6 @@
 # Local audits
 
-`pqgrade audit TOOL [PATH]` grades one local configuration, keyring or key file without any network connection. `pqgrade check` runs the same audits on the configuration files that discovery finds (see [discovery.md](discovery.md)). Six audits exist:
+`pqcmap audit TOOL [PATH]` grades one local configuration, keyring or key file without any network connection. `pqcmap check` runs the same audits on the configuration files that discovery finds (see [discovery.md](discovery.md)). Six audits exist:
 
 | Tool | What it grades | Check guides |
 |---|---|---|
@@ -12,7 +12,7 @@
 | `jwks-file` | the keys of a JSON Web Key Set | [tls.certificate](checks/tls.certificate.md) |
 
 ```text
-pqgrade audit TOOL [PATH] [--format text|json] [--out FILE] [--profile pragmatic|cnsa]
+pqcmap audit TOOL [PATH] [--format text|json] [--out FILE] [--profile pragmatic|cnsa]
                           [--fail-on fail|warn] [--allow-root DIR]... [--sshd-T]
 ```
 
@@ -36,7 +36,7 @@ Only two external programs are ever run, each from a literal absolute path: `gpg
 - **Tier:** every tier; `--sshd-T` needs euid 0 and otherwise exits 2 with `--sshd-T needs root; run under sudo` without running anything. `--sshd-T` takes no `PATH` (`sshd -T` reads the server's own configuration); both together exit 2.
 - **Read:** the `Include`, `Match`, `KexAlgorithms`, `HostKeyAlgorithms` and `HostKey` lines; the first field of each `.pub` file.
 - **Never read or shown:** private host keys; the content of any configuration line (uninterpreted directives are reported by file, line number and keyword only).
-- **Verify:** `sudo sshd -T | grep -E '^(kexalgorithms|hostkeyalgorithms|hostkey) '`, or `sudo pqgrade audit sshd-config --sshd-T`.
+- **Verify:** `sudo sshd -T | grep -E '^(kexalgorithms|hostkeyalgorithms|hostkey) '`, or `sudo pqcmap audit sshd-config --sshd-T`.
 
 The derived lists start from the upstream defaults of the detected release, transcribed from `KEX_SERVER_KEX` and `KEX_DEFAULT_PK_ALG` in `myproposal.h` at the portable release tags `V_9_0_P1` to `V_10_6_P1`. Distribution patches (for example system-wide crypto policies included from `/etc/crypto-policies`) are not modelled; use `--sshd-T` for the effective lists. An unknown or older release uses the 9.0 row, a newer release the 10.6 row, and `sshd.config.defaults_assumed` names the row used.
 
@@ -66,7 +66,7 @@ Host key algorithms are the effective `HostKeyAlgorithms` restricted to the pres
 - **Read:** the global `key_type` option, site addresses (as labels) and the `tls` directive's `curves`, `protocols`, `key_type` and `load` subdirectives; in JSON, the TLS connection policies and the TLS automation policies.
 - **Never read or shown:** other directives, upstream addresses, credentials (for example DNS-provider tokens in `tls { dns ... }`) and environment variables; `{$VAR}` placeholders are listed as unknown values, not resolved.
 - **Unresolved or partial input:** a setting with a value the audit cannot resolve is not graded for that site (`errors[] {code: unsupported}`); a configuration read only in part is not graded at all (`errors[] {code: parse_error}`). One parse budget covers the whole configuration: 65 536 tokens read from all files plus tokens emitted by `import` and snippet expansion, 4 MiB of file and substituted text, and 32 arguments per snippet import; running out of it is `parse_budget_exceeded`. An import that cannot be read (unreadable, outside the roots, over 1 MiB, a missing literal file, a blocked glob), unbalanced quotes or braces, the import limits and more than 256 sites count as partial reads too; the import's own problem is also listed as an `unchecked` entry.
-- **Verify:** `caddy adapt --config /etc/caddy/Caddyfile` shows the JSON Caddy will run; `pqgrade scan tls://<site>` grades the live listener.
+- **Verify:** `caddy adapt --config /etc/caddy/Caddyfile` shows the JSON Caddy will run; `pqcmap scan tls://<site>` grades the live listener.
 
 ## gnupg-keyring
 

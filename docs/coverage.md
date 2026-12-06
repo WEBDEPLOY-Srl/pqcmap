@@ -1,6 +1,6 @@
 # Coverage manifest
 
-Every `discover` and `check` report carries a `coverage` object that states what this run examined, what it skipped and why, which protocols pqgrade can grade and which it cannot. The manifest is built from the same catalog data as this page; a test keeps the two in step. The schema is `$defs.coverage` in [report-v1.schema.json](schema/report-v1.schema.json).
+Every `discover` and `check` report carries a `coverage` object that states what this run examined, what it skipped and why, which protocols pqcmap can grade and which it cannot. The manifest is built from the same catalog data as this page; a test keeps the two in step. The schema is `$defs.coverage` in [report-v1.schema.json](schema/report-v1.schema.json).
 
 ## `sourcesExamined` and `sourcesSkipped`
 
@@ -63,17 +63,17 @@ Static rows from `catalog.CoverageRows`. A discovered listener on one of these p
 | `dkim` | none | `dns` | `phase_3` |
 | `haproxy-config` | none | `file` | `no_tool` |
 
-`phase_3` marks DNS records that are planned for a later release; `no_tool` marks protocols for which pqgrade has no tool yet.
+`phase_3` marks DNS records that are planned for a later release; `no_tool` marks protocols for which pqcmap has no tool yet.
 
 ## `notes`
 
 Every manifest carries these fixed sentences:
 
-- containers in other network namespaces are visible only when pqgrade runs as root
+- containers in other network namespaces are visible only when pqcmap runs as root
 - UDP listeners are inventoried, not probed
 - listeners in other network namespaces (unpublished container ports) are inventoried, not probed; published ports are probed through their host listener
 - port hints and nmap service names never identify a service
 - files the invoking user cannot read are listed as root_required; rerun with sudo to include them
-- pqgrade never scans ports; remote hosts come from an nmap XML file
+- pqcmap never scans ports; remote hosts come from an nmap XML file
 
 See [discovery.md](discovery.md) for how each source is read and why an item ends up in `unchecked`.

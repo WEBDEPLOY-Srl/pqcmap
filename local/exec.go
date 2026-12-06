@@ -10,7 +10,7 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/discover"
+	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
 )
 
 // Program is the closed set of external programs an audit may run. Each has

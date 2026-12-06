@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
-	"github.com/WEBDEPLOY-Srl/pqgrade/probe/starttls"
-	"github.com/WEBDEPLOY-Srl/pqgrade/probe/tlsprobe"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/starttls"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 type testSMTPCommand string
@@ -133,10 +133,10 @@ func TestScanTargetsStdinKeepsVirtualHostsWithSharedAddress(t *testing.T) {
 	}
 	registry := map[catalog.Scheme]scannerEntry{catalog.SchemeTLS: {defaultPort: 443, fn: fake}}
 	for _, format := range []report.Format{report.FormatPrometheus, report.FormatMarkdown} {
-		verdictMetric := string(report.ScannerPQGrade) + "_target_verdict{"
+		verdictMetric := string(report.ScannerPQCMap) + "_target_verdict{"
 		stdin = bytes.NewBufferString(targetFile)
 		var out, stderr bytes.Buffer
-		code := scanWithScanners(string(ProgramPQGrade), []string{"--targets", operatorStdinPath, "--format", string(format)}, &out, &stderr, registry)
+		code := scanWithScanners(string(ProgramPQCMap), []string{"--targets", operatorStdinPath, "--format", string(format)}, &out, &stderr, registry)
 		if code != 0 {
 			t.Fatalf("scan %s exit=%d stderr=%q", format, code, stderr.String())
 		}

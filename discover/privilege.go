@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 // Privilege reports the effective uid and the proc filesystem to read. The

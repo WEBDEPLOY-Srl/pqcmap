@@ -16,10 +16,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/discover/names"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
-	"github.com/WEBDEPLOY-Srl/pqgrade/probe/tlsprobe"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/discover/names"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 // Server-first banner prefixes used for identification (wire data).
@@ -146,7 +146,7 @@ func (s *Sniffer) dial(ctx context.Context, address string) (net.Conn, error) {
 }
 
 // EHLOName is the name sent in the SMTP EHLO; .invalid never resolves.
-var EHLOName = string(report.ScannerPQGrade) + ".invalid"
+var EHLOName = string(report.ScannerPQCMap) + ".invalid"
 
 // Sniff identifies the service at address (host:port). sni is the first
 // known name for the port, or empty.

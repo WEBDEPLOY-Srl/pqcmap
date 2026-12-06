@@ -1,8 +1,8 @@
 {
   "privilege": "default",
-  "schemaVersion": "pqgrade-report/v1",
+  "schemaVersion": "pqcmap-report/v1",
   "scanner": {
-    "name": "pqgrade",
+    "name": "pqcmap",
     "version": "0.1.0",
     "commit": "development",
     "catalogVersion": "2026.12"
@@ -31,7 +31,7 @@
             "source": "jwks",
             "verifiedWithSystemRoots": false
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.certificate.md#tlscertificatekey_p256"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/tls.certificate.md#tlscertificatekey_p256"
         },
         {
           "check": "tls.certificate",
@@ -45,7 +45,7 @@
             "source": "jwks",
             "verifiedWithSystemRoots": false
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/tls.certificate.md#tlscertificatekey_mldsa_87"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/tls.certificate.md#tlscertificatekey_mldsa_87"
         }
       ],
       "observations": {

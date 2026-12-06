@@ -1,4 +1,4 @@
-module github.com/WEBDEPLOY-Srl/pqgrade
+module github.com/WEBDEPLOY-Srl/pqcmap
 
 go 1.27.0
 

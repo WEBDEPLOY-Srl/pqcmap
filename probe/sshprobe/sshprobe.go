@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
 )
 
 type Observation struct {
@@ -58,7 +58,7 @@ func ScanWithOptions(ctx context.Context, opt Options) (Observation, error) {
 	if clientVersion == "" {
 		clientVersion = "dev"
 	}
-	if _, err = io.WriteString(c, "SSH-2.0-pqgrade_"+clientVersion+"\r\n"); err != nil {
+	if _, err = io.WriteString(c, "SSH-2.0-pqcmap_"+clientVersion+"\r\n"); err != nil {
 		return Observation{ErrorCode: codes.CodeProtocol}, err
 	}
 	reader := bufio.NewReaderSize(c, 4096)

@@ -4,19 +4,19 @@ package cli
 import (
 	"fmt"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 type CommandName string
 type FlagName string
 type ProgramName string
 
-const ProgramPQGrade ProgramName = "pqgrade"
+const ProgramPQCMap ProgramName = "pqcmap"
 
 func ParseProgramName(raw string) (ProgramName, error) {
 	value := ProgramName(raw)
-	if value == ProgramPQGrade {
+	if value == ProgramPQCMap {
 		return value, nil
 	}
 	return "", fmt.Errorf("unknown program name %q", raw)

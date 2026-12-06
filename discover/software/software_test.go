@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 type fakeOpener struct{ files map[string]string }

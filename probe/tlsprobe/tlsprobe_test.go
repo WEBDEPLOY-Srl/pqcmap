@@ -15,8 +15,8 @@ import (
 	"crypto/x509/pkix"
 	"encoding/binary"
 	"encoding/json"
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
 	"io"
 	"math/big"
 	"net"
@@ -547,9 +547,9 @@ func TestDNSRefusedAndUnrecognizedSNIErrors(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	resolver := &net.Resolver{PreferGo: true, Dial: func(context.Context, string, string) (net.Conn, error) {
-		return nil, &net.DNSError{Err: "no such host", Name: "pqgrade-host-does-not-exist.invalid"}
+		return nil, &net.DNSError{Err: "no such host", Name: "pqcmap-host-does-not-exist.invalid"}
 	}}
-	dns := Scan(ctx, Options{Address: "pqgrade-host-does-not-exist.invalid:443", SNI: "pqgrade-host-does-not-exist.invalid", Timeout: time.Second, Resolver: resolver})
+	dns := Scan(ctx, Options{Address: "pqcmap-host-does-not-exist.invalid:443", SNI: "pqcmap-host-does-not-exist.invalid", Timeout: time.Second, Resolver: resolver})
 	if dns.ErrorCode != codes.CodeDNS {
 		t.Fatalf("DNS code %q", dns.ErrorCode)
 	}

@@ -14,10 +14,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	_ "github.com/WEBDEPLOY-Srl/pqgrade/checks"
-	"github.com/WEBDEPLOY-Srl/pqgrade/docs"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	_ "github.com/WEBDEPLOY-Srl/pqcmap/checks"
+	"github.com/WEBDEPLOY-Srl/pqcmap/docs"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 var version = "0.1.1"
@@ -45,13 +45,13 @@ func init() {
 	register(CommandHelp, "show command help", helpCommand, printUsage)
 }
 
-// Main runs pqgrade commands under prog and returns the command exit code.
+// Main runs pqcmap commands under prog and returns the command exit code.
 func Main(prog string, args []string, stdout, stderr io.Writer) int {
 	return runWithProgram(prog, args, stdout, stderr)
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
-	return Main(string(ProgramPQGrade), args, stdout, stderr)
+	return Main(string(ProgramPQCMap), args, stdout, stderr)
 }
 
 func runWithProgram(prog string, args []string, stdout, stderr io.Writer) int {
@@ -381,7 +381,7 @@ func versionCmd(prog string, args []string, out, errOut io.Writer) int {
 		return 2
 	}
 	if *jsonOutput {
-		return mapEncode(out, map[string]string{"name": string(report.ScannerPQGrade), "version": version, "commit": commit, "catalogVersion": catalog.CatalogVersion})
+		return mapEncode(out, map[string]string{"name": string(report.ScannerPQCMap), "version": version, "commit": commit, "catalogVersion": catalog.CatalogVersion})
 	}
 	fmt.Fprintf(out, "%s %s (%s)\n", prog, version, commit)
 	return 0

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/probe/starttls"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/starttls"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 func TestRenderEveryGoldenInAllFormats(t *testing.T) {
@@ -28,7 +28,7 @@ func TestRenderEveryGoldenInAllFormats(t *testing.T) {
 		}
 		for _, format := range []report.Format{report.FormatText, report.FormatMarkdown, report.FormatPrometheus} {
 			var out, stderr bytes.Buffer
-			if code := render(string(ProgramPQGrade), []string{"--format", string(format), path}, &out, &stderr); code != 0 {
+			if code := render(string(ProgramPQCMap), []string{"--format", string(format), path}, &out, &stderr); code != 0 {
 				t.Errorf("render %s %s: exit=%d stderr=%s", path, format, code, stderr.String())
 			}
 			if out.Len() == 0 {
@@ -48,7 +48,7 @@ func TestCaddyMarkdownAndPrometheusGoldens(t *testing.T) {
 		{report.FormatPrometheus, "caddy-pragmatic.prom"},
 	} {
 		var out, stderr bytes.Buffer
-		if code := render(string(ProgramPQGrade), []string{"--format", string(tc.format), input}, &out, &stderr); code != 0 {
+		if code := render(string(ProgramPQCMap), []string{"--format", string(tc.format), input}, &out, &stderr); code != 0 {
 			t.Fatalf("render %s exit=%d: %s", tc.format, code, stderr.String())
 		}
 		want, err := os.ReadFile(filepath.Join("..", "testdata", "golden", tc.golden))
@@ -70,7 +70,7 @@ func TestCaddyMarkdownAndPrometheusGoldens(t *testing.T) {
 func TestRenderMarkdownSanitizesHostileSSHBannerGolden(t *testing.T) {
 	path := filepath.Join("..", "testdata", "golden", "integration-ssh-hostile.json")
 	var out, stderr bytes.Buffer
-	if code := render(string(ProgramPQGrade), []string{"--format", string(report.FormatMarkdown), path}, &out, &stderr); code != 0 {
+	if code := render(string(ProgramPQCMap), []string{"--format", string(report.FormatMarkdown), path}, &out, &stderr); code != 0 {
 		t.Fatalf("render hostile SSH report exit=%d stderr=%q", code, stderr.String())
 	}
 	if strings.ContainsAny(out.String(), "\x1b\r") || !strings.Contains(out.String(), `\u{1b}`) {
@@ -85,7 +85,7 @@ func TestRenderRejectsInvalidJSONAndUnknownSchema(t *testing.T) {
 			t.Fatal(err)
 		}
 		var out, stderr bytes.Buffer
-		if code := render(string(ProgramPQGrade), []string{"--format", string(report.FormatText), path}, &out, &stderr); code != 2 {
+		if code := render(string(ProgramPQCMap), []string{"--format", string(report.FormatText), path}, &out, &stderr); code != 2 {
 			t.Errorf("content %q exit=%d stderr=%q", content, code, stderr.String())
 		}
 	}
@@ -101,7 +101,7 @@ func TestRenderReadsStdinDash(t *testing.T) {
 	}
 	stdin = bytes.NewReader(input.Bytes())
 	var out, stderr bytes.Buffer
-	if code := render(string(ProgramPQGrade), []string{"--format", string(report.FormatText), operatorStdinPath}, &out, &stderr); code != 0 {
+	if code := render(string(ProgramPQCMap), []string{"--format", string(report.FormatText), operatorStdinPath}, &out, &stderr); code != 0 {
 		t.Fatalf("render stdin exit=%d stderr=%q", code, stderr.String())
 	}
 }
@@ -121,7 +121,7 @@ func TestRenderAcceptsExactReportInputLimitAndRejectsOneMoreByte(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, stderr bytes.Buffer
-	if code := render(string(ProgramPQGrade), []string{"--format", string(report.FormatPrometheus), path}, &out, &stderr); code != 0 {
+	if code := render(string(ProgramPQCMap), []string{"--format", string(report.FormatPrometheus), path}, &out, &stderr); code != 0 {
 		t.Fatalf("exact limit exit=%d stderr=%q", code, stderr.String())
 	}
 	if err := os.WriteFile(path, append(exact, ' '), 0600); err != nil {
@@ -129,7 +129,7 @@ func TestRenderAcceptsExactReportInputLimitAndRejectsOneMoreByte(t *testing.T) {
 	}
 	out.Reset()
 	stderr.Reset()
-	if code := render(string(ProgramPQGrade), []string{"--format", string(report.FormatText), path}, &out, &stderr); code != 2 || !strings.Contains(stderr.String(), "report larger than 32 MiB") {
+	if code := render(string(ProgramPQCMap), []string{"--format", string(report.FormatText), path}, &out, &stderr); code != 2 || !strings.Contains(stderr.String(), "report larger than 32 MiB") {
 		t.Fatalf("max+1 exit=%d stderr=%q", code, stderr.String())
 	}
 }

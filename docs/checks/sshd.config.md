@@ -32,7 +32,7 @@ HostKeyAlgorithms ssh-mldsa44-ed25519,ssh-ed25519,rsa-sha2-512
 
 ```sh
 sudo sshd -T | grep -E '^(kexalgorithms|hostkeyalgorithms|hostkey) '
-sudo pqgrade audit sshd-config --sshd-T
+sudo pqcmap audit sshd-config --sshd-T
 ```
 
 Move any `KexAlgorithms`, `HostKeyAlgorithms` or `HostKey` line out of `Match` blocks: `sshd` rejects them there.

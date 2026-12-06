@@ -13,11 +13,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	sshchecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/ssh"
-	tlschecks "github.com/WEBDEPLOY-Srl/pqgrade/checks/tls"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	sshchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/ssh"
+	tlschecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/tls"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
 )
 
 // BoundObserved caps each finding's serialized evidence at 4 KiB.
@@ -37,8 +37,8 @@ type ReportSchemaVersion string
 type ScannerName string
 
 const (
-	ReportSchemaV1 ReportSchemaVersion = "pqgrade-report/v1"
-	ScannerPQGrade ScannerName         = "pqgrade"
+	ReportSchemaV1 ReportSchemaVersion = "pqcmap-report/v1"
+	ScannerPQCMap  ScannerName         = "pqcmap"
 )
 
 type Scanner struct {
@@ -314,7 +314,7 @@ type Report struct {
 }
 
 func New(profile catalog.Profile, version, commit string) Report {
-	return Report{SchemaVersion: ReportSchemaV1, Scanner: Scanner{Name: ScannerPQGrade, Version: version, Commit: commit, CatalogVersion: catalog.CatalogVersion}, Profile: profile, GeneratedAt: time.Now().UTC(), Targets: []Target{}}
+	return Report{SchemaVersion: ReportSchemaV1, Scanner: Scanner{Name: ScannerPQCMap, Version: version, Commit: commit, CatalogVersion: catalog.CatalogVersion}, Profile: profile, GeneratedAt: time.Now().UTC(), Targets: []Target{}}
 }
 func (r *Report) Recount() {
 	r.Summary = Summary{Targets: len(r.Targets)}
@@ -410,7 +410,7 @@ func (r Report) Text(w io.Writer) error {
 		return err
 	}
 	if showHint {
-		if _, err := io.WriteString(w, "Run \"pqgrade explain <reason>\" for what it means and how to fix it.\n"); err != nil {
+		if _, err := io.WriteString(w, "Run \"pqcmap explain <reason>\" for what it means and how to fix it.\n"); err != nil {
 			return err
 		}
 	}

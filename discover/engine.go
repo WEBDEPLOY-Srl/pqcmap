@@ -13,11 +13,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/discover/names"
-	"github.com/WEBDEPLOY-Srl/pqgrade/discover/software"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/discover/names"
+	"github.com/WEBDEPLOY-Srl/pqcmap/discover/software"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 // Defaults of the engine caps.
@@ -783,7 +783,7 @@ func RemoteInterval(flag time.Duration) (interval time.Duration, raised bool) {
 	return flag, false
 }
 
-// Remote identifies the open TCP ports of an nmap file with pqgrade's own
+// Remote identifies the open TCP ports of an nmap file with pqcmap's own
 // sniff and builds candidates; it performs no local discovery.
 func Remote(ctx context.Context, scan *NmapScan, opt Options) Result {
 	opt.defaults()

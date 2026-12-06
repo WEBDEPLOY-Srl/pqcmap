@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package report
 
-import "github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+import "github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 
 // AppendFindings converts catalog findings into report findings with the
 // outcome, anchor and summary the target's tool assigns them under profile,

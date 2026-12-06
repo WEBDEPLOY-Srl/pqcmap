@@ -4,7 +4,7 @@ package checks
 import (
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 )
 
 func TestEveryCatalogCheckHasRunner(t *testing.T) {

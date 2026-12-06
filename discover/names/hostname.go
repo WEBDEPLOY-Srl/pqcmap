@@ -4,7 +4,7 @@ package names
 import (
 	"strings"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 // Host name files, read as the last resort for port 443.

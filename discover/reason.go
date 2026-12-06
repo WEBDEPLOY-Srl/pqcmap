@@ -7,8 +7,8 @@
 package discover
 
 import (
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 // Reason is the closed outcome of a path or discovery operation. The values

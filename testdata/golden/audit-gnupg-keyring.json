@@ -1,8 +1,8 @@
 {
   "privilege": "default",
-  "schemaVersion": "pqgrade-report/v1",
+  "schemaVersion": "pqcmap-report/v1",
   "scanner": {
-    "name": "pqgrade",
+    "name": "pqcmap",
     "version": "0.1.0",
     "commit": "development",
     "catalogVersion": "2026.12"
@@ -31,7 +31,7 @@
             "keyLength": 3072,
             "keyRole": "pub"
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/gnupg.keys.md#gnupgkeysrsa_3072_or_more"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/gnupg.keys.md#gnupgkeysrsa_3072_or_more"
         },
         {
           "check": "gnupg.keys",
@@ -42,7 +42,7 @@
             "keyId": "0000000000000001",
             "keyRole": "pub"
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/gnupg.keys.md#gnupgkeysno_expiry"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/gnupg.keys.md#gnupgkeysno_expiry"
         },
         {
           "check": "gnupg.keys",
@@ -58,7 +58,7 @@
             "keyLength": 768,
             "keyRole": "sub"
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/gnupg.keys.md#gnupgkeyspq_composite_mlkem768"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/gnupg.keys.md#gnupgkeyspq_composite_mlkem768"
         },
         {
           "check": "gnupg.keys",
@@ -74,7 +74,7 @@
             "keyLength": 255,
             "keyRole": "sub"
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqgrade/blob/v0.1.0/docs/checks/gnupg.keys.md#gnupgkeyscurve25519"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/gnupg.keys.md#gnupgkeyscurve25519"
         }
       ],
       "observations": {

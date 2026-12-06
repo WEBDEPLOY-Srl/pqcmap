@@ -6,8 +6,8 @@
 package sshdconfig
 
 import (
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/local/sshdconfig"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/sshdconfig"
 )
 
 func finding(reason catalog.Reason, observed map[string]any) catalog.Finding {

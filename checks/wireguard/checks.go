@@ -5,8 +5,8 @@
 package wireguard
 
 import (
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/local/wireguard"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/wireguard"
 )
 
 // PSK returns the wireguard.psk finding for one configuration. A peer with a

@@ -20,12 +20,12 @@ import (
 	"path"
 	"strconv"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	_ "github.com/WEBDEPLOY-Srl/pqgrade/checks"
-	"github.com/WEBDEPLOY-Srl/pqgrade/discover"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	_ "github.com/WEBDEPLOY-Srl/pqcmap/checks"
+	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 // Options configure one audit run of one entry.

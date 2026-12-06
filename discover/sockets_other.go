@@ -7,7 +7,7 @@ package discover
 import (
 	"errors"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 // ProcSockets is unsupported outside Linux in phase 2.

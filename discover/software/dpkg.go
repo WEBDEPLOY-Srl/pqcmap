@@ -6,7 +6,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 // dpkg database location and approved root.

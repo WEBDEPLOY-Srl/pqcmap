@@ -1,4 +1,4 @@
-# pqgrade report
+# pqcmap report
 
 Profile: **pragmatic**
 

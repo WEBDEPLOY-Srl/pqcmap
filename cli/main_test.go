@@ -15,9 +15,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WEBDEPLOY-Srl/pqgrade/catalog"
-	"github.com/WEBDEPLOY-Srl/pqgrade/internal/codes"
-	"github.com/WEBDEPLOY-Srl/pqgrade/report"
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
 var updateGolden = flag.Bool("update", false, "regenerate normalized synthetic JSON reports")
@@ -26,7 +26,7 @@ func TestReadOnlyCommands(t *testing.T) {
 	for _, tc := range []struct {
 		args     []string
 		contains string
-	}{{[]string{string(CommandCatalog), "-" + string(FlagJSON)}, fmt.Sprintf(`"id": "%s"`, catalog.ToolTLS)}, {[]string{string(CommandExplain), string(catalog.ReasonTLSGroupsClassicalAcceptedAlone)}, "### " + string(catalog.ReasonTLSGroupsClassicalAcceptedAlone)}, {[]string{string(CommandExplain), string(catalog.CheckSSHKEX)}, "# " + string(catalog.CheckSSHKEX) + ":"}, {[]string{string(CommandVersion)}, fmt.Sprintf("%s 0.1.1", ProgramPQGrade)}} {
+	}{{[]string{string(CommandCatalog), "-" + string(FlagJSON)}, fmt.Sprintf(`"id": "%s"`, catalog.ToolTLS)}, {[]string{string(CommandExplain), string(catalog.ReasonTLSGroupsClassicalAcceptedAlone)}, "### " + string(catalog.ReasonTLSGroupsClassicalAcceptedAlone)}, {[]string{string(CommandExplain), string(catalog.CheckSSHKEX)}, "# " + string(catalog.CheckSSHKEX) + ":"}, {[]string{string(CommandVersion)}, fmt.Sprintf("%s 0.1.1", ProgramPQCMap)}} {
 		var out, errOut bytes.Buffer
 		if code := run(tc.args, &out, &errOut); code != 0 {
 			t.Fatalf("%v: code %d: %s", tc.args, code, errOut.String())
@@ -43,7 +43,7 @@ func TestReadOnlyCommands(t *testing.T) {
 	if e := json.Unmarshal(out.Bytes(), &value); e != nil {
 		t.Fatal(e)
 	}
-	if value["name"] != string(report.ScannerPQGrade) || value["catalogVersion"] != catalog.CatalogVersion {
+	if value["name"] != string(report.ScannerPQCMap) || value["catalogVersion"] != catalog.CatalogVersion {
 		t.Fatalf("version output: %v", value)
 	}
 }
@@ -51,7 +51,7 @@ func TestReadOnlyCommands(t *testing.T) {
 func TestHelpCommandsPrintUsageAndExitZero(t *testing.T) {
 	for _, args := range [][]string{{string(FlagHelpLong)}, {string(FlagHelpShort)}, {string(CommandHelp)}} {
 		var out, errOut bytes.Buffer
-		if code := run(args, &out, &errOut); code != 0 || !strings.Contains(out.String(), "usage: pqgrade") || errOut.Len() != 0 {
+		if code := run(args, &out, &errOut); code != 0 || !strings.Contains(out.String(), "usage: pqcmap") || errOut.Len() != 0 {
 			t.Errorf("%v: code=%d stdout=%q stderr=%q", args, code, out.String(), errOut.String())
 		}
 	}
@@ -71,9 +71,9 @@ func TestCommandHelpPrintsFlagsAndExitsZero(t *testing.T) {
 		{[]string{string(CommandHelp), string(CommandVersion)}, "-" + string(FlagJSON)},
 		{[]string{string(CommandVersion), string(FlagHelpShort)}, "-" + string(FlagJSON)},
 		{[]string{string(CommandVersion), string(FlagHelpLong)}, "-" + string(FlagJSON)},
-		{[]string{string(CommandHelp), string(CommandExplain)}, "usage: pqgrade explain CHECK-ID|REASON"},
-		{[]string{string(CommandExplain), string(FlagHelpShort)}, "usage: pqgrade explain CHECK-ID|REASON"},
-		{[]string{string(CommandExplain), string(FlagHelpLong)}, "usage: pqgrade explain CHECK-ID|REASON"},
+		{[]string{string(CommandHelp), string(CommandExplain)}, "usage: pqcmap explain CHECK-ID|REASON"},
+		{[]string{string(CommandExplain), string(FlagHelpShort)}, "usage: pqcmap explain CHECK-ID|REASON"},
+		{[]string{string(CommandExplain), string(FlagHelpLong)}, "usage: pqcmap explain CHECK-ID|REASON"},
 	} {
 		var out, errOut bytes.Buffer
 		if code := run(tc.args, &out, &errOut); code != 0 || !strings.Contains(out.String(), tc.want) || errOut.Len() != 0 {
@@ -90,7 +90,7 @@ func TestCommandHelpFlagsWriteUsageToStdout(t *testing.T) {
 				if code := run([]string{string(command), string(helpFlag)}, &out, &errOut); code != 0 {
 					t.Fatalf("exit=%d stderr=%q", code, errOut.String())
 				}
-				if !strings.Contains(out.String(), "usage: pqgrade "+string(command)) || errOut.Len() != 0 {
+				if !strings.Contains(out.String(), "usage: pqcmap "+string(command)) || errOut.Len() != 0 {
 					t.Fatalf("stdout=%q stderr=%q", out.String(), errOut.String())
 				}
 			})
@@ -101,7 +101,7 @@ func TestCommandHelpFlagsWriteUsageToStdout(t *testing.T) {
 func TestUnknownCommandPrintsUsageToStderr(t *testing.T) {
 	for _, args := range [][]string{{"bogus"}, {string(CommandHelp), "bogus"}} {
 		var out, errOut bytes.Buffer
-		if code := run(args, &out, &errOut); code != 2 || !strings.Contains(errOut.String(), "unknown command") || !strings.Contains(errOut.String(), "usage: pqgrade") {
+		if code := run(args, &out, &errOut); code != 2 || !strings.Contains(errOut.String(), "unknown command") || !strings.Contains(errOut.String(), "usage: pqcmap") {
 			t.Errorf("%v: code=%d stdout=%q stderr=%q", args, code, out.String(), errOut.String())
 		}
 	}
@@ -139,7 +139,7 @@ func TestScannerBinaryDependenciesAreProjectOnly(t *testing.T) {
 		t.Fatal("build information unavailable")
 	}
 	for _, dep := range info.Deps {
-		if !strings.HasPrefix(dep.Path, "github.com/WEBDEPLOY-Srl/pqgrade") {
+		if !strings.HasPrefix(dep.Path, "github.com/WEBDEPLOY-Srl/pqcmap") {
 			t.Errorf("third-party dependency in scanner test binary: %s", dep.Path)
 		}
 	}
@@ -295,7 +295,7 @@ func TestCommandRegistryIncludesPhaseTwoCommands(t *testing.T) {
 			last = name
 		}
 	}
-	if !strings.Contains(out.String(), "usage: pqgrade <command> [flags]") {
+	if !strings.Contains(out.String(), "usage: pqcmap <command> [flags]") {
 		t.Fatalf("top-level header missing registry form: %q", out.String())
 	}
 }
