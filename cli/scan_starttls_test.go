@@ -133,6 +133,7 @@ func TestScanTargetsStdinKeepsVirtualHostsWithSharedAddress(t *testing.T) {
 	}
 	registry := map[catalog.Scheme]scannerEntry{catalog.SchemeTLS: {defaultPort: 443, fn: fake}}
 	for _, format := range []report.Format{report.FormatPrometheus, report.FormatMarkdown} {
+		verdictMetric := string(report.ScannerPQGrade) + "_target_verdict{"
 		stdin = bytes.NewBufferString(targetFile)
 		var out, stderr bytes.Buffer
 		code := scanWithScanners(string(ProgramPQGrade), []string{"--targets", operatorStdinPath, "--format", string(format)}, &out, &stderr, registry)
@@ -142,8 +143,8 @@ func TestScanTargetsStdinKeepsVirtualHostsWithSharedAddress(t *testing.T) {
 		if !strings.Contains(out.String(), "alpha.example") || !strings.Contains(out.String(), "beta.example") {
 			t.Fatalf("scan %s dropped an SNI target:\n%s", format, out.String())
 		}
-		if format == report.FormatPrometheus && strings.Count(out.String(), "pqgrade_target_verdict{") != 8 {
-			t.Fatalf("Prometheus verdict samples=%d, want 8", strings.Count(out.String(), "pqgrade_target_verdict{"))
+		if format == report.FormatPrometheus && strings.Count(out.String(), verdictMetric) != 8 {
+			t.Fatalf("Prometheus verdict samples=%d, want 8", strings.Count(out.String(), verdictMetric))
 		}
 		if format == report.FormatMarkdown && strings.Count(out.String(), "tls&#58;//192.0.2.10:443") != 2 {
 			t.Fatalf("Markdown target rows=%d, want 2", strings.Count(out.String(), "tls&#58;//192.0.2.10:443"))

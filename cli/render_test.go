@@ -79,7 +79,7 @@ func TestRenderMarkdownSanitizesHostileSSHBannerGolden(t *testing.T) {
 }
 
 func TestRenderRejectsInvalidJSONAndUnknownSchema(t *testing.T) {
-	for _, content := range []string{"not json", `{"schemaVersion":"pqgrade-report/v99"}`} {
+	for _, content := range []string{"not json", `{"schemaVersion":"` + string(report.ReportSchemaV1) + `99"}`} {
 		path := filepath.Join(t.TempDir(), "report.json")
 		if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 			t.Fatal(err)
