@@ -345,3 +345,17 @@ func keyAlgorithm(c *x509.Certificate) string {
 		return fmt.Sprintf("%T", c.PublicKey)
 	}
 }
+
+// Identify performs one TLS handshake on conn to tell whether the peer speaks
+// TLS during discovery; nothing it returns is graded. Verification is skipped
+// so that no certificate alert is sent for any chain, and the connection state
+// (including the peer certificates) is returned even when the handshake fails.
+// The connection is closed before Identify returns, with close_notify when the
+// handshake completed. An empty serverName sends no SNI.
+func Identify(ctx context.Context, conn net.Conn, serverName string) (tls.ConnectionState, error) {
+	client := tls.Client(conn, &tls.Config{ServerName: serverName, InsecureSkipVerify: true})
+	err := client.HandshakeContext(ctx)
+	state := client.ConnectionState()
+	_ = client.Close()
+	return state, err
+}

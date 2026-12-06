@@ -332,3 +332,32 @@ func TestSnifferPacesConnections(t *testing.T) {
 		}
 	}
 }
+
+func TestSniffTLSSendsNoCertificateAlertAndClosesCleanly(t *testing.T) {
+	cfg := &tls.Config{Certificates: []tls.Certificate{testCert(t, "example.org")}}
+	type outcome struct{ handshake, read error }
+	results := make(chan outcome, 4)
+	addr := fakeServer(t, func(n int, c net.Conn) {
+		_ = c.SetDeadline(time.Now().Add(2 * time.Second))
+		if n == 0 {
+			_, _ = io.Copy(io.Discard, c)
+			return
+		}
+		srv := tls.Server(c, cfg)
+		herr := srv.Handshake()
+		_, rerr := srv.Read(make([]byte, 1))
+		results <- outcome{herr, rerr}
+	})
+	s, _ := newTestSniffer()
+	if got := s.Sniff(context.Background(), addr, ""); got.Identified != report.IdentifiedTLS || fmt.Sprint(got.SANs) != "[example.org]" {
+		t.Fatalf("sniff %+v", got)
+	}
+	select {
+	case r := <-results:
+		if r.handshake != nil || r.read != io.EOF {
+			t.Fatalf("server saw handshake=%v read=%v; want a completed handshake and close_notify", r.handshake, r.read)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("server outcome missing")
+	}
+}

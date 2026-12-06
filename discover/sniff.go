@@ -18,6 +18,7 @@ import (
 
 	"github.com/WEBDEPLOY-Srl/pqgrade/discover/names"
 	"github.com/WEBDEPLOY-Srl/pqgrade/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqgrade/probe/tlsprobe"
 	"github.com/WEBDEPLOY-Srl/pqgrade/report"
 )
 
@@ -278,39 +279,27 @@ func remoteAlert(err error) (uint8, bool) {
 	return code, ok
 }
 
-// sniffTLS sends one ClientHello. Verification runs against an empty root
-// pool, so the handshake stops after the server's certificate with a
-// verification error that carries the presented chain; that is enough to
-// know the peer speaks TLS and to read the certificate's DNS SANs.
+// sniffTLS sends one ClientHello through tlsprobe.Identify, which skips
+// verification so that no certificate alert reaches the server, reads the
+// presented certificate's DNS SANs and closes the connection cleanly.
 func (s *Sniffer) sniffTLS(ctx context.Context, address, sni string) SniffResult {
 	conn, err := s.dial(ctx, address)
 	if err != nil {
 		return SniffResult{Identified: report.IdentifiedUnknown, Reason: ReasonUnreachable, Detail: "connection failed"}
 	}
 	defer conn.Close()
-	serverName := sni
-	if serverName == "" {
-		// An IP address as ServerName sends no SNI extension.
-		host, _, _ := net.SplitHostPort(address)
-		serverName = host
-	}
 	_ = conn.SetDeadline(time.Now().Add(s.wait()))
-	client := tls.Client(conn, &tls.Config{ServerName: serverName, RootCAs: x509.NewCertPool()})
 	hctx, cancel := context.WithTimeout(ctx, s.wait())
 	defer cancel()
-	err = client.HandshakeContext(hctx)
+	state, err := tlsprobe.Identify(hctx, conn, sni)
 	if err == nil {
-		return SniffResult{Identified: report.IdentifiedTLS, SANs: sans(client.ConnectionState().PeerCertificates)}
-	}
-	var verr *tls.CertificateVerificationError
-	if errors.As(err, &verr) {
-		return SniffResult{Identified: report.IdentifiedTLS, SANs: sans(verr.UnverifiedCertificates)}
+		return SniffResult{Identified: report.IdentifiedTLS, SANs: sans(state.PeerCertificates)}
 	}
 	if code, ok := remoteAlert(err); ok {
 		return SniffResult{Identified: report.IdentifiedTLS, SNIRequired: code == alertUnrecognizedName}
 	}
-	if client.ConnectionState().Version != 0 {
-		return SniffResult{Identified: report.IdentifiedTLS}
+	if state.Version != 0 {
+		return SniffResult{Identified: report.IdentifiedTLS, SANs: sans(state.PeerCertificates)}
 	}
 	var rerr tls.RecordHeaderError
 	if errors.As(err, &rerr) {
