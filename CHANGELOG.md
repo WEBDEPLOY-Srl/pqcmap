@@ -7,6 +7,7 @@
 - Support Windows builds; validate operator files with `Lstat` and `os.SameFile` on non-Unix platforms.
 - Open stored reports on Windows without following reparse points; remove `report.Observations.Local` so schema-v1 omits the reserved field.
 - Explain stored reports with identifiers from newer catalogs.
+- Fail Unix FIFO tests on `mkfifo` errors; verify Windows vet and 386 builds in CI; document catalog identifier lookup.
 
 ### Changed
 

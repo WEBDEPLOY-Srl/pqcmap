@@ -1,6 +1,6 @@
 # Report formats
 
-> TODO: report schema v1 frozen for 0.2.0 on `TODO release date`; closed sets are listed in the schema; new closed-set values require schema v2.
+> TODO: report schema v1 frozen for 0.2.0 on `TODO release date`; closed sets are listed in the schema; new closed-set values require schema v2. Catalog identifier fields are open within v1; values for each `catalogVersion` are listed by `pqcmap catalog --json` and the release asset `catalog-<version>.json`.
 
 The `pqcmap-report/v1` schema is frozen at the 0.2.0 tag. After that tag, any field addition, enum extension, or removal requires `pqcmap-report/v2` and a new schema file. The `render` command accepts every report version it knows.
 

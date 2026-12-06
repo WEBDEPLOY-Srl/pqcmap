@@ -561,7 +561,7 @@ func TestCheckEndToEndWithRealProbes(t *testing.T) {
 func TestDiscoveryFlagErrors(t *testing.T) {
 	dir := t.TempDir()
 	fifo := filepath.Join(dir, "fifo")
-	createFIFO(t, fifo, 0o644)
+	createFIFOOrSkip(t, fifo, 0o644)
 	writable := filepath.Join(dir, "gw")
 	if err := os.Mkdir(writable, 0o775); err != nil {
 		t.Fatal(err)
