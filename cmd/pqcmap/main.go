@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+
+// Command pqcmap grades TLS, SSH, and STARTTLS endpoints and local
+// configuration for post-quantum readiness.
 package main
 
 import (

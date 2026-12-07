@@ -3,6 +3,7 @@ package cli_test
 
 import (
 	"bytes"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -14,6 +15,25 @@ import (
 
 	"github.com/WEBDEPLOY-Srl/pqcmap/cli"
 )
+
+func ExampleMain() {
+	var stdout, stderr bytes.Buffer
+	if code := cli.Main(string(cli.ProgramPQCMap), []string{string(cli.CommandHelp)}, &stdout, &stderr); code != 0 {
+		panic("help returned a non-zero exit code")
+	}
+	fmt.Print(stdout.String())
+	// Output:
+	// usage: pqcmap <command> [flags]
+	//   audit    audit one local configuration, keyring or key file
+	//   catalog  list tools and checks
+	//   check    discover local services or read nmap XML, then grade them
+	//   discover inventory local sockets, names, files and packages
+	//   explain  show check or reason details
+	//   help     show command help
+	//   render   render a stored report
+	//   scan     grade explicitly named TLS and SSH targets
+	//   version  print version information
+}
 
 type GoImportPath string
 
