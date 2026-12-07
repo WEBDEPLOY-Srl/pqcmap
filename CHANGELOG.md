@@ -7,6 +7,7 @@ All notable changes to this project are documented here.
 ### Changed
 
 - Derive supported protocols and open coverage gaps from registered tool metadata.
+- Register local audit runners from per-tool initialization files.
 
 ### Fixed
 

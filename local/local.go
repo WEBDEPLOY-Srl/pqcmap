@@ -68,13 +68,22 @@ type Result struct {
 type Runner func(context.Context, Options) Result
 
 // Runners maps every local audit tool to its runner.
-var Runners = map[catalog.ToolID]Runner{
-	catalog.ToolSSHDConfig:      RunSSHDConfig,
-	catalog.ToolWireGuardConfig: RunWireGuard,
-	catalog.ToolCaddyfile:       RunCaddyfile,
-	catalog.ToolGnuPGKeyring:    RunGnuPG,
-	catalog.ToolX509File:        RunX509File,
-	catalog.ToolJWKSFile:        RunJWKSFile,
+var Runners = map[catalog.ToolID]Runner{}
+
+func registerRunner(tool catalog.ToolID, runner Runner) {
+	if runner == nil {
+		panic("nil local runner: " + string(tool))
+	}
+	if _, exists := Runners[tool]; exists {
+		panic("duplicate local runner: " + string(tool))
+	}
+	for _, registered := range catalog.Default.Tools {
+		if registered.ID == tool && registered.Kind == catalog.KindLocal {
+			Runners[tool] = runner
+			return
+		}
+	}
+	panic("runner registered for non-local tool: " + string(tool))
 }
 
 // Bounds of report strings, matching the schema.
