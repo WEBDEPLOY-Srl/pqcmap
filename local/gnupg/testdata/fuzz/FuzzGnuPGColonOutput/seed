@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("pub:u:3072:1:0123456789ABCDEF:1760000000:1790000000:::::scESC:\n")

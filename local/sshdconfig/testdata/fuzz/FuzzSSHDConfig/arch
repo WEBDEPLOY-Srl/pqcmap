@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("# Hand-written Arch-style OpenSSH defaults; package drop-ins remain enabled.\nInclude /etc/ssh/sshd_config.d/*.conf\nPermitRootLogin prohibit-password\nPasswordAuthentication yes\nSubsystem sftp /usr/lib/ssh/sftp-server\n")

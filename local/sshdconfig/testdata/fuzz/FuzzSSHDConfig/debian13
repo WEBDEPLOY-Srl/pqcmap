@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("# Hand-written Debian 13-style OpenSSH defaults; values contain no host keys.\nInclude /etc/ssh/sshd_config.d/*.conf\nKbdInteractiveAuthentication no\nUsePAM yes\nX11Forwarding yes\nPrintMotd no\nAcceptEnv LANG LC_*\nSubsystem sftp /usr/lib/openssh/sftp-server\n")

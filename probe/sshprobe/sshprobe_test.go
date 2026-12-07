@@ -15,6 +15,7 @@ import (
 
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/fuzzcheck"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
 )
 
@@ -39,7 +40,11 @@ func FuzzParseKEXINIT(f *testing.F) {
 		if len(payload) > 256<<10 {
 			t.Skip()
 		}
-		lists, err := parseKEXINIT(payload)
+		var lists [][]string
+		var err error
+		fuzzcheck.CheckAllocations(t, payload, 64, 1<<20, func() {
+			lists, err = parseKEXINIT(payload)
+		})
 		if err != nil {
 			if !errors.Is(err, ErrMalformed) {
 				t.Fatalf("rejection lacks ErrMalformed: %T %v", err, err)
@@ -68,7 +73,11 @@ func FuzzReadPacket(f *testing.F) {
 		if len(wire) > (256<<10)+4 {
 			t.Skip()
 		}
-		payload, err := readPacket(bytes.NewReader(wire))
+		var payload []byte
+		var err error
+		fuzzcheck.CheckAllocations(t, wire, 8, 2<<20, func() {
+			payload, err = readPacket(bytes.NewReader(wire))
+		})
 		if err != nil && !errors.Is(err, ErrMalformed) {
 			t.Fatalf("rejection lacks ErrMalformed: %T %v", err, err)
 		}
@@ -85,7 +94,11 @@ func FuzzReadIdentificationBanner(f *testing.F) {
 		if len(wire) > 4096 {
 			t.Skip()
 		}
-		line, err := readIdentification(bufio.NewReader(bytes.NewReader(wire)))
+		var line string
+		var err error
+		fuzzcheck.CheckAllocations(t, wire, 8, 1<<20, func() {
+			line, err = readIdentification(bufio.NewReader(bytes.NewReader(wire)))
+		})
 		if err != nil && !errors.Is(err, ErrMalformed) {
 			t.Fatalf("rejection lacks ErrMalformed: %T %v", err, err)
 		}

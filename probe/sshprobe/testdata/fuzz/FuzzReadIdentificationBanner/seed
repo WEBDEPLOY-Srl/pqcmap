@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("SSH-2.0-example\r\n")

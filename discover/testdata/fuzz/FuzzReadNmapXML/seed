@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("<?xml version=\"1.0\"?><nmaprun scanner=\"nmap\" version=\"7.95\" xmloutputversion=\"1.05\"><verbose/><debugging/><runstats><finished time=\"1\" timestr=\"fixture\" elapsed=\"0\" summary=\"fixture\" exit=\"success\"/><hosts up=\"0\" down=\"0\" total=\"0\"/></runstats></nmaprun>")

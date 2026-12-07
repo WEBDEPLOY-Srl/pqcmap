@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("# Hand-written Arch Caddy package default shape.\n{\n\tadmin localhost:2019\n}\n\n:80 {\n\trespond \"Caddy is running\"\n}\n")

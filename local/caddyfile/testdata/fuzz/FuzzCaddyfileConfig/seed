@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("example.invalid {\n tls { curves x25519mlkem768 }\n}\n")

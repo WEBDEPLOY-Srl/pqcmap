@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("kexalgorithms mlkem768x25519-sha256\nhostkeyalgorithms ssh-ed25519\nhostkey /etc/ssh/ssh_host_ed25519_key\n")

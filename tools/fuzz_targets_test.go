@@ -41,6 +41,35 @@ func TestFuzzTargetListMatchesTree(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertFuzzTargetSetsEqual(t, found, listed)
+	for key := range listed {
+		fields := strings.Fields(key)
+		corpus := filepath.Join(root, filepath.FromSlash(fields[0]), "testdata", "fuzz", fields[1])
+		entries, err := os.ReadDir(corpus)
+		if err != nil || len(entries) == 0 {
+			t.Errorf("fuzz target %q has no seed corpus in %s", key, corpus)
+		}
+	}
+}
+
+func TestFuzzTargetDiscoveryRequiresTestFileAndTestingF(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"fuzz_test.go":  "package app\nimport \"testing\"\nfunc FuzzRoot(f *testing.F) {}\n",
+		"parser.go":     "package app\nimport \"testing\"\nfunc FuzzProduction(f *testing.F) {}\n",
+		"wrong_test.go": "package app\nimport \"testing\"\nfunc FuzzWrongArg(f *testing.T) {}\n",
+		"production.go": "package app\nimport \"testing\"\nfunc FuzzNotTest(f *testing.F) {}\n",
+	}
+	for name, source := range files {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(source), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	found, err := fuzzFunctions(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{"./. FuzzRoot": true}
+	assertFuzzTargetSetsEqual(t, found, want)
 }
 
 func TestFuzzTargetDiscoverySkipsTestdataAndVendor(t *testing.T) {
@@ -82,7 +111,7 @@ func fuzzFunctions(root string) (map[string]bool, error) {
 			}
 			return nil
 		}
-		if filepath.Ext(path) != ".go" {
+		if filepath.Ext(path) != ".go" || !strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
 		parsed, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
@@ -94,9 +123,12 @@ func fuzzFunctions(root string) (map[string]bool, error) {
 			return err
 		}
 		pkg := "./" + filepath.ToSlash(relDir)
+		if relDir == "." {
+			pkg = "./."
+		}
 		for _, decl := range parsed.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Recv != nil || !strings.HasPrefix(fn.Name.Name, "Fuzz") {
+			if !ok || fn.Recv != nil || !strings.HasPrefix(fn.Name.Name, "Fuzz") || !validFuzzSignature(fn) {
 				continue
 			}
 			found[pkg+" "+fn.Name.Name] = true
@@ -104,6 +136,22 @@ func fuzzFunctions(root string) (map[string]bool, error) {
 		return nil
 	})
 	return found, err
+}
+
+func validFuzzSignature(fn *ast.FuncDecl) bool {
+	if fn.Type.Params == nil || len(fn.Type.Params.List) != 1 || len(fn.Type.Params.List[0].Names) != 1 {
+		return false
+	}
+	star, ok := fn.Type.Params.List[0].Type.(*ast.StarExpr)
+	if !ok {
+		return false
+	}
+	selector, ok := star.X.(*ast.SelectorExpr)
+	if !ok || selector.Sel.Name != "F" {
+		return false
+	}
+	packageName, ok := selector.X.(*ast.Ident)
+	return ok && packageName.Name == "testing"
 }
 
 func assertFuzzTargetSetsEqual(t *testing.T, found, listed map[string]bool) {

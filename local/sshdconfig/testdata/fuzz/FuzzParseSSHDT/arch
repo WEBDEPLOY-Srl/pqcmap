@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("kexalgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com\nhostkeyalgorithms ssh-ed25519,rsa-sha2-512\n")

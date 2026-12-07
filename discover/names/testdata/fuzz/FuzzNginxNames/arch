@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("# Hand-written Arch nginx configuration shape.\nuser http;\nworker_processes auto;\nevents { worker_connections 1024; }\nhttp {\n\tinclude /etc/nginx/mime.types;\n\tinclude /etc/nginx/conf.d/*.conf;\n\tssl_protocols TLSv1.2 TLSv1.3;\n\tssl_ecdh_curve auto;\n}\n")

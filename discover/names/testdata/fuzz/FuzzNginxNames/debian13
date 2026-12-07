@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("# Hand-written Debian nginx configuration shape.\nuser www-data;\nworker_processes auto;\ninclude /etc/nginx/modules-enabled/*.conf;\nevents { worker_connections 768; }\nhttp {\n\tinclude /etc/nginx/mime.types;\n\tinclude /etc/nginx/conf.d/*.conf;\n\tinclude /etc/nginx/sites-enabled/*;\n\tssl_protocols TLSv1.2 TLSv1.3;\n\tssl_ecdh_curve auto;\n}\n")

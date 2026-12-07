@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("%NAME%\nopenssh\n\n%VERSION%\n9.9p1-1\n")
