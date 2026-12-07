@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("v=DKIM1; k=rsa; p=YWJj;")

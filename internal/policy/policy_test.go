@@ -719,6 +719,7 @@ func publicDomainAllowed(domain string) bool {
 
 var closedLiteralExemptions = map[string]string{
 	"2.0":                                "Caddy version fixture in discover/software/software_test.go",
+	"ed25519":                            "DKIM key-type token parsed by probe/dkim (P3-C allowlist)",
 	"RSA":                                "JWK key-type wire value parsed in local/jwks/jwks.go",
 	"mlkem768nistp256-sha256":            "SSH KEX default wire name in local/sshdconfig/defaults.go",
 	"mlkem1024nistp384-sha384":           "SSH KEX wire name in checks/ssh and test fixtures",
@@ -737,6 +738,7 @@ var closedLiteralExemptions = map[string]string{
 	"mlkem768x25519-sha256":              "SSH KEX wire name emitted by OpenSSH and parsed by probe/sshprobe",
 	"sntrup761x25519-sha512":             "SSH KEX wire name emitted by OpenSSH and parsed by probe/sshprobe",
 	"ssh-mldsa44-ed25519":                "SSH host-key wire name emitted by OpenSSH and parsed by probe/sshprobe",
+	"sha256":                             "DKIM hash token parsed by probe/dkim (P3-C allowlist)",
 	"sk-ecdsa-sha2-nistp256@openssh.com": "OpenSSH security-key host-key wire name in checks/ssh and sshdconfig",
 	"sk-ssh-ed25519@openssh.com":         "OpenSSH security-key host-key wire name in checks/ssh and sshdconfig",
 }

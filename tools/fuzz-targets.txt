@@ -29,3 +29,9 @@
 ./probe/pop3 FuzzPOP3Lines
 ./probe/ldap FuzzLDAPTLV
 ./probe/mysql FuzzMySQLGreeting
+./probe/dns FuzzDNSMessage
+./probe/dns FuzzResolvConf
+./probe/dkim FuzzDKIMRecord
+./probe/dns FuzzParseDNSKEY
+./probe/dns FuzzParseDS
+./probe/dkim FuzzInspectKey
