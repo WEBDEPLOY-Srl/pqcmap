@@ -11,10 +11,12 @@ import (
 	sshdchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/sshdconfig"
 	starttlschecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/starttls"
 	tlschecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/tls"
+	tlsconfchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/tlsconf"
 	wireguardchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/wireguard"
 	"github.com/WEBDEPLOY-Srl/pqcmap/local/caddyfile"
 	"github.com/WEBDEPLOY-Srl/pqcmap/local/gnupg"
 	"github.com/WEBDEPLOY-Srl/pqcmap/local/sshdconfig"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/tlsconf"
 	"github.com/WEBDEPLOY-Srl/pqcmap/local/wireguard"
 	dkimprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/dkim"
 	dnsprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/dns"
@@ -94,11 +96,14 @@ func init() {
 	bindLocal(catalog.CheckWireGuardPSK, wireguardchecks.PSK)
 	bindLocal(catalog.CheckCaddyTLS, caddychecks.TLS)
 	bindLocal(catalog.CheckGnuPGKeys, gnupgchecks.Keys)
+	bindLocal(catalog.CheckTLSConfGroups, tlsconfchecks.Groups)
+	bindLocal(catalog.CheckTLSConfProtocols, tlsconfchecks.Protocols)
+	bindLocal(catalog.CheckTLSConfDHParam, tlsconfchecks.DHParam)
 }
 
 // bindLocal binds a local audit check to its typed observation under the
 // local key.
-func bindLocal[T sshdconfig.Observation | wireguard.Summary | caddyfile.Config | gnupg.Listing](id catalog.CheckID, run func(T) []catalog.Finding) {
+func bindLocal[T sshdconfig.Observation | wireguard.Summary | caddyfile.Config | gnupg.Listing | tlsconf.Observation](id catalog.CheckID, run func(T) []catalog.Finding) {
 	catalog.BindRunner(id, func(obs catalog.Observations) []catalog.Finding {
 		value, ok := obs[catalog.ObservationLocal].(T)
 		if !ok {

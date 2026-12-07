@@ -10,6 +10,7 @@ import (
 
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 	"github.com/WEBDEPLOY-Srl/pqcmap/docs"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/tlsconf"
 )
 
 var requiredCheckSections = []string{"What it checks", "How it checks it", "Why it matters", "What to do", "Results", "References"}
@@ -18,7 +19,7 @@ type serverSoftware string
 
 const (
 	serverCaddy      serverSoftware = "Caddy"
-	serverNginx      serverSoftware = "nginx"
+	serverNginx      serverSoftware = serverSoftware(tlsconf.SoftwareNginx)
 	serverHAProxy    serverSoftware = "HAProxy"
 	serverPostfix    serverSoftware = "Postfix"
 	serverDovecot    serverSoftware = "Dovecot"
@@ -34,22 +35,25 @@ const (
 )
 
 var requiredSoftwareSections = map[catalog.CheckID][]string{
-	catalog.CheckSSHKEX:          {string(serverOpenSSH)},
-	catalog.CheckSSHHostkeys:     {string(serverOpenSSH)},
-	catalog.CheckSSHVersion:      {string(serverOpenSSH)},
-	catalog.CheckTLSCertificate:  {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL), string(serverMySQL)},
-	catalog.CheckTLSGroups:       {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverStalwart), string(serverPostfix), string(serverDovecot), string(serverGo), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL), string(serverMySQL)},
-	catalog.CheckTLSVersions:     {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL), string(serverMySQL)},
-	catalog.CheckSTARTTLSOffered: {string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL), string(serverMySQL)},
-	catalog.CheckSSHDConfig:      {string(serverOpenSSH)},
-	catalog.CheckWireGuardPSK:    {string(serverWireGuard)},
-	catalog.CheckCaddyTLS:        {string(serverCaddy)},
-	catalog.CheckGnuPGKeys:       {string(serverGnuPG)},
-	catalog.CheckDNSSECKeys:      {"BIND", "Knot DNS", "PowerDNS"},
-	catalog.CheckDNSSECDS:        {"BIND", "Knot DNS", "PowerDNS"},
-	catalog.CheckDNSSECZone:      {"BIND", "Knot DNS", "PowerDNS"},
-	catalog.CheckDKIMKey:         {"OpenDKIM", "Rspamd", string(serverStalwart)},
-	catalog.CheckDKIMRecord:      {"OpenDKIM", "Rspamd", string(serverStalwart)},
+	catalog.CheckSSHKEX:           {string(serverOpenSSH)},
+	catalog.CheckSSHHostkeys:      {string(serverOpenSSH)},
+	catalog.CheckSSHVersion:       {string(serverOpenSSH)},
+	catalog.CheckTLSCertificate:   {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL), string(serverMySQL)},
+	catalog.CheckTLSGroups:        {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverStalwart), string(serverPostfix), string(serverDovecot), string(serverGo), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL), string(serverMySQL)},
+	catalog.CheckTLSVersions:      {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL), string(serverMySQL)},
+	catalog.CheckSTARTTLSOffered:  {string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL), string(serverMySQL)},
+	catalog.CheckSSHDConfig:       {string(serverOpenSSH)},
+	catalog.CheckWireGuardPSK:     {string(serverWireGuard)},
+	catalog.CheckCaddyTLS:         {string(serverCaddy)},
+	catalog.CheckGnuPGKeys:        {string(serverGnuPG)},
+	catalog.CheckDNSSECKeys:       {"BIND", "Knot DNS", "PowerDNS"},
+	catalog.CheckDNSSECDS:         {"BIND", "Knot DNS", "PowerDNS"},
+	catalog.CheckDNSSECZone:       {"BIND", "Knot DNS", "PowerDNS"},
+	catalog.CheckDKIMKey:          {"OpenDKIM", "Rspamd", string(serverStalwart)},
+	catalog.CheckDKIMRecord:       {"OpenDKIM", "Rspamd", string(serverStalwart)},
+	catalog.CheckTLSConfGroups:    {string(serverNginx), "Apache HTTP Server", string(serverHAProxy), "OpenSSL"},
+	catalog.CheckTLSConfProtocols: {string(serverNginx), "Apache HTTP Server", string(serverHAProxy), "OpenSSL"},
+	catalog.CheckTLSConfDHParam:   {string(serverNginx), "Apache HTTP Server", string(serverHAProxy), "OpenSSL"},
 }
 
 func TestCatalogDocsConsistent(t *testing.T) {

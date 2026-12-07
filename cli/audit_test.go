@@ -280,7 +280,7 @@ func TestAuditFlagsAfterPositionalsAndHelp(t *testing.T) {
 		t.Fatalf("help: %d %q %q", code, out.String(), errOut.String())
 	}
 	out.Reset()
-	if code := run([]string{string(CommandHelp), string(CommandAudit)}, &out, &errOut); code != 0 || !strings.Contains(out.String(), "tools: caddyfile, gnupg-keyring, jwks-file, sshd-config, wireguard-config, x509-file") {
+	if code := run([]string{string(CommandHelp), string(CommandAudit)}, &out, &errOut); code != 0 || !strings.Contains(out.String(), "tools: apache-config, caddyfile, gnupg-keyring, haproxy-config, jwks-file, nginx-config, openssl-cnf, sshd-config, wireguard-config, x509-file") {
 		t.Fatalf("help audit: %d %q", code, out.String())
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	_ "github.com/WEBDEPLOY-Srl/pqcmap/checks"
 	caddychecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/caddy"
 	dnschecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/dns"
 	gnupgchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/gnupg"
@@ -17,11 +18,13 @@ import (
 	sshdchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/sshdconfig"
 	starttlschecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/starttls"
 	tlschecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/tls"
+	tlsconfchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/tlsconf"
 	wireguardchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/wireguard"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqcmap/local/caddyfile"
 	"github.com/WEBDEPLOY-Srl/pqcmap/local/gnupg"
 	"github.com/WEBDEPLOY-Srl/pqcmap/local/sshdconfig"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local/tlsconf"
 	"github.com/WEBDEPLOY-Srl/pqcmap/local/wireguard"
 	dkimprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/dkim"
 	dnsprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/dns"
@@ -411,6 +414,32 @@ func TestCatalogIdentifiersAppearInCatalogJSON(t *testing.T) {
 	}
 }
 
+func TestTLSConfReasonsAreEmitted(t *testing.T) {
+	seen := map[catalog.Reason]bool{}
+	add := func(o tlsconf.Observation) {
+		for _, f := range catalog.RunChecks(catalog.ToolNginxConfig, catalog.Observations{catalog.ObservationLocal: o}) {
+			seen[f.Reason] = true
+		}
+	}
+	for _, group := range [][]catalog.Group{{catalog.GroupSecP384r1MLKEM1024}, {catalog.GroupX25519MLKEM768, catalog.GroupP384}, {catalog.GroupX25519MLKEM768, catalog.GroupX25519}, {catalog.GroupP384}} {
+		add(tlsconf.Observation{Software: tlsconf.SoftwareNginx, Scope: tlsconf.ScopeServer, Groups: group, GroupsSource: tlsconf.ValueExplicit, Complete: true})
+	}
+	add(tlsconf.Observation{GroupsSource: tlsconf.ValueDefault, VersionSrc: tlsconf.ValueDefault, Complete: true})
+	add(tlsconf.Observation{GroupsSource: tlsconf.ValueExplicit, UnknownGroups: true, Complete: true})
+	add(tlsconf.Observation{GroupsSource: tlsconf.ValueExplicit, Unparsed: []tlsconf.Directive{tlsconf.DirectiveInclude}, Complete: true})
+	add(tlsconf.Observation{GroupsSource: tlsconf.ValueExplicit, Unresolved: []tlsconf.Directive{tlsconf.DirectiveInclude}, Complete: false})
+	for _, version := range []catalog.TLSVersion{catalog.VersionTLS13, catalog.VersionTLS12, catalog.VersionTLS10} {
+		add(tlsconf.Observation{VersionSrc: tlsconf.ValueExplicit, MinVersion: version, Complete: true})
+	}
+	add(tlsconf.Observation{DHParamBits: 2048, Complete: true})
+	add(tlsconf.Observation{DHParamBits: 3072, Complete: true})
+	for _, reason := range catalog.AllReasons() {
+		if strings.HasPrefix(string(reason.Code), "tlsconf.") && !seen[reason.Code] {
+			t.Errorf("declared reason never emitted: %s", reason.Code)
+		}
+	}
+}
+
 func TestCatalogEnumParsers(t *testing.T) {
 	checks := []struct {
 		name  string
@@ -482,5 +511,23 @@ func localCheckFindings() []catalog.Finding {
 	} {
 		keys = append(keys, gnupg.Key{Type: gnupg.RecordSubkey, Class: c, NoExpiry: c == gnupg.ClassP256})
 	}
-	return append(out, gnupgchecks.Keys(gnupg.Listing{Keys: keys})...)
+	out = append(out, gnupgchecks.Keys(gnupg.Listing{Keys: keys})...)
+	for _, observation := range []tlsconf.Observation{
+		{GroupsSource: tlsconf.ValueDefault, VersionSrc: tlsconf.ValueDefault, Complete: true},
+		{GroupsSource: tlsconf.ValueExplicit, Groups: []catalog.Group{catalog.GroupSecP384r1MLKEM1024}, Complete: true},
+		{GroupsSource: tlsconf.ValueExplicit, Groups: []catalog.Group{catalog.GroupX25519MLKEM768, catalog.GroupP384}, Complete: true},
+		{GroupsSource: tlsconf.ValueExplicit, Groups: []catalog.Group{catalog.GroupX25519MLKEM768, catalog.GroupX25519}, Complete: true},
+		{GroupsSource: tlsconf.ValueExplicit, Groups: []catalog.Group{catalog.GroupP384}, Complete: true},
+		{GroupsSource: tlsconf.ValueExplicit, UnknownGroups: true, Complete: true},
+		{GroupsSource: tlsconf.ValueExplicit, Unparsed: []tlsconf.Directive{tlsconf.DirectiveInclude}, Complete: true},
+		{GroupsSource: tlsconf.ValueExplicit, Unresolved: []tlsconf.Directive{tlsconf.DirectiveInclude}, Complete: false},
+		{VersionSrc: tlsconf.ValueExplicit, MinVersion: catalog.VersionTLS13, Complete: true},
+		{VersionSrc: tlsconf.ValueExplicit, MinVersion: catalog.VersionTLS12, Complete: true},
+		{VersionSrc: tlsconf.ValueExplicit, MinVersion: catalog.VersionTLS10, Complete: true},
+		{DHParamBits: 2048, Complete: true},
+		{DHParamBits: 3072, Complete: true},
+	} {
+		out = append(out, tlsconfchecks.Config(observation)...)
+	}
+	return out
 }

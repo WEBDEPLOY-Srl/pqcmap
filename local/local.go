@@ -60,8 +60,10 @@ type Options struct {
 // Result is the outcome of one audit entry. Target is nil when the entry
 // could not be examined at all; Unchecked then says why.
 type Result struct {
-	Target    *report.Target
-	Unchecked []report.Unchecked
+	Target              *report.Target
+	Unchecked           []report.Unchecked
+	CertificatePaths    []string
+	CertificatesOutside int
 }
 
 // Runner audits one entry.
@@ -220,7 +222,15 @@ func (a *auditor) note(p string, reason discover.Reason, err error, explicit boo
 	}
 	detail := pathDetail(err)
 	if u == report.UncheckedPathOutsideRoots && detail == "" {
-		detail = "not under an approved root; pass --allow-root " + path.Dir(p)
+		allowRoot := path.Dir(p)
+		if allowRoot == "." {
+			if cwd, getwdErr := os.Getwd(); getwdErr == nil {
+				allowRoot = path.Clean(cwd)
+			} else {
+				allowRoot = "current working directory"
+			}
+		}
+		detail = "not under an approved root; pass --allow-root " + allowRoot
 	}
 	a.skip(p, u, detail)
 }
@@ -450,8 +460,8 @@ func hasMeta(p string) bool {
 }
 
 // IsEntry reports whether a discovered file is an audit entry of its tool.
-// Drop-in and imported files (sshd_config.d, Caddy conf.d) and SSH host key
-// files are read as part of their main configuration, not on their own.
+// Drop-in and imported files and SSH host key files are read as part of their
+// main configuration, not on their own.
 func IsEntry(tool catalog.ToolID, p string) bool {
 	base := path.Base(p)
 	switch tool {
@@ -459,6 +469,14 @@ func IsEntry(tool catalog.ToolID, p string) bool {
 		return p == sshdMainConfig
 	case catalog.ToolCaddyfile:
 		return base == caddyfileName || path.Ext(base) == jsonExt
+	case catalog.ToolNginxConfig:
+		return p == "/etc/nginx/nginx.conf"
+	case catalog.ToolApacheConfig:
+		return p == "/etc/apache2/apache2.conf" || p == "/etc/httpd/conf/httpd.conf"
+	case catalog.ToolHAProxyConfig:
+		return p == "/etc/haproxy/haproxy.cfg"
+	case catalog.ToolOpenSSLCNF:
+		return p == "/etc/ssl/openssl.cnf" || p == "/etc/pki/tls/openssl.cnf" || p == catalog.ConfigRootOpenSSLBackend()
 	}
 	return true
 }

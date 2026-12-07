@@ -43,7 +43,7 @@ var (
 		9100: "node-exporter", 11211: "memcached", 12345: "alloy", 27017: "mongodb",
 	}
 	udpPortHints = map[int]string{
-		53: string(catalog.TransportDNS), 443: "quic", 500: string(catalog.ProtocolIPsecIKE), 1194: string(catalog.ProtocolOpenVPN),
+		53: string(catalog.TransportDNS), 443: string(catalog.TLSServiceTunnelQUIC), 500: string(catalog.ProtocolIPsecIKE), 1194: string(catalog.ProtocolOpenVPN),
 		4500: string(catalog.ProtocolIPsecIKE), 51820: "wireguard",
 	}
 )

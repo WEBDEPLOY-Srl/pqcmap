@@ -146,7 +146,7 @@ func scanTree(root string) []violation {
 			for _, rule := range checkDotImportPolicy(rel, data) {
 				add(rel, rule)
 			}
-			if !strings.HasSuffix(rel, "_test.go") && (strings.HasPrefix(rel, "report/") || strings.HasPrefix(rel, "catalog/")) {
+			if !strings.HasSuffix(rel, "_test.go") && isPlainStringPolicyPackage(rel) {
 				for _, rule := range checkPlainStringFieldPolicy(rel, data) {
 					add(rel, rule)
 				}
@@ -177,7 +177,7 @@ func scanTree(root string) []violation {
 			if strings.Contains(content, "Insecure"+"SkipVerify") && rel != allowedTLS {
 				add(rel, "tls-verification-bypass")
 			}
-			if strings.Contains(content, "net/"+"http") {
+			if hasImportPath(data, "net/http") {
 				add(rel, "http-client-import")
 			}
 		}
@@ -187,6 +187,32 @@ func scanTree(root string) []violation {
 		add(root, "walk-error")
 	}
 	return results
+}
+
+func hasImportPath(source []byte, wanted string) bool {
+	file, err := parser.ParseFile(token.NewFileSet(), "", source, parser.ImportsOnly)
+	if err != nil {
+		return false
+	}
+	for _, spec := range file.Imports {
+		value, err := strconv.Unquote(spec.Path.Value)
+		if err == nil && value == wanted {
+			return true
+		}
+	}
+	return false
+}
+
+func isPlainStringPolicyPackage(rel string) bool {
+	if strings.HasPrefix(rel, "report/") || strings.HasPrefix(rel, "catalog/") || strings.HasPrefix(rel, "local/tlsconf/") {
+		return true
+	}
+	for _, parserPackage := range []string{"local/nginxconfig/", "local/apacheconfig/", "local/haproxyconfig/", "local/opensslcnf/"} {
+		if strings.HasPrefix(rel, parserPackage) {
+			return true
+		}
+	}
+	return false
 }
 
 var pinnedCycloneDXSchemaFiles = map[string]bool{
@@ -555,6 +581,15 @@ var plainStringFieldAllowlist = map[string]string{
 	"report.cbomDependency.Ref":                     "BOM component reference",
 	"report.cbomDependency.DependsOn":               "BOM component references",
 	"report.cbomComponent.Version":                  "scanner release version supplied to tool metadata",
+	"tlsconf.Observation.CertPaths":                 "certificate paths handed to the x509-file audit",
+	"tlsconf.Observation.CAPaths":                   "HAProxy CA certificate paths handed to the x509-file audit",
+	"tlsconf.Observation.DHParamPaths":              "DH parameter file paths read through the audit helper",
+	"tlsconf.Observation.OpenSSLSystemDefaultRef":   "OpenSSL section reference from configuration input",
+	"tlsconf.Include.Path":                          "include path resolved through the audit helper",
+	"tlsconf.Include.Section":                       "OpenSSL section active at the include point",
+	"tlsconf.Observation.ServerRoot":                "Apache ServerRoot used as a relative include base",
+	"tlsconf.Observation.CRTBase":                   "HAProxy crt-base used to resolve certificate paths",
+	"tlsconf.Observation.CABase":                    "HAProxy ca-base used to resolve certificate paths",
 	"report.cbomOccurrence.Location":                "local-audit evidence location",
 	"report.cbomCertificate.SubjectPublicKeyRef":    "BOM reference to the public-key algorithm asset",
 	"report.cbomCertificate.SignatureAlgorithmRef":  "BOM reference to the certificate signature algorithm",
@@ -689,10 +724,9 @@ func isPlainStringField(expr ast.Expr) bool {
 
 func publicDomainAllowed(domain string) bool {
 	for _, allowed := range []string{
-		"example.org", "example.com", "example.net", "invalid", "github.com", "json-schema.org",
+		"example.org", "example.com", "example.net", "invalid", "github.com", "gitlab.com", "json-schema.org",
 		"openssh.com", "libssh.org", "apache.org", "cyclonedx.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org",
-		// B: protocol probes, reused check docs, and IKEv2 study sources.
-		"openldap.org", "man7.org", "postgresql.org", "dev.mysql.com", "openssl.org", "strongswan.org",
+		"nginx.org", "haproxy.org", "openssl.org", "openldap.org", "man7.org", "postgresql.org", "dev.mysql.com", "strongswan.org",
 	} {
 		if domain == allowed || strings.HasSuffix(domain, "."+allowed) {
 			return true
@@ -721,6 +755,14 @@ func publicDomainAllowed(domain string) bool {
 }
 
 var closedLiteralExemptions = map[string]string{
+	// Phase 3 stream A: external group and protocol spellings shared with existing wire parsers/tests.
+	"MLKEM1024":                          "TLS group alias input accepted by the tlsconf parser; legacy TLS observations and tests use this spelling",
+	"P-256":                              "TLS group alias input accepted by the tlsconf parser; existing TLS and JWKS observations use this spelling",
+	"P-384":                              "TLS group alias input accepted by the tlsconf parser; existing TLS observations and tests use this spelling",
+	"P-521":                              "TLS group alias input accepted by the tlsconf parser; existing TLS observations and tests use this spelling",
+	"tls1.2":                             "NGINX/Caddy protocol alias accepted by the typed catalog TLS version parser",
+	"tls1.3":                             "NGINX/Caddy protocol alias accepted by the typed catalog TLS version parser",
+	"explicit":                           "existing OpenSSH test fixture label; separate from tlsconf.ValueExplicit evidence",
 	"2.0":                                "Caddy version fixture in discover/software/software_test.go",
 	"ed25519":                            "DKIM key-type token parsed by probe/dkim (P3-C allowlist)",
 	"RSA":                                "JWK key-type wire value parsed in local/jwks/jwks.go",
@@ -1070,7 +1112,7 @@ func TestPlainStringFieldAllowlistHasNoStaleEntries(t *testing.T) {
 			return err
 		}
 		pkgPath := filepath.ToSlash(rel)
-		if !strings.HasPrefix(pkgPath, "report/") && !strings.HasPrefix(pkgPath, "catalog/") {
+		if !isPlainStringPolicyPackage(pkgPath) {
 			return nil
 		}
 		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)

@@ -255,10 +255,40 @@ func TestDefaultEntriesSkipDropInsAndHostKeys(t *testing.T) {
 		{catalog.ToolSSHDConfig, "/etc/ssh/ssh_host_ed25519_key.pub", false},
 		{catalog.ToolCaddyfile, "/etc/caddy/conf.d/site", false},
 		{catalog.ToolCaddyfile, "/var/lib/caddy/.config/caddy/autosave.json", true},
+		{catalog.ToolNginxConfig, "/etc/nginx/nginx.conf", true},
+		{catalog.ToolNginxConfig, "/etc/nginx/conf.d/site.conf", false},
+		{catalog.ToolApacheConfig, "/etc/apache2/apache2.conf", true},
+		{catalog.ToolApacheConfig, "/etc/apache2/sites-enabled/site.conf", false},
+		{catalog.ToolApacheConfig, "/etc/httpd/conf/httpd.conf", true},
+		{catalog.ToolApacheConfig, "/etc/httpd/conf.d/ssl.conf", false},
+		{catalog.ToolHAProxyConfig, "/etc/haproxy/haproxy.cfg", true},
+		{catalog.ToolHAProxyConfig, "/etc/haproxy/conf.d/site.cfg", false},
+		{catalog.ToolOpenSSLCNF, "/etc/ssl/openssl.cnf", true},
+		{catalog.ToolOpenSSLCNF, "/etc/pki/tls/openssl.cnf", true},
+		{catalog.ToolOpenSSLCNF, "/etc/crypto-policies/back-ends/opensslcnf.config", true},
+		{catalog.ToolOpenSSLCNF, "/etc/ssl/conf.d/site.cnf", false},
 		{catalog.ToolX509File, "/etc/ssl/private/x.key", true},
 	} {
 		if got := IsEntry(tc.tool, tc.path); got != tc.want {
 			t.Errorf("IsEntry(%s, %s) = %v", tc.tool, tc.path, got)
+		}
+	}
+}
+
+func TestRound9TLSConfigDefaultEntriesUseMainFiles(t *testing.T) {
+	cases := []struct {
+		tool catalog.ToolID
+		want []string
+	}{
+		{catalog.ToolNginxConfig, []string{"/etc/nginx/nginx.conf"}},
+		{catalog.ToolApacheConfig, []string{"/etc/apache2/apache2.conf", "/etc/httpd/conf/httpd.conf"}},
+		{catalog.ToolHAProxyConfig, []string{"/etc/haproxy/haproxy.cfg"}},
+		{catalog.ToolOpenSSLCNF, []string{"/etc/ssl/openssl.cnf", catalog.ConfigRootOpenSSLBackend()}},
+	}
+	for _, tc := range cases {
+		entries, unchecked := DefaultEntries(tc.tool, Options{})
+		if strings.Join(entries, ",") != strings.Join(tc.want, ",") || len(unchecked) != 0 {
+			t.Errorf("%s default entries=%v unchecked=%v; want %v", tc.tool, entries, unchecked, tc.want)
 		}
 	}
 }

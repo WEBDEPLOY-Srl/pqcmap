@@ -20,3 +20,6 @@ Each check guide documents what is checked, the probe or parse method, why the r
 | dnssec.zone | DNSSEC zone state | dnssec-zone | none | Reports unsigned zones, inconsistent DS/DNSKEY publication, and inconclusive queries. | [Guide](dnssec.zone.md) |
 | dkim.key | DKIM public keys | dkim-record | 1, 3 | Grades supported DKIM RSA and Ed25519 public keys. | [Guide](dkim.key.md) |
 | dkim.record | DKIM record properties | dkim-record | none | Reports SHA-1 permission, revoked or testing keys, missing records, and invalid or multiple records. | [Guide](dkim.record.md) |
+| tlsconf.groups | TLS key exchange groups in server configuration | nginx-config, apache-config, haproxy-config, openssl-cnf | 1, 2, 5 | Grades host-side TLS policy and finite-field DH settings. | [Guide](tlsconf.groups.md) |
+| tlsconf.protocols | TLS protocol versions in server configuration | nginx-config, apache-config, haproxy-config, openssl-cnf | 1, 2, 5 | Grades host-side TLS policy and finite-field DH settings. | [Guide](tlsconf.protocols.md) |
+| tlsconf.dhparam | Finite-field DH parameters in server configuration | nginx-config, apache-config, haproxy-config, openssl-cnf | 2 | Grades host-side TLS policy and finite-field DH settings. | [Guide](tlsconf.dhparam.md) |

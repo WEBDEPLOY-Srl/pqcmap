@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 	"github.com/WEBDEPLOY-Srl/pqcmap/discover/names"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
 	"github.com/WEBDEPLOY-Srl/pqcmap/report"
@@ -154,7 +155,7 @@ const (
 	attrTunnel   nmapAttr = "tunnel"
 )
 
-const nmapTunnelSSL = "ssl"
+const nmapTunnelSSL = string(catalog.TLSServiceTunnelSSL)
 
 // NmapPort is one open TCP port with nmap's service data as a hint only.
 type NmapPort struct {

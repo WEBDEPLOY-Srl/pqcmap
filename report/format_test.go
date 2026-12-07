@@ -50,7 +50,7 @@ func TestPromContainsOneActiveVerdictPerTargetAndEscapesLabels(t *testing.T) {
 
 func TestPromUsesStrictUniqueDeterministicSeriesWithTypesBeforeData(t *testing.T) {
 	r := Report{Profile: catalog.Pragmatic, GeneratedAt: time.Unix(20, 0), Targets: []Target{{
-		ID: "ssh://host:22", Tool: catalog.ToolSSH, Name: "server", Verdict: catalog.Fail,
+		ID: "ssh://host:22", Tool: catalog.ToolSSH, Name: "ssh-server", Verdict: catalog.Fail,
 		Findings: []Finding{
 			{Check: catalog.CheckSSHKEX, Reason: catalog.ReasonSSHKEXNoPQKEXOffered, Outcome: catalog.Fail, Anchor: catalog.AnchorAdvisory2},
 			{Check: catalog.CheckSSHKEX, Reason: catalog.ReasonSSHKEXNoPQKEXOffered, Outcome: catalog.Fail, Anchor: catalog.AnchorAdvisory2},
@@ -120,8 +120,8 @@ func TestPromUsesStrictUniqueDeterministicSeriesWithTypesBeforeData(t *testing.T
 		}
 	}
 	for _, fragment := range []string{
-		string(metricFinding) + `{target="ssh://host:22",tool="ssh",host="",name="server",check="ssh.kex"`,
-		string(metricTargetErrors) + `{target="ssh://host:22",tool="ssh",host="",name="server"} 1`,
+		string(metricFinding) + `{target="ssh://host:22",tool="ssh",host="",name="ssh-server",check="ssh.kex"`,
+		string(metricTargetErrors) + `{target="ssh://host:22",tool="ssh",host="",name="ssh-server"} 1`,
 	} {
 		if !strings.Contains(first.String(), fragment) {
 			t.Errorf("missing Prometheus contract fragment %q", fragment)
@@ -201,7 +201,7 @@ func TestMarkdownEscapesHostileFindingText(t *testing.T) {
 	host := "mail|<tag>"
 	banner := "SSH-2.0-OpenSSH_10.6|`<tag>[a]*_\x1b[31m"
 	r := Report{GeneratedAt: time.Unix(10, 0), Targets: []Target{{
-		ID: "ssh://host:22", Tool: catalog.ToolSSH, Name: "server", Host: &host, Verdict: catalog.Fail,
+		ID: "ssh://host:22", Tool: catalog.ToolSSH, Name: "ssh-server", Host: &host, Verdict: catalog.Fail,
 		Findings:     []Finding{{Check: catalog.CheckSSHVersion, Reason: catalog.ReasonSSHVersionNotOpenSSHOrHidden, Outcome: catalog.Fail, Title: "banner `x|<tag>[a]*_`", Observed: map[string]any{string(catalog.EvidenceBanner): banner}}},
 		Observations: Observations{SSH: map[string]any{string(catalog.EvidenceBanner): banner}},
 	}}}

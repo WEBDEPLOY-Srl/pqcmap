@@ -16,7 +16,11 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 )
+
+const sslPathComponent = string(catalog.TLSServiceTunnelSSL)
 
 type pathGlobWildcard string
 
@@ -164,7 +168,7 @@ func TestSymlinksLeavingRootsAreRejected(t *testing.T) {
 
 func TestLinkChainLimit(t *testing.T) {
 	base := fixture(t)
-	root := filepath.Join(base, "etc", "ssl")
+	root := filepath.Join(base, "etc", sslPathComponent)
 	writeFile(t, filepath.Join(root, "final.pem"), "end of chain", 0o644)
 	link := func(n int) string { return filepath.Join(root, fmt.Sprintf("l%d", n)) }
 	symlink(t, filepath.Join(root, "final.pem"), link(1))
@@ -186,9 +190,9 @@ func TestAllowRootAdmitsPathOutsideDefaultSet(t *testing.T) {
 	base := fixture(t)
 	writeFile(t, filepath.Join(base, "srv", "certs", "site.pem"), "srv certificate", 0o644)
 	p := filepath.Join(base, "srv", "certs", "site.pem")
-	_, reason, err := readAll(t, defaultWalker, p, []string{filepath.Join(base, "etc", "ssl")})
+	_, reason, err := readAll(t, defaultWalker, p, []string{filepath.Join(base, "etc", sslPathComponent)})
 	wantReason(t, reason, err, ReasonPathOutsideRoots)
-	got, reason, err := readAll(t, defaultWalker, p, []string{filepath.Join(base, "etc", "ssl"), filepath.Join(base, "srv")})
+	got, reason, err := readAll(t, defaultWalker, p, []string{filepath.Join(base, "etc", sslPathComponent), filepath.Join(base, "srv")})
 	if err != nil || got != "srv certificate" {
 		t.Fatalf("content=%q reason=%q err=%v", got, reason, err)
 	}
@@ -325,7 +329,7 @@ func TestSymlinkSwapAfterReadlinkNeverLeavesRoots(t *testing.T) {
 
 func TestMoveOutOfRootIsChangedDuringWalk(t *testing.T) {
 	base := fixture(t)
-	ssl := filepath.Join(base, "etc", "ssl")
+	ssl := filepath.Join(base, "etc", sslPathComponent)
 	certs := filepath.Join(ssl, "certs")
 	writeFile(t, filepath.Join(certs, "a.pem"), "moved content", 0o644)
 	if err := os.MkdirAll(filepath.Join(base, "outside"), 0o755); err != nil {
@@ -382,15 +386,15 @@ func TestLinkTargetChangeBeforeRewalkIsChangedDuringWalk(t *testing.T) {
 
 func TestSymlinkedRootAndAncestorNeedAllowRoot(t *testing.T) {
 	base := fixture(t)
-	writeFile(t, filepath.Join(base, "usr", "share", "ssl", "cert.pem"), "shared", 0o644)
-	symlink(t, filepath.Join(base, "usr", "share", "ssl"), filepath.Join(base, "etc", "ssl"))
-	p := filepath.Join(base, "etc", "ssl", "cert.pem")
-	_, reason, err := readAll(t, defaultWalker, p, []string{filepath.Join(base, "etc", "ssl")})
+	writeFile(t, filepath.Join(base, "usr", "share", sslPathComponent, "cert.pem"), "shared", 0o644)
+	symlink(t, filepath.Join(base, "usr", "share", sslPathComponent), filepath.Join(base, "etc", sslPathComponent))
+	p := filepath.Join(base, "etc", sslPathComponent, "cert.pem")
+	_, reason, err := readAll(t, defaultWalker, p, []string{filepath.Join(base, "etc", sslPathComponent)})
 	perr := wantReason(t, reason, err, ReasonSymlinkEscape)
-	if want := "pass --allow-root " + filepath.Join(base, "usr", "share", "ssl"); !strings.Contains(perr.Detail, want) {
+	if want := "pass --allow-root " + filepath.Join(base, "usr", "share", sslPathComponent); !strings.Contains(perr.Detail, want) {
 		t.Fatalf("detail=%q; want %q", perr.Detail, want)
 	}
-	got, _, err := readAll(t, defaultWalker, p, []string{filepath.Join(base, "etc", "ssl"), filepath.Join(base, "usr", "share", "ssl")})
+	got, _, err := readAll(t, defaultWalker, p, []string{filepath.Join(base, "etc", sslPathComponent), filepath.Join(base, "usr", "share", sslPathComponent)})
 	if err != nil || got != "shared" {
 		t.Fatalf("with --allow-root: content=%q err=%v", got, err)
 	}

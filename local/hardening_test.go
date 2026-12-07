@@ -34,6 +34,21 @@ func TestReadOnceBoundAndWipe(t *testing.T) {
 	}
 }
 
+func TestOutsideRootDetailAvoidsBareCurrentDirectory(t *testing.T) {
+	a := &auditor{}
+	a.note("server.crt", discover.ReasonPathOutsideRoots, nil, false)
+	if len(a.unchecked) != 1 || strings.Contains(a.unchecked[0].Detail, "pass --allow-root .") {
+		t.Fatalf("outside-root detail=%v", a.unchecked)
+	}
+	workingDirectory, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(a.unchecked[0].Detail, filepath.ToSlash(workingDirectory)) {
+		t.Fatalf("outside-root detail lacks current directory: %v", a.unchecked[0].Detail)
+	}
+}
+
 func TestJWKSRunnerValidatesItsDirectory(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "keyset")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
