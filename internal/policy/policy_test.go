@@ -517,7 +517,7 @@ func publicDomainAllowed(domain string) bool {
 			return true
 		}
 	}
-	for _, allowed := range []string{"git.webdeploy.it", "webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org"} {
+	for _, allowed := range []string{"git.webdeploy.it", "webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org", "www.sitemaps.org"} {
 		if domain == allowed {
 			return true
 		}
@@ -526,12 +526,12 @@ func publicDomainAllowed(domain string) bool {
 }
 
 func TestPublicDomainAllowlist(t *testing.T) {
-	for _, domain := range []string{"example.org", "api.example.com", "host.invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "www.apache.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org", "git.webdeploy.it", "webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org"} {
+	for _, domain := range []string{"example.org", "api.example.com", "host.invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "www.apache.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org", "git.webdeploy.it", "webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org", "www.sitemaps.org"} {
 		if !publicDomainAllowed(domain) {
 			t.Errorf("approved domain rejected: %s", domain)
 		}
 	}
-	for _, domain := range []string{"service.example." + "dev", "host.private.test", "sub." + "webdeploy.it", "host." + "webdeploy.it", "evil." + "pqcmap.org", "other." + "w3." + "org", "other." + "inwd." + "org"} {
+	for _, domain := range []string{"service.example." + "dev", "host.private.test", "sub." + "webdeploy.it", "host." + "webdeploy.it", "evil." + "pqcmap.org", "other." + "w3." + "org", "other." + "inwd." + "org", "other." + "schema." + "org", "other." + "sitemaps." + "org"} {
 		if publicDomainAllowed(domain) {
 			t.Errorf("unapproved domain accepted: %s", domain)
 		}

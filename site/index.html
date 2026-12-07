@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pqcmap</title>
-<meta name="description" content="pqcmap grades a system&#x27;s cryptography against the NSA post-quantum advisory PP-26-4956.">
+<title>pqcmap: Post-Quantum Crypto Scanner &amp; Inventory</title>
+<meta name="description" content="Open-source Go CLI for post-quantum TLS, SSH, SMTP and IMAP STARTTLS checks and service inventory; grades against NSA PP-26-4956 with a CNSA 2.0 profile.">
 <meta name="color-scheme" content="light">
 <link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/logo/favicon-16.png">
 <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="pqcmap">
-<meta property="og:description" content="pqcmap grades a system&#x27;s cryptography against the NSA post-quantum advisory PP-26-4956.">
+<meta property="og:title" content="pqcmap: Post-Quantum Crypto Scanner &amp; Inventory">
+<meta property="og:description" content="Open-source Go CLI for post-quantum TLS, SSH, SMTP and IMAP STARTTLS checks and service inventory; grades against NSA PP-26-4956 with a CNSA 2.0 profile.">
 <link rel="canonical" href="https://pqcmap.org/">
 <meta property="og:url" content="https://pqcmap.org/">
 <meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
@@ -20,8 +20,36 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="pqcmap: Post-Quantum Crypto Scanner &amp; Inventory">
+<meta name="twitter:description" content="Open-source Go CLI for post-quantum TLS, SSH, SMTP and IMAP STARTTLS checks and service inventory; grades against NSA PP-26-4956 with a CNSA 2.0 profile.">
+<meta name="twitter:image" content="https://pqcmap.org/assets/logo/og-image.png">
 <link rel="stylesheet" href="assets/style.css">
 <script src="/assets/analytics.js" defer></script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "Organization",
+   "@id": "https://webdeploy.it/#organization",
+   "name": "WEBDEPLOY Srl",
+   "url": "https://webdeploy.it"
+  },
+  {
+   "@type": "SoftwareSourceCode",
+   "name": "pqcmap",
+   "url": "https://pqcmap.org/",
+   "description": "Open-source Go CLI for post-quantum TLS, SSH, SMTP and IMAP STARTTLS checks and service inventory; grades against NSA PP-26-4956 with a CNSA 2.0 profile.",
+   "codeRepository": "https://github.com/WEBDEPLOY-Srl/pqcmap",
+   "programmingLanguage": "Go",
+   "license": "https://www.apache.org/licenses/LICENSE-2.0",
+   "creator": {
+    "@id": "https://webdeploy.it/#organization"
+   }
+  }
+ ]
+}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
@@ -48,7 +76,7 @@
 <p class="status"><strong>Status:</strong> pre-release. No packaged release exists yet; the first public release is planned as 0.2.0.</p>
 </nav>
 <main id="main">
-<h1>pqcmap</h1>
+<h1>Post-Quantum Cryptography Scanner &amp; Inventory</h1>
 <p><strong>pqcmap</strong> is an open-source command-line tool, written in Go with the standard library only, that
 grades a system's cryptography against the post-quantum recommendations in the NSA advisory
 <strong>PP-26-4956</strong>. It has two grading profiles: <em>pragmatic</em>, which targets widely deployable
@@ -70,7 +98,7 @@ named reference), and prints per-software fix guidance with <code>pqcmap explain
 stored JSON report with <code>pqcmap render</code>. <span class="tag-now">in the current source; first release 0.2.0</span></li>
 <li>Discovers what a host listens on (<code>discover</code>), including sockets bound to localhost only, and identifies the
 protocol by a polite banner or handshake exchange, never by port number alone. <code>check</code> then grades what it found. <span class="tag-now">in the current source; first release 0.2.0</span></li>
-<li>Audits the configuration behind each service: sshd, Caddy, WireGuard, GnuPG and certificate files. <span class="tag-plan">planned for 0.2.0</span>
+<li>Audits the configuration behind each service: sshd, Caddy, WireGuard, GnuPG and certificate files and JWKS files. <span class="tag-now">in the current source; first release 0.2.0</span>
 nginx, Apache httpd, HAProxy, Postfix, Dovecot, OpenSSL and OpenVPN follow. <span class="tag-plan">planned for 0.3.0</span></li>
 <li>Reports what it could not check. <code>discover</code> and <code>check</code> reports carry an <em>unchecked</em> list and a
 <em>coverage manifest</em>: which sources were examined, which were skipped and why, and which protocols have no check yet.
@@ -155,6 +183,7 @@ Nothing is downloadable yet.</dd>
 </div>
 <footer>
 <p>pqcmap is developed by <a href="https://webdeploy.it">WEBDEPLOY Srl</a></p>
+<p><a href="https://github.com/WEBDEPLOY-Srl/pqcmap">Source code on GitHub</a></p>
 <p>pqcmap is free software under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></p>
 </footer>
 </div>

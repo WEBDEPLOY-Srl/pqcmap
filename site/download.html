@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Download - pqcmap</title>
-<meta name="description" content="pqcmap has no release yet. The first public release is planned as 0.2.0.">
+<title>Download pqcmap | Post-Quantum Crypto Scanner</title>
+<meta name="description" content="pqcmap is pre-release; no package is available yet. The first public release, 0.2.0, is planned to include source and checksums.">
 <meta name="color-scheme" content="light">
 <link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/logo/favicon-16.png">
 <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Download - pqcmap">
-<meta property="og:description" content="pqcmap has no release yet. The first public release is planned as 0.2.0.">
+<meta property="og:title" content="Download pqcmap | Post-Quantum Crypto Scanner">
+<meta property="og:description" content="pqcmap is pre-release; no package is available yet. The first public release, 0.2.0, is planned to include source and checksums.">
 <link rel="canonical" href="https://pqcmap.org/download.html">
 <meta property="og:url" content="https://pqcmap.org/download.html">
 <meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
@@ -20,6 +20,9 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Download pqcmap | Post-Quantum Crypto Scanner">
+<meta name="twitter:description" content="pqcmap is pre-release; no package is available yet. The first public release, 0.2.0, is planned to include source and checksums.">
+<meta name="twitter:image" content="https://pqcmap.org/assets/logo/og-image.png">
 <link rel="stylesheet" href="assets/style.css">
 <script src="/assets/analytics.js" defer></script>
 </head>
@@ -64,8 +67,10 @@ Nothing on this page can be downloaded today.</div>
 <ul>
 <li>Go 1.27.0 or later, to build from source. pqcmap uses only the Go standard library, so there are no other
 build dependencies.</li>
-<li><code>discover</code>, <code>check</code> and the planned configuration audits are Linux-only in 0.2.0 and 0.3.0.
-<code>scan</code> works wherever Go does and opens connections only to the targets you name.</li>
+<li><code>discover</code>, <code>check</code> and <code>audit</code> are Linux-only, and so are the configuration audits
+planned for 0.3.0. On other platforms they report <code>unsupported_platform</code> and exit with status 3.
+<code>scan</code> with explicit targets works wherever Go does, and the binary builds on Windows. It opens connections
+only to the targets you name.</li>
 </ul>
 
 <h2>Build from source (planned form, not live)</h2>
@@ -91,12 +96,12 @@ source location do not exist yet, so the commands will not work today. They are 
 <tbody>
 <tr><th scope="row">Current source</th><td>Development version 0.1.1; not packaged</td>
 <td>Commands <code>scan</code>, <code>catalog</code>, <code>explain</code>, <code>version</code>, <code>discover</code> and
-<code>check</code> (including <code>--from-nmap</code>), and <code>render</code>. TLS, SSH, SMTP and IMAP STARTTLS
-checks, two profiles, text, JSON, Markdown and Prometheus reports, <code>scan --targets</code>, the unchecked list and
+<code>check</code> (including <code>--from-nmap</code>), <code>render</code> and <code>audit</code>. TLS, SSH, SMTP and
+IMAP STARTTLS checks, local configuration audits for sshd, Caddy, WireGuard, GnuPG, certificate files and JWKS files,
+two profiles, text, JSON, Markdown and Prometheus reports, <code>scan --targets</code>, the unchecked list and
 coverage manifest.</td></tr>
 <tr><th scope="row">0.2.0</th><td>Planned; first public release</td>
-<td>Everything in the current source, plus local configuration audits for sshd, Caddy, WireGuard, GnuPG and
-certificate files, CycloneDX CBOM output and a frozen JSON schema.</td></tr>
+<td>Everything in the current source, plus CycloneDX CBOM output and a frozen JSON schema.</td></tr>
 <tr><th scope="row">0.3.0</th><td>Planned</td>
 <td>More configuration audits (nginx, Apache httpd, HAProxy, Postfix, Dovecot, OpenSSL, OpenVPN), more protocols
 (POP3, LDAP, PostgreSQL and MySQL TLS, QUIC), DNSSEC and DKIM record checks, fuzzing of every parser, a maintained
@@ -109,6 +114,7 @@ catalog of sources.</td></tr>
 </div>
 <footer>
 <p>pqcmap is developed by <a href="https://webdeploy.it">WEBDEPLOY Srl</a></p>
+<p><a href="https://github.com/WEBDEPLOY-Srl/pqcmap">Source code on GitHub</a></p>
 <p>pqcmap is free software under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></p>
 </footer>
 </div>

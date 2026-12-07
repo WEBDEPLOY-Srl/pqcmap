@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Related tools - pqcmap</title>
-<meta name="description" content="How pqcmap relates to pqcscan, testssl.sh, ssh-audit and cbomkit-theia.">
+<title>Post-Quantum Scanner Tools: pqcmap &amp; Alternatives</title>
+<meta name="description" content="Compare pqcmap&#x27;s current post-quantum TLS and SSH checks with testssl.sh, ssh-audit and cbomkit-theia; see how each tool&#x27;s scope differs.">
 <meta name="color-scheme" content="light">
 <link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/logo/favicon-16.png">
 <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Related tools - pqcmap">
-<meta property="og:description" content="How pqcmap relates to pqcscan, testssl.sh, ssh-audit and cbomkit-theia.">
+<meta property="og:title" content="Post-Quantum Scanner Tools: pqcmap &amp; Alternatives">
+<meta property="og:description" content="Compare pqcmap&#x27;s current post-quantum TLS and SSH checks with testssl.sh, ssh-audit and cbomkit-theia; see how each tool&#x27;s scope differs.">
 <link rel="canonical" href="https://pqcmap.org/related.html">
 <meta property="og:url" content="https://pqcmap.org/related.html">
 <meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
@@ -20,6 +20,9 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Post-Quantum Scanner Tools: pqcmap &amp; Alternatives">
+<meta name="twitter:description" content="Compare pqcmap&#x27;s current post-quantum TLS and SSH checks with testssl.sh, ssh-audit and cbomkit-theia; see how each tool&#x27;s scope differs.">
+<meta name="twitter:image" content="https://pqcmap.org/assets/logo/og-image.png">
 <link rel="stylesheet" href="assets/style.css">
 <script src="/assets/analytics.js" defer></script>
 </head>
@@ -54,7 +57,7 @@ set out to replace them. Its job is the <strong>host-side inventory</strong>, wh
 actually uses cryptography for, including services reachable only on localhost and the configuration behind each
 service, and the <strong>advisory grading</strong>, which means grading what it finds against NSA advisory PP-26-4956
 with an anchor per grade and fix guidance per server software. Much of that host-side work is
-<span class="tag-plan">planned for 0.2.0</span>; today pqcmap grades the TLS and SSH endpoints you name.</p>
+<span class="tag-now">in the current source; first release 0.2.0</span>; no release exists yet.</p>
 <div class="note" role="note">The descriptions below come from each project's public documentation and may be out of date.
 pqcmap's authors have not benchmarked these tools. Check each project for its current features.</div>
 
@@ -92,6 +95,7 @@ could not be checked: that is what pqcmap is being built for.</li>
 </div>
 <footer>
 <p>pqcmap is developed by <a href="https://webdeploy.it">WEBDEPLOY Srl</a></p>
+<p><a href="https://github.com/WEBDEPLOY-Srl/pqcmap">Source code on GitHub</a></p>
 <p>pqcmap is free software under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></p>
 </footer>
 </div>

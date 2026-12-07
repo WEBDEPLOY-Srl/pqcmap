@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Security - pqcmap</title>
-<meta name="description" content="What pqcmap sends to a target, what it never sends, and how to report a vulnerability.">
+<title>pqcmap Security | Scanner Behavior &amp; Reporting</title>
+<meta name="description" content="Learn what pqcmap probes and sends, its read-only behavior, and how to report a vulnerability in the post-quantum scanner.">
 <meta name="color-scheme" content="light">
 <link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/logo/favicon-16.png">
 <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Security - pqcmap">
-<meta property="og:description" content="What pqcmap sends to a target, what it never sends, and how to report a vulnerability.">
+<meta property="og:title" content="pqcmap Security | Scanner Behavior &amp; Reporting">
+<meta property="og:description" content="Learn what pqcmap probes and sends, its read-only behavior, and how to report a vulnerability in the post-quantum scanner.">
 <link rel="canonical" href="https://pqcmap.org/security.html">
 <meta property="og:url" content="https://pqcmap.org/security.html">
 <meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
@@ -20,6 +20,9 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="pqcmap Security | Scanner Behavior &amp; Reporting">
+<meta name="twitter:description" content="Learn what pqcmap probes and sends, its read-only behavior, and how to report a vulnerability in the post-quantum scanner.">
+<meta name="twitter:image" content="https://pqcmap.org/assets/logo/og-image.png">
 <link rel="stylesheet" href="assets/style.css">
 <script src="/assets/analytics.js" defer></script>
 </head>
@@ -106,7 +109,8 @@ path they were not permitted to read is listed as unchecked with the reason <cod
 with <code>sudo</code>. As root they also read root-only sources and map sockets to processes. Sources that were not
 attempted in a run are recorded in the coverage manifest under <code>sourcesSkipped</code>, separately from the known
 unchecked items. A directory that cannot be listed is not enumerated, so unprivileged coverage is partial by design.</p>
-<p>The local configuration audits are <span class="tag-plan">planned for 0.2.0</span>.</p>
+<p>The local configuration audits (<code>pqcmap audit</code>) are <span class="tag-now">in the current source; first release 0.2.0</span>. They read files only and open
+no network connection.</p>
 
 <h2>Handle reports with care</h2>
 <p>A report describes the cryptographic weaknesses of the systems it covers: which classical algorithms a server still
@@ -124,6 +128,7 @@ exists.</p>
 </div>
 <footer>
 <p>pqcmap is developed by <a href="https://webdeploy.it">WEBDEPLOY Srl</a></p>
+<p><a href="https://github.com/WEBDEPLOY-Srl/pqcmap">Source code on GitHub</a></p>
 <p>pqcmap is free software under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></p>
 </footer>
 </div>

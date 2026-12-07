@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Checks - pqcmap</title>
-<meta name="description" content="The TLS and SSH checks in the current pqcmap source, and the protocols not yet covered.">
+<title>Post-Quantum TLS &amp; SSH Checks | pqcmap</title>
+<meta name="description" content="See the TLS, SSH, SMTP STARTTLS and IMAP STARTTLS checks pqcmap implements, with grading profiles based on NSA advisory PP-26-4956.">
 <meta name="color-scheme" content="light">
 <link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/logo/favicon-16.png">
 <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Checks - pqcmap">
-<meta property="og:description" content="The TLS and SSH checks in the current pqcmap source, and the protocols not yet covered.">
+<meta property="og:title" content="Post-Quantum TLS &amp; SSH Checks | pqcmap">
+<meta property="og:description" content="See the TLS, SSH, SMTP STARTTLS and IMAP STARTTLS checks pqcmap implements, with grading profiles based on NSA advisory PP-26-4956.">
 <link rel="canonical" href="https://pqcmap.org/checks.html">
 <meta property="og:url" content="https://pqcmap.org/checks.html">
 <meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
@@ -20,6 +20,9 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Post-Quantum TLS &amp; SSH Checks | pqcmap">
+<meta name="twitter:description" content="See the TLS, SSH, SMTP STARTTLS and IMAP STARTTLS checks pqcmap implements, with grading profiles based on NSA advisory PP-26-4956.">
+<meta name="twitter:image" content="https://pqcmap.org/assets/logo/og-image.png">
 <link rel="stylesheet" href="assets/style.css">
 <script src="/assets/analytics.js" defer></script>
 </head>
@@ -55,6 +58,9 @@ aspect of what the tool observed; each check can end in one of several <em>reaso
 outcome in each profile (<code>pass</code>, <code>warn</code>, <code>fail</code>, <code>info</code> or
 <code>error</code>) and an anchor naming the source of the grade. Run <code>pqcmap explain CHECK-ID</code> for the
 full text of any check.</p>
+<p>The local configuration audits (<code>pqcmap audit</code>) add the checks <code>sshd.config</code>,
+<code>ssh.kex</code>, <code>ssh.hostkeys</code>, <code>wireguard.psk</code>, <code>caddy.tls</code> and
+<code>gnupg.keys</code>, and grade certificate files and JWKS files with <code>tls.certificate</code>. <span class="tag-now">in the current source; first release 0.2.0</span> This page does not describe them yet.</p>
 <div class="note" role="note">The full per-check reference, with what it checks, how it checks it, why it matters, what to do
 per server software, every result and references, arrives with 0.2.0. This page is a summary.</div>
 
@@ -124,6 +130,7 @@ decided; plans can change.</p>
 </div>
 <footer>
 <p>pqcmap is developed by <a href="https://webdeploy.it">WEBDEPLOY Srl</a></p>
+<p><a href="https://github.com/WEBDEPLOY-Srl/pqcmap">Source code on GitHub</a></p>
 <p>pqcmap is free software under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></p>
 </footer>
 </div>

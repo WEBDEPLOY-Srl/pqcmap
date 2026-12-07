@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Documentation - pqcmap</title>
-<meta name="description" content="Usage reference for pqcmap in manual-page style.">
+<title>pqcmap CLI Documentation | Post-Quantum Crypto</title>
+<meta name="description" content="Command reference for pqcmap: scan named TLS and SSH endpoints, check SMTP and IMAP STARTTLS, use CNSA profiles, and render reports.">
 <meta name="color-scheme" content="light">
 <link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/logo/favicon-16.png">
 <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Documentation - pqcmap">
-<meta property="og:description" content="Usage reference for pqcmap in manual-page style.">
+<meta property="og:title" content="pqcmap CLI Documentation | Post-Quantum Crypto">
+<meta property="og:description" content="Command reference for pqcmap: scan named TLS and SSH endpoints, check SMTP and IMAP STARTTLS, use CNSA profiles, and render reports.">
 <link rel="canonical" href="https://pqcmap.org/docs.html">
 <meta property="og:url" content="https://pqcmap.org/docs.html">
 <meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
@@ -20,6 +20,9 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="pqcmap CLI Documentation | Post-Quantum Crypto">
+<meta name="twitter:description" content="Command reference for pqcmap: scan named TLS and SSH endpoints, check SMTP and IMAP STARTTLS, use CNSA profiles, and render reports.">
+<meta name="twitter:image" content="https://pqcmap.org/assets/logo/og-image.png">
 <link rel="stylesheet" href="assets/style.css">
 <script src="/assets/analytics.js" defer></script>
 </head>
@@ -49,8 +52,7 @@
 </nav>
 <main id="main">
 <h1>Documentation</h1>
-<p>Usage reference for the command line, in the style of a manual page. It describes the current source. The
-<code>audit</code> command planned for 0.2.0 is not documented here until it exists.</p>
+<p>Usage reference for the command line, in the style of a manual page. It describes the current source.</p>
 
 <div class="man-section">
 <h2>Name</h2>
@@ -61,6 +63,7 @@
 pqcmap scan [flags] TARGET... | --targets FILE
 pqcmap discover [flags]
 pqcmap check [flags]
+pqcmap audit TOOL [PATH] [flags]
 pqcmap render --format text|markdown|prom FILE.json
 pqcmap catalog [--json]
 pqcmap explain CHECK-ID|REASON
@@ -103,12 +106,40 @@ exchange and grades what it finds. It performs no local discovery in that mode a
 kernel allows, and list every path they could not read as unchecked, with the reason <code>root_required</code>. As root
 they also read root-only sources and map sockets to processes.</p>
 
+<h2 id="audit">Audit</h2>
+<p><code>pqcmap audit TOOL [PATH]</code> grades one local configuration, keyring or key file. It reads files only and
+opens no network connection. <code>check</code> runs the same audits on the configuration files that discovery finds.
+<code>audit</code> is Linux-only: on another platform the report carries <code>unsupported_platform</code> and the
+command exits 3.</p>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code>pqcmap audit TOOL [PATH] [--format text|json] [--out FILE] [--profile pragmatic|cnsa]
+                   [--fail-on fail|warn] [--allow-root DIR]... [--sshd-T]</code></pre>
+<p>Six audits exist:</p>
+<dl class="man">
+<dt>sshd-config</dt><dd>The key exchange and host key algorithms the OpenSSH server offers, derived from its configuration.</dd>
+<dt>wireguard-config</dt><dd>Whether every WireGuard peer has a preshared key.</dd>
+<dt>caddyfile</dt><dd>Caddy's TLS curves, minimum version and certificate key type, from a Caddyfile or Caddy JSON.</dd>
+<dt>gnupg-keyring</dt><dd>The algorithms of the keys in the effective user's own GnuPG keyring. It takes no <code>PATH</code>.</dd>
+<dt>x509-file</dt><dd>The key of a certificate file, or of a private key file when no certificate exists (as root only).</dd>
+<dt>jwks-file</dt><dd>The keys of a JSON Web Key Set. It needs a <code>PATH</code>.</dd>
+</dl>
+<p>Without <code>PATH</code> an audit reads the tool's default files. A relative <code>PATH</code> is resolved against the
+working directory, and a <code>..</code> component is a usage error. Files are opened only under the tool's approved
+directories; <code>--allow-root DIR</code> adds one more (repeatable), and a directory that is group- or other-writable
+is refused with exit status 2. A file larger than 1 MiB is not read. As an ordinary user an audit reads what the kernel
+allows and lists the rest as unchecked with <code>root_required</code>; as root it also reads root-only files.
+<code>--sshd-T</code>, for <code>sshd-config</code>, reads the effective configuration from <code>/usr/sbin/sshd -T</code>
+and needs root. The only programs an audit ever runs are <code>gpg</code> (for <code>gnupg-keyring</code>) and, with
+<code>--sshd-T</code>, <code>sshd -T</code>. Private key material is never shown. The exit codes are those of
+<code>scan</code>.</p>
+
 <h2>Commands</h2>
 <dl class="man">
 <dt>scan [flags] TARGET...</dt><dd>Grade explicitly named TLS and SSH targets.</dd>
 <dt>discover [flags]</dt><dd>Inventory local sockets, names, files and packages. No grading.</dd>
 <dt>check [flags]</dt><dd>Discover local services, or read nmap XML, then grade them. Takes the grading options of
 <code>scan</code>.</dd>
+<dt>audit TOOL [PATH] [flags]</dt><dd>Grade one local configuration, keyring or key file, without any network connection. See
+<a href="#audit">Audit</a>.</dd>
 <dt>render --format text|markdown|prom FILE.json</dt><dd>Re-render a stored JSON report. It makes no network connections.
 It accepts every schema version it knows, and rejects invalid JSON and unknown versions with exit status 2.</dd>
 <dt>catalog [--json]</dt><dd>List the tools and checks. With <code>--json</code>, export the catalog: every declared
@@ -174,8 +205,8 @@ software, and how to verify. Given a reason code it shows only that reason.</dd>
 </table>
 </div>
 <p>When several apply, the precedence is 2, then 4, then 1, then 3, then 0. <code>check</code> uses the exit codes of
-<code>scan</code>. An unchecked entry never changes the exit code. On a platform other than Linux, <code>discover</code> and
-<code>check</code> report one <code>unsupported_platform</code> entry and exit 3.</p>
+<code>scan</code>. An unchecked entry never changes the exit code. On a platform other than Linux, <code>discover</code>, <code>check</code> and
+<code>audit</code> report one <code>unsupported_platform</code> entry and exit 3.</p>
 
 <h2>Examples</h2>
 <p>Grade a TLS endpoint and an SSH endpoint:</p>
@@ -212,6 +243,7 @@ ssh (SSH)
 </div>
 <footer>
 <p>pqcmap is developed by <a href="https://webdeploy.it">WEBDEPLOY Srl</a></p>
+<p><a href="https://github.com/WEBDEPLOY-Srl/pqcmap">Source code on GitHub</a></p>
 <p>pqcmap is free software under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></p>
 </footer>
 </div>
