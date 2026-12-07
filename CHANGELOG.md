@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- Identify LDAPS, DNS-over-TLS and MQTT-TLS ports as TLS targets.
 - Derive supported protocols and open coverage gaps from registered tool metadata.
 - Register local audit runners from per-tool initialization files.
 - Add typed preludes and metadata-driven UDP discovery with shared socket gates.

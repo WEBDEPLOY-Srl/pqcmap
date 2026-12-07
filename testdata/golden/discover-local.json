@@ -221,30 +221,6 @@
     ],
     "protocolsNotSupported": [
       {
-        "protocol": "ldaps",
-        "ports": [
-          636
-        ],
-        "transport": "tcp",
-        "reason": "no_tool"
-      },
-      {
-        "protocol": "mqtt-tls",
-        "ports": [
-          8883
-        ],
-        "transport": "tcp",
-        "reason": "no_tool"
-      },
-      {
-        "protocol": "dns-over-tls",
-        "ports": [
-          853
-        ],
-        "transport": "tcp",
-        "reason": "no_tool"
-      },
-      {
         "protocol": "postgresql-tls",
         "ports": [
           5432

@@ -380,7 +380,7 @@ func TestCatalogIdentifiersAppearInCatalogJSON(t *testing.T) {
 			t.Errorf("reason %q absent from catalog.json", reason)
 		}
 	}
-	for _, row := range catalog.CoverageRows {
+	for _, row := range registry.Coverage {
 		key := string(row.Protocol) + "\x00" + string(row.Reason)
 		if !coverage[key] {
 			t.Errorf("coverage row %q/%q absent from catalog.json", row.Protocol, row.Reason)

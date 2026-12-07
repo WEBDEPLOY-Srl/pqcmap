@@ -198,12 +198,14 @@ func NetworkToolForPortHint(tools []Tool, port int, protocol NetworkProtocol) (T
 	return Tool{}, false
 }
 func init() {
-	Register(Tool{ID: ToolTLS, Name: "TLS", Kind: KindTLS, SupportedProtocol: SupportedTLS, Checks: []Check{tlsGroups, tlsVersions, tlsCert}, Detection: Detection{
+	Register(Tool{ID: ToolTLS, Name: "TLS", Kind: KindTLS, SupportedProtocol: SupportedTLS, Checks: []Check{tlsGroups, tlsVersions, tlsCert}, Closes: []CoverageProtocol{ProtocolLDAPS, ProtocolDNSOverTLS, ProtocolMQTTTLS}, Detection: Detection{
 		Scheme: SchemeTLS,
 		Ports: []PortHint{
 			{Port: 443, Proto: NetworkTCP, Hint: "https"}, {Port: 465, Proto: NetworkTCP, Hint: "smtps"},
 			{Port: 993, Proto: NetworkTCP, Hint: "imaps"}, {Port: 995, Proto: NetworkTCP, Hint: "pop3s"},
 			{Port: 8443, Proto: NetworkTCP, Hint: "https-alt"},
+			{Port: 636, Proto: NetworkTCP, Hint: string(ProtocolLDAPS)}, {Port: 853, Proto: NetworkTCP, Hint: string(ProtocolDNSOverTLS)},
+			{Port: 8883, Proto: NetworkTCP, Hint: string(ProtocolMQTTTLS)},
 		},
 		TLS:      true,
 		STARTTLS: UpgradeNone,

@@ -30,6 +30,21 @@
             "port": 8443,
             "proto": "tcp",
             "hint": "https-alt"
+          },
+          {
+            "port": 636,
+            "proto": "tcp",
+            "hint": "ldaps"
+          },
+          {
+            "port": 853,
+            "proto": "tcp",
+            "hint": "dns-over-tls"
+          },
+          {
+            "port": 8883,
+            "proto": "tcp",
+            "hint": "mqtt-tls"
           }
         ],
         "banners": null,
@@ -445,6 +460,11 @@
             }
           ]
         }
+      ],
+      "closes": [
+        "ldaps",
+        "dns-over-tls",
+        "mqtt-tls"
       ]
     },
     {
@@ -3024,30 +3044,6 @@
     }
   ],
   "coverage": [
-    {
-      "protocol": "ldaps",
-      "ports": [
-        636
-      ],
-      "transport": "tcp",
-      "reason": "no_tool"
-    },
-    {
-      "protocol": "mqtt-tls",
-      "ports": [
-        8883
-      ],
-      "transport": "tcp",
-      "reason": "no_tool"
-    },
-    {
-      "protocol": "dns-over-tls",
-      "ports": [
-        853
-      ],
-      "transport": "tcp",
-      "reason": "no_tool"
-    },
     {
       "protocol": "postgresql-tls",
       "ports": [

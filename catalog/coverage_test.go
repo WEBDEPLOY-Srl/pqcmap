@@ -25,8 +25,19 @@ func TestDerivedCoverageMatchesCurrentStaticLists(t *testing.T) {
 	if got := SupportedProtocols(); !reflect.DeepEqual(got, wantProtocols) {
 		t.Fatalf("supported protocols = %v, want %v", got, wantProtocols)
 	}
-	if got := OpenGaps(); !reflect.DeepEqual(got, CoverageRows) {
-		t.Fatalf("open gaps = %#v, want current rows %#v", got, CoverageRows)
+	wantGaps := []Coverage{
+		{ProtocolPostgreSQLTLS, []int{5432}, TransportTCP, CoverageNoTool},
+		{ProtocolMySQLTLS, []int{3306}, TransportTCP, CoverageNoTool},
+		{ProtocolIPsecIKE, []int{500, 4500}, TransportUDP, CoverageNoTool},
+		{ProtocolOpenVPN, []int{1194}, TransportTCPUDP, CoverageNoTool},
+		{ProtocolQUICHTTP3, []int{443}, TransportUDP, CoverageNoTool},
+		{ProtocolPOP3STLS, []int{110}, TransportTCP, CoverageNoTool},
+		{ProtocolDNSSEC, []int{}, TransportDNS, CoveragePlanned},
+		{ProtocolDKIM, []int{}, TransportDNS, CoveragePlanned},
+		{ProtocolHAProxyConfig, []int{}, TransportFile, CoverageNoTool},
+	}
+	if got := OpenGaps(); !reflect.DeepEqual(got, wantGaps) {
+		t.Fatalf("open gaps = %#v, want current open rows %#v", got, wantGaps)
 	}
 	if !reflect.DeepEqual(Default.Coverage, OpenGaps()) {
 		t.Fatalf("registry coverage = %#v, want open gaps %#v", Default.Coverage, OpenGaps())
