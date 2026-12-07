@@ -42,3 +42,4 @@
 ./cli FuzzTXTStrings
 ./local/nginxconfig FuzzNginxConfig
 ./local/apacheconfig FuzzApacheConfig
+./local/haproxyconfig FuzzHAProxyConfig
