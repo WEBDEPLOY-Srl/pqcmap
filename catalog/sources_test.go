@@ -67,9 +67,13 @@ func TestCatalogSourcesAndGuideStayInSync(t *testing.T) {
 			t.Errorf("source %q has non-ISO date %q", id, source.Date)
 		}
 		cited := anchored[id] || sourceDocumentCites(t, id, source)
-		stream, pending := pendingCitation[id]
+		owner, pending := pendingCitation[id]
+		stream := strings.SplitN(owner, ":", 2)[0]
 		if pending && !pendingStreams[stream] {
 			t.Errorf("source %q has unknown pending citation stream %q", id, stream)
+		}
+		if pending && strings.Contains(owner, ":") && strings.TrimPrefix(owner, stream+":") == "" {
+			t.Errorf("source %q has an empty pending citation note", id)
 		}
 		if cited && pending {
 			t.Errorf("source %q is cited and still pending for stream %q", id, stream)
@@ -152,7 +156,7 @@ func TestVerifiedCNSA2AndRFC10024Metadata(t *testing.T) {
 func TestPendingCitationAssignments(t *testing.T) {
 	want := map[SourceID]string{
 		SourceRFC6376: "C", SourceRFC8301: "C", SourceRFC8463: "C",
-		SourceRFC4511: "B", SourceRFC4513: "B", SourceRFC9370: "B",
+		SourceRFC9370: "B:docs/feasibility/ikev2.md",
 		SourceRFC9000: "Q", SourceRFC9001: "Q",
 		SourceCycloneDX16: "D", SourceNISTCSOR: "D",
 	}

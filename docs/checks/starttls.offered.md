@@ -1,9 +1,9 @@
 # starttls.offered: STARTTLS availability
-Tool: imap-starttls, pop3-starttls, smtp-starttls | Advisory action: 2
+Tool: imap-starttls, ldap-starttls, pop3-starttls, smtp-starttls | Advisory action: 2
 
 ## What it checks
 
-The check records whether a mail or POP3 server offers a STARTTLS upgrade, refuses it, or gives an inconclusive response. It never sends a message or authenticates.
+The check records whether SMTP, IMAP, POP3 or LDAP accepts a StartTLS upgrade request, refuses it, or gives an inconclusive response. It never sends mail, binds, or authenticates.
 
 ## How it checks it
 
@@ -14,10 +14,21 @@ For IMAP, each session reads `* OK`, sends `a001 CAPABILITY`, reads through the 
 For POP3, each session reads a `+OK` greeting, sends `CAPA`, reads through the terminating dot, and checks for the exact `STLS` capability. When present, it sends `STLS`, requires `+OK`, and hands the same connection to TLS; every plaintext exit attempts `QUIT`. POP3 lines are limited to 512 bytes, the CAPA reply to 64 lines, and pre-TLS reads to 32 KiB. This is stricter than the phase 3 plan's 40 KiB total cap; the lower cap is reachable before the 64-line limit.
 
 SMTP and IMAP lines must end in CRLF, are limited to 1024 bytes, and each reply is limited to 64 lines. POP3 uses the stricter 512-byte line cap above. After a successful baseline, the scan uses a fresh protocol session for every TLS handshake: one baseline, eight single-group probes, and one TLS 1.2 probe, for ten sessions total. A failed prelude or baseline ends the scan early. `--timeout` (default 10 seconds) bounds each dial and session; `--min-interval` (default 250 ms) spaces sessions to one host. Every received line is sanitized before recording. No `MAIL FROM`, `AUTH`, `LOGIN`, `SELECT`, mail body, or local file is sent or read.
+For LDAP, the probe sends one 31-byte `ExtendedRequest` with message ID 1 and the StartTLS OID `1.3.6.1.4.1.1466.20037`, then reads one bounded `ExtendedResponse`. It sends nothing while that response is pending. Result code 0 hands the same connection to TLS; a negative result code is recorded and followed by the 7-byte `UnbindRequest`. A malformed or oversized response is inconclusive and closes without another LDAP PDU.
+
+
+### Protocol prelude limits
+
+The following caps apply before TLS starts. A POP3 or LDAP cap violation is reported as `parse_error` at `prelude`, yields `starttls.offered.inconclusive`, and emits no graded TLS row.
+
+| Tool | Limits |
+|---|---|
+| `pop3-starttls` | Each line is at most 512 bytes; `CAPA` is at most 64 lines; pre-TLS reads total at most 32 KiB. This stricter aggregate cap is reachable before the phase 3 plan's 40 KiB cap. |
+| `ldap-starttls` | One `ExtendedResponse` is at most 4096 bytes; BER lengths are definite with at most 4 length octets; TLV nesting depth is at most 4; at most 32 TLVs; `resultCode` is a non-negative integer of at most 4 bytes. |
 
 ## Why it matters
 
-Without STARTTLS, SMTP, IMAP or POP3 traffic remains plaintext on that connection. An available extension only establishes that the server accepted the upgrade request; TLS findings separately grade the resulting TLS behavior. Anchor: PP-26-4956 action 2.
+Without StartTLS, SMTP, IMAP, POP3 or LDAP traffic remains plaintext on that connection. A successful request only establishes that the server accepted the upgrade; TLS findings separately grade the resulting TLS behavior. Anchor: PP-26-4956 action 2.
 
 ## What to do
 
@@ -57,6 +68,15 @@ The listener defaults to TLS enabled with implicit TLS disabled, which offers ST
 
 Install a certificate object separately and verify the listener's effective settings.
 
+### LDAP server
+
+For OpenLDAP, configure the certificate and matching private key used by the LDAP listener, then verify that clients can use StartTLS:
+
+```text
+TLSCertificateFile /etc/ldap/tls/fullchain.pem
+TLSCertificateKeyFile /etc/ldap/tls/privkey.pem
+```
+
 ### POP3 server
 
 Enable POP3 and TLS on the POP3 listener. For Dovecot, configure a certificate and key, then confirm that `CAPA` advertises `STLS`:
@@ -73,24 +93,27 @@ ssl_server_key_file = /etc/ssl/private/dovecot.pem
 ### starttls.offered.yes
 Catalog: imap-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 Catalog: smtp-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
+Catalog: ldap-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 Catalog: pop3-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 
-The server advertised STARTTLS and accepted the protocol upgrade request. Pragmatic: pass (advisory-2); CNSA: pass (advisory-2). Action: keep STARTTLS enabled and review the related TLS findings.
+The server accepted the protocol upgrade request. LDAP's result code 0 is recorded as observed evidence. Pragmatic: pass (advisory-2); CNSA: pass (advisory-2). Action: keep StartTLS enabled and review the related TLS findings.
 
 ### starttls.offered.no
 Catalog: imap-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: smtp-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
+Catalog: ldap-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: pop3-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 
-The server completed its plaintext greeting and capability exchange without offering STARTTLS. Pragmatic: fail (advisory-2); CNSA: fail (advisory-2). Action: enable STARTTLS on the mail listener and configure its certificate.
+The server refused the upgrade or completed its plaintext capability exchange without offering it. LDAP's nonzero result code is recorded as observed evidence. Pragmatic: fail (advisory-2); CNSA: fail (advisory-2). Action: enable StartTLS on the directory or mail listener and configure its certificate.
 
 ### starttls.offered.inconclusive
 Catalog: imap-starttls pragmatic=error@none; cnsa=error@none
 Catalog: smtp-starttls pragmatic=error@none; cnsa=error@none
+Catalog: ldap-starttls pragmatic=error@none; cnsa=error@none
 Catalog: pop3-starttls pragmatic=error@none; cnsa=error@none
 
-The server did not complete the expected greeting, capability exchange, or upgrade response; this includes an IMAP `* PREAUTH` greeting and a dropped connection after STARTTLS. Pragmatic: error (no grade); CNSA: error (no grade). Action: inspect the protocol error and server logs, then repeat the scan.
+The server did not complete the expected greeting, capability exchange or upgrade response; LDAP malformed and over-cap responses are closed without grading TLS. This also includes an IMAP `* PREAUTH` greeting and a dropped connection after upgrade. Pragmatic: error (no grade); CNSA: error (no grade). Action: inspect the protocol error and server logs, then repeat the scan.
 
 ## References
 
-[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [Postfix TLS documentation source](https://github.com/vdukhovni/postfix/tree/master/README_FILES); [Dovecot source](https://github.com/dovecot/core/tree/main/doc); [Stalwart listener documentation source](https://github.com/stalwartlabs/website/tree/main/src/content/docs); [RFC 1939](https://www.rfc-editor.org/rfc/rfc1939); [RFC 2449](https://www.rfc-editor.org/rfc/rfc2449); [RFC 2595](https://www.rfc-editor.org/rfc/rfc2595); [RFC 3207](https://www.rfc-editor.org/rfc/rfc3207).
+[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [OpenLDAP 2.6 Administrator's Guide](https://www.openldap.org/doc/admin26/guide.html); [slapd-config(5)](https://man7.org/linux/man-pages/man5/slapd-config.5.html); [RFC 1939](https://www.rfc-editor.org/rfc/rfc1939); [RFC 2449](https://www.rfc-editor.org/rfc/rfc2449); [RFC 2595](https://www.rfc-editor.org/rfc/rfc2595); [RFC 3207](https://www.rfc-editor.org/rfc/rfc3207); [RFC 4511](https://www.rfc-editor.org/rfc/rfc4511); [RFC 4513](https://www.rfc-editor.org/rfc/rfc4513).

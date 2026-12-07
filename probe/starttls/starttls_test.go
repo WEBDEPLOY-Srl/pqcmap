@@ -11,6 +11,8 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
+	"fmt"
 	"io"
 	"math/big"
 	"net"
@@ -21,6 +23,7 @@ import (
 
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/ldap"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/pop3"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
 )
@@ -86,6 +89,226 @@ func TestPOP3STLSHandsSameConnectionToTLS(t *testing.T) {
 		t.Fatalf("fake POP3 server: %v", serverErr)
 	default:
 	}
+}
+
+func TestLDAPStartTLSSendsExactRequestAndNothingWhilePending(t *testing.T) {
+	listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	requests := make(chan []byte, 10)
+	serverErrors := make(chan error, 10)
+	config := &tls.Config{Certificates: []tls.Certificate{startTLSCertificate(t)}}
+	go func() {
+		for range 10 {
+			connection, acceptErr := listener.Accept()
+			if acceptErr != nil {
+				serverErrors <- acceptErr
+				return
+			}
+			go func(connection net.Conn) {
+				defer connection.Close()
+				_ = connection.SetDeadline(time.Now().Add(4 * time.Second))
+				request := make([]byte, len(ldap.StartTLSRequestWire))
+				if _, readErr := io.ReadFull(connection, request); readErr != nil {
+					serverErrors <- readErr
+					return
+				}
+				requests <- request
+				_ = connection.SetReadDeadline(time.Now().Add(25 * time.Millisecond))
+				var extra [1]byte
+				n, readErr := connection.Read(extra[:])
+				if n != 0 || readErr == nil {
+					serverErrors <- errors.New("client wrote while ExtendedResponse was pending")
+					return
+				}
+				if networkError, ok := readErr.(net.Error); !ok || !networkError.Timeout() {
+					serverErrors <- readErr
+					return
+				}
+				_ = connection.SetDeadline(time.Now().Add(4 * time.Second))
+				if _, writeErr := connection.Write(ldapResponse(ldap.ResultSuccess)); writeErr != nil {
+					serverErrors <- writeErr
+					return
+				}
+				_ = tls.Server(connection, config).Handshake()
+			}(connection)
+		}
+	}()
+	dial := func(ctx context.Context) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, string(catalog.NetworkTCP), listener.Addr().String())
+	}
+	got := scanWithDial(context.Background(), Options{Address: "unused", SNI: "directory.invalid", Timeout: 3 * time.Second, Dial: dial}, catalog.UpgradeLDAP, dial)
+	if got.Outcome != OfferYes || got.TLS == nil || got.TLS.Baseline.Result != tlsprobe.Accepted {
+		t.Fatalf("LDAP scan = %+v; TLS = %+v", got, got.TLS)
+	}
+	for range 10 {
+		if request := <-requests; string(request) != ldap.StartTLSRequestWire {
+			t.Fatalf("LDAP request bytes = % x, want % x", request, []byte(ldap.StartTLSRequestWire))
+		}
+	}
+	select {
+	case serverErr := <-serverErrors:
+		t.Fatalf("fake LDAP server: %v", serverErr)
+	default:
+	}
+}
+
+func TestLDAPNegativeResultSendsUnbindOnlyAfterResponse(t *testing.T) {
+	for _, result := range []ldap.ResultCode{ldap.ResultProtocolError, ldap.ResultUnwillingToPerform, 12345} {
+		t.Run(fmt.Sprint(result), func(t *testing.T) {
+			listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer listener.Close()
+			requests := make(chan []byte, 1)
+			unbinds := make(chan []byte, 1)
+			go func() {
+				connection, acceptErr := listener.Accept()
+				if acceptErr != nil {
+					return
+				}
+				defer connection.Close()
+				_ = connection.SetDeadline(time.Now().Add(2 * time.Second))
+				request := make([]byte, len(ldap.StartTLSRequestWire))
+				_, _ = io.ReadFull(connection, request)
+				requests <- request
+				_, _ = connection.Write(ldapResponse(result))
+				unbind := make([]byte, len(ldap.UnbindRequestWire))
+				_, _ = io.ReadFull(connection, unbind)
+				unbinds <- unbind
+			}()
+			dial := func(ctx context.Context) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, string(catalog.NetworkTCP), listener.Addr().String())
+			}
+			got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: 2 * time.Second, Dial: dial}, catalog.UpgradeLDAP, dial)
+			if got.Outcome != OfferNo || got.LDAPResultCode != result || got.ErrorCode != codes.CodeUnset {
+				t.Fatalf("negative LDAP result = %+v", got)
+			}
+			if request := <-requests; string(request) != ldap.StartTLSRequestWire {
+				t.Fatalf("LDAP request = % x", request)
+			}
+			if unbind := <-unbinds; string(unbind) != ldap.UnbindRequestWire {
+				t.Fatalf("LDAP UnbindRequest = % x", unbind)
+			}
+		})
+	}
+}
+
+func TestLDAPOverCapResponseClosesWithoutUnbindOrTLS(t *testing.T) {
+	deep := []byte{0x04, 0}
+	for range 50 {
+		deep = ldapTestTLV(0xa0, deep)
+	}
+	var manyTLVs []byte
+	for range ldap.MaxTLVs {
+		manyTLVs = append(manyTLVs, 0x04, 0)
+	}
+	for _, test := range []struct {
+		name     string
+		response []byte
+	}{
+		{name: "4097 bytes", response: []byte{0x30, 0x82, 0x0f, 0xfd}},
+		{name: "0xffffffff length", response: []byte{0x30, 0x84, 0xff, 0xff, 0xff, 0xff}},
+		{name: "five length octets", response: []byte{0x30, 0x85, 0, 0, 0, 0, 1}},
+		{name: "indefinite length", response: []byte{0x30, 0x80}},
+		{name: "depth 50", response: ldapResponseWithExtra([]byte{0}, deep)},
+		{name: "over 32 TLVs", response: ldapResponseWithExtra([]byte{0}, manyTLVs)},
+		{name: "five-byte resultCode", response: ldapResponseWithExtra([]byte{0, 0, 0, 0, 53}, nil)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			type serverRead struct {
+				request []byte
+				n       int
+				err     error
+			}
+			listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer listener.Close()
+			serverResult := make(chan serverRead, 1)
+			go func() {
+				connection, acceptErr := listener.Accept()
+				if acceptErr != nil {
+					serverResult <- serverRead{err: acceptErr}
+					return
+				}
+				defer connection.Close()
+				_ = connection.SetDeadline(time.Now().Add(2 * time.Second))
+				request := make([]byte, len(ldap.StartTLSRequestWire))
+				if _, err := io.ReadFull(connection, request); err != nil {
+					serverResult <- serverRead{err: err}
+					return
+				}
+				if _, err := connection.Write(test.response); err != nil {
+					serverResult <- serverRead{request: request, err: err}
+					return
+				}
+				var extra [1]byte
+				n, err := connection.Read(extra[:])
+				serverResult <- serverRead{request: request, n: n, err: err}
+			}()
+			dial := func(ctx context.Context) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, string(catalog.NetworkTCP), listener.Addr().String())
+			}
+			got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: 2 * time.Second, Dial: dial}, catalog.UpgradeLDAP, dial)
+			if got.Outcome != OfferInconclusive || got.ErrorCode != codes.CodeParseError || got.ErrorStage != codes.StagePrelude || got.TLS != nil {
+				t.Fatalf("LDAP result = %+v", got)
+			}
+			server := <-serverResult
+			if server.err == nil && server.n != 0 {
+				t.Fatalf("fake server read %d client bytes after malformed response", server.n)
+			}
+			if server.err == nil || server.n != 0 || string(server.request) != ldap.StartTLSRequestWire {
+				t.Fatalf("fake server outcome = %+v; want exact request, no response bytes, and close", server)
+			}
+		})
+	}
+}
+
+func ldapResponse(result ldap.ResultCode) []byte {
+	value := uint32(result)
+	var encoded []byte
+	for value > 0 {
+		encoded = append([]byte{byte(value)}, encoded...)
+		value >>= 8
+	}
+	if len(encoded) == 0 {
+		encoded = []byte{0}
+	} else if encoded[0]&0x80 != 0 {
+		encoded = append([]byte{0}, encoded...)
+	}
+	return ldapResponseWithExtra(encoded, nil)
+}
+
+func ldapResponseWithExtra(resultCode, extra []byte) []byte {
+	result := ldapTestTLV(0x0a, resultCode)
+	matched := []byte{0x04, 0}
+	diagnostic := []byte{0x04, 0}
+	response := ldapTestTLV(0x78, append(append(append(result, matched...), diagnostic...), extra...))
+	return ldapTestTLV(0x30, append([]byte{0x02, 0x01, 0x01}, response...))
+}
+
+func ldapTestTLV(tag byte, value []byte) []byte {
+	encoded := []byte{tag}
+	if len(value) < 128 {
+		encoded = append(encoded, byte(len(value)))
+	} else {
+		length := len(value)
+		var suffix [4]byte
+		count := 0
+		for length > 0 {
+			suffix[len(suffix)-1-count] = byte(length)
+			length >>= 8
+			count++
+		}
+		encoded = append(encoded, byte(0x80|count))
+		encoded = append(encoded, suffix[len(suffix)-count:]...)
+	}
+	return append(encoded, value...)
 }
 
 func TestPOP3NoSTLSQuitsAndOverCapWithholdsTLS(t *testing.T) {

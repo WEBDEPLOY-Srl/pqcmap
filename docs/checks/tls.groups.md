@@ -1,5 +1,5 @@
 # tls.groups: TLS key exchange groups
-Tool: tls, imap-starttls, pop3-starttls, smtp-starttls | Advisory actions: 1, 2, 6
+Tool: tls, imap-starttls, ldap-starttls, pop3-starttls, smtp-starttls | Advisory actions: 1, 2, 6
 
 ## What it checks
 
@@ -10,6 +10,8 @@ The check classifies the group selected by a baseline handshake and whether each
 After a successful baseline, a complete target scan makes ten TLS handshakes: one baseline, one for each of eight single-group ClientHellos, and one TLS 1.2 handshake for the version check. A failed baseline ends early and suppresses membership claims. It sends no application data or ALPN. SNI uses the target name. Each dial and handshake is bounded by `--timeout` (default 10 seconds), with a default 250 ms minimum interval between sessions to one host. Remote certificate and protocol text is sanitized; observed evidence is capped at 4 KiB. No server files are read.
 
 For `pop3-starttls`, every connection reads the POP3 greeting and bounded `CAPA` reply, sends `STLS` only when advertised, and starts TLS on that same connection after `+OK`. The ten TLS handshakes use separate POP3 sessions.
+
+For `ldap-starttls`, each connection sends the StartTLS `ExtendedRequest` and reads one bounded `ExtendedResponse` before starting TLS on that connection. No bind request is sent.
 
 ## Why it matters
 
@@ -77,6 +79,14 @@ Dovecot's `ssl_curve_list` orders elliptic curves supported by its SSL library:
 ssl_curve_list = X25519MLKEM768:P-384
 ```
 
+### LDAP server
+
+For an OpenLDAP server using OpenSSL, set the elliptic-curve groups supported by its TLS backend, keeping a hybrid first and P-384 as a classical fallback:
+
+```text
+olcTLSECName: X25519MLKEM768:P-384
+```
+
 The hybrid group requires OpenSSL >= 3.5 and a Dovecot/TLS-library build that exposes it. Keep it first and retain P-384 as a classical compatibility fallback.
 
 ### Go servers
@@ -99,6 +109,7 @@ ssl_curve_list = X25519MLKEM768:P-384
 
 ### tls.groups.default_hybrid_cnsa
 Catalog: tls pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
+Catalog: ldap-starttls pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 Catalog: pop3-starttls pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 Catalog: imap-starttls pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 Catalog: smtp-starttls pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
@@ -107,8 +118,10 @@ The baseline selected SecP384r1MLKEM1024 or MLKEM1024. Pragmatic: pass (cnsa-2.0
 
 ### tls.groups.default_hybrid
 Catalog: tls pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
+Catalog: ldap-starttls pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
 Catalog: pop3-starttls pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
 Catalog note: tls/cnsa: CNSA 2.0 specifies ML-KEM-1024; the selected hybrid uses ML-KEM-768
+Catalog note: ldap-starttls/cnsa: CNSA 2.0 specifies ML-KEM-1024; the selected hybrid uses ML-KEM-768
 Catalog note: pop3-starttls/cnsa: CNSA 2.0 specifies ML-KEM-1024; the selected hybrid uses ML-KEM-768
 Catalog: imap-starttls pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
 Catalog note: imap-starttls/cnsa: CNSA 2.0 specifies ML-KEM-1024; the selected hybrid uses ML-KEM-768
@@ -119,8 +132,10 @@ The baseline selected X25519MLKEM768 or SecP256r1MLKEM768. Pragmatic: pass (vals
 
 ### tls.groups.default_classical_pq_available
 Catalog: tls pragmatic=warn@advisory-5; cnsa=fail@advisory-2
+Catalog: ldap-starttls pragmatic=warn@advisory-5; cnsa=fail@advisory-2
 Catalog: pop3-starttls pragmatic=warn@advisory-5; cnsa=fail@advisory-2
 Catalog note: tls/cnsa: PP-26-4956 action 2: enable PQC where available; server selected classical although a hybrid is accepted
+Catalog note: ldap-starttls/cnsa: PP-26-4956 action 2: enable PQC where available; server selected classical although a hybrid is accepted
 Catalog note: pop3-starttls/cnsa: PP-26-4956 action 2: enable PQC where available; server selected classical although a hybrid is accepted
 Catalog: imap-starttls pragmatic=warn@advisory-5; cnsa=fail@advisory-2
 Catalog note: imap-starttls/cnsa: PP-26-4956 action 2: enable PQC where available; server selected classical although a hybrid is accepted
@@ -131,6 +146,7 @@ A classical group was selected although a hybrid completed alone. Pragmatic: war
 
 ### tls.groups.default_classical_no_pq
 Catalog: tls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
+Catalog: ldap-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: pop3-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: imap-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: smtp-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
@@ -139,8 +155,10 @@ A classical group was selected and every hybrid membership probe was explicitly 
 
 ### tls.groups.classical_accepted_alone
 Catalog: tls pragmatic=warn@advisory-2; cnsa=fail@advisory-2
+Catalog: ldap-starttls pragmatic=warn@advisory-2; cnsa=fail@advisory-2
 Catalog: pop3-starttls pragmatic=warn@advisory-2; cnsa=fail@advisory-2
 Catalog note: tls/cnsa: PP-26-4956 action 2: remove weaker curves; X25519 and P-256 are not CNSA-approved
+Catalog note: ldap-starttls/cnsa: PP-26-4956 action 2: remove weaker curves; X25519 and P-256 are not CNSA-approved
 Catalog note: pop3-starttls/cnsa: PP-26-4956 action 2: remove weaker curves; X25519 and P-256 are not CNSA-approved
 Catalog: imap-starttls pragmatic=warn@advisory-2; cnsa=fail@advisory-2
 Catalog note: imap-starttls/cnsa: PP-26-4956 action 2: remove weaker curves; X25519 and P-256 are not CNSA-approved
@@ -151,6 +169,7 @@ X25519 or P-256 completed a single-group handshake. Pragmatic: warn (advisory-2)
 
 ### tls.groups.p384_accepted_alone
 Catalog: tls pragmatic=info@cnsa-1.0; cnsa=info@cnsa-1.0
+Catalog: ldap-starttls pragmatic=info@cnsa-1.0; cnsa=info@cnsa-1.0
 Catalog: pop3-starttls pragmatic=info@cnsa-1.0; cnsa=info@cnsa-1.0
 Catalog: imap-starttls pragmatic=info@cnsa-1.0; cnsa=info@cnsa-1.0
 Catalog: smtp-starttls pragmatic=info@cnsa-1.0; cnsa=info@cnsa-1.0
@@ -159,8 +178,10 @@ P-384 completed a single-group handshake. Pragmatic: info (cnsa-1.0); CNSA: info
 
 ### tls.groups.p521_accepted_alone
 Catalog: tls pragmatic=info@advisory-1; cnsa=warn@advisory-1
+Catalog: ldap-starttls pragmatic=info@advisory-1; cnsa=warn@advisory-1
 Catalog: pop3-starttls pragmatic=info@advisory-1; cnsa=warn@advisory-1
 Catalog note: tls/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
+Catalog note: ldap-starttls/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
 Catalog note: pop3-starttls/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
 Catalog: imap-starttls pragmatic=info@advisory-1; cnsa=warn@advisory-1
 Catalog note: imap-starttls/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
@@ -171,8 +192,10 @@ P-521 completed a single-group handshake. Pragmatic: info (advisory-1); CNSA: wa
 
 ### tls.groups.no_interim_fallback
 Catalog: tls pragmatic=info@local-policy; cnsa=warn@cnsa-1.0
+Catalog: ldap-starttls pragmatic=info@local-policy; cnsa=warn@cnsa-1.0
 Catalog: pop3-starttls pragmatic=info@local-policy; cnsa=warn@cnsa-1.0
 Catalog note: tls/cnsa: CNSA 1.0 Table II specifies P-384; P-384 and P-521 both rejected alone
+Catalog note: ldap-starttls/cnsa: CNSA 1.0 Table II specifies P-384; P-384 and P-521 both rejected alone
 Catalog note: pop3-starttls/cnsa: CNSA 1.0 Table II specifies P-384; P-384 and P-521 both rejected alone
 Catalog: imap-starttls pragmatic=info@local-policy; cnsa=warn@cnsa-1.0
 Catalog note: imap-starttls/cnsa: CNSA 1.0 Table II specifies P-384; P-384 and P-521 both rejected alone
@@ -183,6 +206,7 @@ P-384 and P-521 were both explicitly rejected alone. Pragmatic: info (local-poli
 
 ### tls.groups.pq_only
 Catalog: tls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
+Catalog: ldap-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 Catalog: pop3-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 Catalog: imap-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 Catalog: smtp-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
@@ -191,6 +215,7 @@ All four classical groups were explicitly rejected alone. Pragmatic: pass (advis
 
 ### tls.groups.inconclusive
 Catalog: tls pragmatic=error@none; cnsa=error@none
+Catalog: ldap-starttls pragmatic=error@none; cnsa=error@none
 Catalog: pop3-starttls pragmatic=error@none; cnsa=error@none
 Catalog: imap-starttls pragmatic=error@none; cnsa=error@none
 Catalog: smtp-starttls pragmatic=error@none; cnsa=error@none
@@ -199,4 +224,4 @@ At least one group probe neither completed nor received an explicit rejection. P
 
 ## References
 
-[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024); [RFC 8446](https://www.rfc-editor.org/rfc/rfc8446.html); [RFC 2595](https://www.rfc-editor.org/rfc/rfc2595); [Caddy TLS directive source](https://github.com/caddyserver/website/blob/master/src/docs/markdown/caddyfile/directives/tls.md); [nginx SSL module source](https://github.com/nginx/nginx/blob/master/src/http/modules/ngx_http_ssl_module.c); [HAProxy configuration manual](https://github.com/haproxy/haproxy/blob/master/doc/configuration.txt); [Postfix TLS documentation source](https://github.com/vdukhovni/postfix/tree/master/README_FILES); [Dovecot source](https://github.com/dovecot/core/tree/main/doc); [Stalwart TLS documentation source](https://github.com/stalwartlabs/website/tree/main/src/content/docs).
+[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [OpenLDAP 2.6 Administrator's Guide](https://www.openldap.org/doc/admin26/guide.html); [slapd-config(5)](https://man7.org/linux/man-pages/man5/slapd-config.5.html); [RFC 10024](https://www.rfc-editor.org/rfc/rfc10024); [RFC 2595](https://www.rfc-editor.org/rfc/rfc2595); [RFC 4511](https://www.rfc-editor.org/rfc/rfc4511); [RFC 4513](https://www.rfc-editor.org/rfc/rfc4513); [RFC 8446](https://www.rfc-editor.org/rfc/rfc8446.html); [Caddy TLS directive source](https://github.com/caddyserver/website/blob/master/src/docs/markdown/caddyfile/directives/tls.md); [nginx SSL module source](https://github.com/nginx/nginx/blob/master/src/http/modules/ngx_http_ssl_module.c); [HAProxy configuration manual](https://github.com/haproxy/haproxy/blob/master/doc/configuration.txt); [Postfix TLS documentation source](https://github.com/vdukhovni/postfix/tree/master/README_FILES); [Dovecot source](https://github.com/dovecot/core/tree/main/doc); [Stalwart TLS documentation source](https://github.com/stalwartlabs/website/tree/main/src/content/docs).

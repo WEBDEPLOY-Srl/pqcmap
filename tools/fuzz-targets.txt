@@ -27,3 +27,4 @@
 ./probe/starttls FuzzIMAPGreeting
 ./probe/starttls FuzzIMAPCapabilities
 ./probe/pop3 FuzzPOP3Lines
+./probe/ldap FuzzLDAPTLV

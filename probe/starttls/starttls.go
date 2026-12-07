@@ -11,6 +11,7 @@ import (
 
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/ldap"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
 )
 
@@ -32,6 +33,7 @@ type Observation struct {
 	TLS            *tlsprobe.Observation
 	ErrorCode      codes.ErrorCode
 	ErrorStage     codes.ErrorStage
+	LDAPResultCode ldap.ResultCode
 }
 
 var errNoSTARTTLS = errors.New("STARTTLS not offered")
@@ -44,6 +46,9 @@ func ScanIMAP(ctx context.Context, options Options) Observation {
 }
 func ScanPOP3(ctx context.Context, options Options) Observation {
 	return scan(ctx, options, catalog.UpgradePOP3)
+}
+func ScanLDAP(ctx context.Context, options Options) Observation {
+	return scan(ctx, options, catalog.UpgradeLDAP)
 }
 
 func scan(ctx context.Context, options Options, protocol catalog.UpgradeProtocol) Observation {
@@ -85,6 +90,7 @@ func scanWithDial(ctx context.Context, options Options, protocol catalog.Upgrade
 			out.Greeting = outcome.greeting
 			out.EHLOExtensions = outcome.extensions
 			out.Capabilities = outcome.capabilities
+			out.LDAPResultCode = outcome.ldapResultCode
 			if outcome.offered {
 				out.Outcome = OfferYes
 				out.Offered = true
@@ -157,10 +163,11 @@ func classifyPreludeError(err error) codes.ErrorCode {
 }
 
 type preludeOutcome struct {
-	greeting     string
-	extensions   []string
-	capabilities []string
-	offered      bool
+	greeting       string
+	extensions     []string
+	capabilities   []string
+	offered        bool
+	ldapResultCode ldap.ResultCode
 }
 
 func upgradePrelude(connection net.Conn, protocol catalog.UpgradeProtocol) (preludeOutcome, error) {
@@ -171,6 +178,8 @@ func upgradePrelude(connection net.Conn, protocol catalog.UpgradeProtocol) (prel
 		return imapPrelude(connection)
 	case catalog.UpgradePOP3:
 		return pop3Prelude(connection)
+	case catalog.UpgradeLDAP:
+		return ldapPrelude(connection)
 	default:
 		return preludeOutcome{}, errors.New("unsupported STARTTLS protocol")
 	}

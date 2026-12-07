@@ -13,6 +13,7 @@ const (
 	ToolSMTPSTARTTLS    ToolID = "smtp-starttls"
 	ToolIMAPSTARTTLS    ToolID = "imap-starttls"
 	ToolPOP3STARTTLS    ToolID = "pop3-starttls"
+	ToolLDAPSTARTTLS    ToolID = "ldap-starttls"
 	ToolSSHDConfig      ToolID = "sshd-config"
 	ToolWireGuardConfig ToolID = "wireguard-config"
 	ToolCaddyfile       ToolID = "caddyfile"
@@ -27,6 +28,7 @@ const (
 	SupportedSMTPSTARTTLS SupportedProtocol = "smtp-starttls"
 	SupportedIMAPSTARTTLS SupportedProtocol = "imap-starttls"
 	SupportedPOP3STARTTLS SupportedProtocol = "pop3-starttls"
+	SupportedLDAPSTARTTLS SupportedProtocol = "ldap-starttls"
 )
 
 const (
@@ -112,7 +114,7 @@ const (
 
 // ToolIDs is the canonical tool order; the network-tool subsequence orders
 // the derived supported-protocol list.
-var ToolIDs = []ToolID{ToolTLS, ToolSSH, ToolSMTPSTARTTLS, ToolIMAPSTARTTLS, ToolPOP3STARTTLS, ToolSSHDConfig, ToolWireGuardConfig, ToolCaddyfile, ToolGnuPGKeyring, ToolX509File, ToolJWKSFile}
+var ToolIDs = []ToolID{ToolTLS, ToolSSH, ToolSMTPSTARTTLS, ToolIMAPSTARTTLS, ToolPOP3STARTTLS, ToolLDAPSTARTTLS, ToolSSHDConfig, ToolWireGuardConfig, ToolCaddyfile, ToolGnuPGKeyring, ToolX509File, ToolJWKSFile}
 
 var CheckIDs = []CheckID{CheckSSHHostkeys, CheckSSHKEX, CheckSSHVersion, CheckTLSCertificate, CheckTLSGroups, CheckTLSVersions, CheckSTARTTLSOffered}
 
@@ -191,6 +193,7 @@ const (
 	EvidenceSHA256                  EvidenceKey = "sha256"
 	EvidenceSignatureAlgorithm      EvidenceKey = "signatureAlgorithm"
 	EvidenceSTARTTLSOffered         EvidenceKey = "starttlsOffered"
+	EvidenceLDAPResultCode          EvidenceKey = "ldapResultCode"
 	EvidenceTLS12                   EvidenceKey = "tls12"
 	EvidenceTruncated               EvidenceKey = "truncated"
 	EvidenceVerifiedWithSystemRoots EvidenceKey = "verifiedWithSystemRoots"
@@ -204,6 +207,7 @@ const (
 	SchemeSMTP        Scheme = "smtp"
 	SchemeIMAP        Scheme = "imap"
 	SchemePOP3        Scheme = "pop3"
+	SchemeLDAP        Scheme = "ldap"
 )
 
 func AuditScheme(tool ToolID) Scheme { return Scheme(string(SchemeAuditPrefix) + string(tool)) }
@@ -219,6 +223,8 @@ func ToolIDForScheme(scheme Scheme) ToolID {
 		return ToolIMAPSTARTTLS
 	case SchemePOP3:
 		return ToolPOP3STARTTLS
+	case SchemeLDAP:
+		return ToolLDAPSTARTTLS
 	}
 	if strings.HasPrefix(string(scheme), string(SchemeAuditPrefix)) {
 		tool, _ := ParseToolID(strings.TrimPrefix(string(scheme), string(SchemeAuditPrefix)))
@@ -229,7 +235,7 @@ func ToolIDForScheme(scheme Scheme) ToolID {
 }
 func ParseScheme(raw string) (Scheme, error) {
 	switch Scheme(raw) {
-	case SchemeUnset, SchemeTLS, SchemeSSH, SchemeSMTP, SchemeIMAP, SchemePOP3:
+	case SchemeUnset, SchemeTLS, SchemeSSH, SchemeSMTP, SchemeIMAP, SchemePOP3, SchemeLDAP:
 		return Scheme(raw), nil
 	}
 	if strings.HasPrefix(raw, string(SchemeAuditPrefix)) {
@@ -277,12 +283,13 @@ const (
 	UpgradeSMTP UpgradeProtocol = "smtp"
 	UpgradeIMAP UpgradeProtocol = "imap"
 	UpgradePOP3 UpgradeProtocol = "pop3"
+	UpgradeLDAP UpgradeProtocol = "ldap"
 )
 
 func ParseUpgradeProtocol(raw string) (UpgradeProtocol, error) {
 	v := UpgradeProtocol(raw)
 	switch v {
-	case UpgradeNone, UpgradeSMTP, UpgradeIMAP, UpgradePOP3:
+	case UpgradeNone, UpgradeSMTP, UpgradeIMAP, UpgradePOP3, UpgradeLDAP:
 		return v, nil
 	}
 	return "", fmt.Errorf("unknown STARTTLS protocol %q", raw)

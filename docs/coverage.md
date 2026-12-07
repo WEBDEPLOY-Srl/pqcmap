@@ -42,7 +42,7 @@ Every `discover` and `check` report carries a `coverage` object that states what
 
 ## `protocolsSupported`
 
-The protocols with a registered tool in this build: `tls`, `ssh`, `smtp-starttls`, `imap-starttls` and `pop3-starttls`. LDAPS, DNS-over-TLS and MQTT-TLS dedicated ports are graded by `tls` regardless of their application protocol.
+The protocols with a registered tool in this build: `tls`, `ssh`, `smtp-starttls`, `imap-starttls`, `pop3-starttls` and `ldap-starttls`. LDAPS, DNS-over-TLS and MQTT-TLS dedicated ports are graded by `tls` regardless of their application protocol.
 
 ## `protocolsNotSupported`
 

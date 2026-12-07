@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 
 - Identify LDAPS, DNS-over-TLS and MQTT-TLS ports as TLS targets.
 - Add bounded POP3 STLS probing and TLS grading.
+- Add bounded LDAP StartTLS probing with result-code evidence.
 
 ### Changed
 
