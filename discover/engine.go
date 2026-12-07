@@ -340,6 +340,60 @@ func (b *targetBuilder) add(c Candidate, socket int) {
 	b.list = append(b.list, c)
 }
 
+type socketProbeGateResult struct {
+	identified report.SocketIdentified
+	reason     report.UncheckedReason
+	detail     string
+}
+
+func socketProbeGate(opt Options, socket RawSocket, assigned map[netip.Addr]bool, addrsKnown bool) *socketProbeGateResult {
+	switch {
+	case socket.Port == CaddyAdminPort:
+		return &socketProbeGateResult{report.IdentifiedExcluded, report.UncheckedNoTool, CaddyAdminDetail}
+	case opt.skipped(socket.Port):
+		return &socketProbeGateResult{report.IdentifiedSkipped, report.UncheckedNoTool, "on the skip list; pass --sniff-all to probe"}
+	case socket.NetNS != string(NetNSHost):
+		return &socketProbeGateResult{report.IdentifiedUnknown, report.UncheckedUnreachable, "bound in network namespace " + socket.NetNS + "; not probed from the host namespace"}
+	case socket.Addr.Unmap().IsLinkLocalUnicast():
+		return &socketProbeGateResult{report.IdentifiedUnknown, report.UncheckedUnreachable, "link-local address; not probed"}
+	case !localBind(socket.Addr, assigned) && !addrsKnown:
+		return &socketProbeGateResult{report.IdentifiedUnknown, report.UncheckedUnreachable, "interface addresses unavailable; not probed"}
+	case !localBind(socket.Addr, assigned):
+		return &socketProbeGateResult{report.IdentifiedUnknown, report.UncheckedUnreachable, "bound address is not assigned to this host; not probed"}
+	default:
+		return nil
+	}
+}
+
+func appendSocketProbeGate(perSocket [][]report.Unchecked, index int, subject string, gate *socketProbeGateResult) {
+	if gate != nil {
+		perSocket[index] = append(perSocket[index], NewUnchecked(report.UncheckedKindSocket, subject, gate.reason, gate.detail))
+	}
+}
+
+func registeredUDPTool(opt Options, port int) (catalog.Tool, bool) {
+	tool, ok := catalog.NetworkToolForPortHint(opt.Tools, port, catalog.NetworkUDP)
+	if !ok || !opt.Schemes[tool.Detection.Scheme] {
+		return catalog.Tool{}, false
+	}
+	return tool, true
+}
+
+func addUDPToolCandidate(tb *targetBuilder, opt Options, socket RawSocket, inventory *report.Socket, host *string, index int) bool {
+	tool, ok := registeredUDPTool(opt, socket.Port)
+	if !ok {
+		return false
+	}
+	scheme := tool.Detection.Scheme
+	name := localKeyHost(opt.Hostname)
+	inventory.Identified = report.IdentifiedUnknown
+	tb.add(Candidate{
+		ID: TargetID(scheme, name, socket.Port), Scheme: scheme,
+		Dial: DialAddress(socket.Addr, socket.Port), Source: report.TargetSourceDiscovery, Host: host,
+	}, index)
+	return true
+}
+
 // capTargets keeps the first max candidates and reports the rest.
 func (b *targetBuilder) capTargets(max int, log *runLog) []Candidate {
 	if len(b.list) <= max {
@@ -476,40 +530,45 @@ func Local(ctx context.Context, opt Options) Result {
 			sock.Process = &n
 		}
 		subject := SocketSubject(s.Proto, s.Addr, s.Port)
-		otherNS := s.NetNS != string(NetNSHost)
 		switch {
 		case s.Proto == report.SocketUDP:
-			sock.Identified = report.IdentifiedSkipped
-			hint := ""
-			if sock.Hint != nil {
-				hint = *sock.Hint
+			gate := socketProbeGate(opt, s, assigned, addrsKnown)
+			if gate != nil && gate.identified == report.IdentifiedExcluded {
+				sock.Identified = gate.identified
+				appendSocketProbeGate(perSocket, i, subject, gate)
+				break
 			}
-			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindUDP, subject, report.UncheckedUDPNotProbeable, hint))
-		case s.Port == CaddyAdminPort:
-			sock.Identified = report.IdentifiedExcluded
-			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, CaddyAdminDetail))
-		case opt.skipped(s.Port):
-			sock.Identified = report.IdentifiedSkipped
-			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, "on the skip list; pass --sniff-all to probe"))
-		case otherNS:
-			// Unpublished container ports are never dialled from the host namespace;
-			// published ones are probed through their host-namespace listener.
-			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedUnreachable, "bound in network namespace "+s.NetNS+"; not probed from the host namespace"))
-		case s.Addr.Unmap().IsLinkLocalUnicast():
-			// A link-local address needs an interface zone to be dialled and
-			// may reach a neighbour instead of this host.
-			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedUnreachable, "link-local address; not probed"))
-		case !localBind(s.Addr, assigned) && !addrsKnown:
-			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedUnreachable, "interface addresses unavailable; not probed"))
-		case !localBind(s.Addr, assigned):
-			perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedUnreachable, "bound address is not assigned to this host; not probed"))
+			if _, ok := registeredUDPTool(opt, s.Port); !ok {
+				sock.Identified = report.IdentifiedSkipped
+				hint := ""
+				if sock.Hint != nil {
+					hint = *sock.Hint
+				}
+				perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindUDP, subject, report.UncheckedUDPNotProbeable, hint))
+				break
+			}
+			if gate != nil {
+				sock.Identified = gate.identified
+				appendSocketProbeGate(perSocket, i, subject, gate)
+				break
+			}
+			addUDPToolCandidate(tb, opt, s, &sock, hostLabel, i)
 		case opt.Sniffer == nil:
-		default:
-			sni := ""
-			if list := ns.byPort[s.Port]; len(list) > 0 {
-				sni = list[0].Name
+			if gate := socketProbeGate(opt, s, assigned, addrsKnown); gate != nil {
+				sock.Identified = gate.identified
+				appendSocketProbeGate(perSocket, i, subject, gate)
 			}
-			jobs = append(jobs, sniffJob{idx: i, dial: DialAddress(s.Addr, s.Port), sni: sni, s: opt.Sniffer})
+		default:
+			if gate := socketProbeGate(opt, s, assigned, addrsKnown); gate != nil {
+				sock.Identified = gate.identified
+				appendSocketProbeGate(perSocket, i, subject, gate)
+			} else {
+				sni := ""
+				if list := ns.byPort[s.Port]; len(list) > 0 {
+					sni = list[0].Name
+				}
+				jobs = append(jobs, sniffJob{idx: i, dial: DialAddress(s.Addr, s.Port), sni: sni, s: opt.Sniffer})
+			}
 		}
 		invSockets[i] = sock
 	}

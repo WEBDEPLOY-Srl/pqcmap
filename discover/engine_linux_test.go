@@ -291,12 +291,14 @@ func TestLocalDiscoveryNonRoot(t *testing.T) {
 
 func TestLocalSniffAllNeverLiftsCaddyAdmin(t *testing.T) {
 	d := &redirectDialer{route: func(string) string { return "" }}
+	udpAdmin := loopback(2019)
+	udpAdmin.Proto = report.SocketUDP
 	opt := Options{
 		Privilege:  fakePrivilege{euid: 1000},
 		LocalAddrs: noLocalAddrs,
 		Files:      &prefixAccess{base: fixture(t)},
 		Sockets: func(string) ([]RawSocket, []report.Unchecked, error) {
-			return []RawSocket{loopback(2019), loopback(5432)}, nil, nil
+			return []RawSocket{loopback(2019), udpAdmin, loopback(5432)}, nil, nil
 		},
 		Sniffer:  &Sniffer{Dialer: d, Clock: &fakeClock{}, Wait: testWait},
 		SniffAll: true,
@@ -308,6 +310,11 @@ func TestLocalSniffAllNeverLiftsCaddyAdmin(t *testing.T) {
 	}
 	if len(res.Candidates) != 0 {
 		t.Fatalf("candidates %v", res.Candidates)
+	}
+	for _, socket := range res.Inventory.Sockets {
+		if socket.Proto == report.SocketUDP && socket.Port == CaddyAdminPort && socket.Identified != report.IdentifiedExcluded {
+			t.Fatalf("UDP Caddy admin identification = %s", socket.Identified)
+		}
 	}
 }
 
