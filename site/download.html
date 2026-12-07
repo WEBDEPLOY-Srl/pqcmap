@@ -41,6 +41,7 @@
 <li><a href="download.html" aria-current="page">Download</a></li>
 <li><a href="docs.html">Documentation</a></li>
 <li><a href="checks.html">Checks</a></li>
+<li><a href="roadmap.html">Roadmap</a></li>
 </ul>
 <h2>Project</h2>
 <ul>
@@ -72,7 +73,7 @@
 <li>Go 1.27.0 or later, to build from source. pqcmap uses only the Go standard library, so there are no other
 build dependencies.</li>
 <li><code>discover</code>, <code>check</code> and <code>audit</code> are Linux-only, and so are the configuration audits
-planned for 0.3.0. On other platforms they report <code>unsupported_platform</code> and exit with status 3.
+<a href="roadmap.html#v0.3.0">planned for 0.3.0</a>. On other platforms they report <code>unsupported_platform</code> and exit with status 3.
 <code>scan</code> with explicit targets works wherever Go does, and the binary builds on Windows. It opens connections
 only to the targets you name.</li>
 </ul>
@@ -87,25 +88,7 @@ only to the targets you name.</li>
 <pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> go install github.com/WEBDEPLOY-Srl/pqcmap/cmd/pqcmap@v0.2.0</code></pre>
 
 <h2>Status by release</h2>
-<div class="tablewrap" tabindex="0" role="region" aria-labelledby="cap1">
-<table>
-<caption id="cap1">What exists and what is planned</caption>
-<thead><tr><th scope="col">Release</th><th scope="col">Status</th><th scope="col">Contents</th></tr></thead>
-<tbody>
-<tr><th scope="row">0.2.0</th><td>Released 2026-12-07</td>
-<td>Commands <code>scan</code>, <code>catalog</code>, <code>explain</code>, <code>version</code>, <code>discover</code> and
-<code>check</code> (including <code>--from-nmap</code>), <code>render</code> and <code>audit</code>. TLS, SSH, SMTP and
-IMAP STARTTLS checks, local configuration audits for sshd, Caddy, WireGuard, GnuPG, certificate files and JWKS files,
-two profiles, text, JSON, Markdown, Prometheus and CycloneDX 1.6 CBOM reports, <code>scan --targets</code>, the
-unchecked list and coverage manifest, and report schema version 1.</td></tr>
-<tr><th scope="row">0.3.0</th><td>Planned</td>
-<td>More configuration audits (nginx, Apache httpd, HAProxy, Postfix, Dovecot, OpenSSL, OpenVPN), more protocols
-(POP3, LDAP, PostgreSQL and MySQL TLS, QUIC), DNSSEC and DKIM record checks, fuzzing of every parser, a maintained
-catalog of sources.</td></tr>
-</tbody>
-</table>
-</div>
-<p>Plans are intentions, not promises. An item moves out of "planned" only when it is in a release.</p>
+<p>What exists today and what is planned for later releases is on the <a href="roadmap.html">Roadmap</a>.</p>
 </main>
 </div>
 <footer>

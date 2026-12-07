@@ -67,6 +67,7 @@
 <li><a href="download.html">Download</a></li>
 <li><a href="docs.html">Documentation</a></li>
 <li><a href="checks.html">Checks</a></li>
+<li><a href="roadmap.html">Roadmap</a></li>
 </ul>
 <h2>Project</h2>
 <ul>
@@ -83,7 +84,7 @@ grades a system's cryptography against the post-quantum recommendations in the N
 <strong>PP-26-4956</strong>. It has two grading profiles: <em>pragmatic</em>, which targets widely deployable
 post-quantum hybrids, and <em>cnsa</em>, which grades against CNSA 2.0 and the CNSA 1.0 interim path.</p>
 
-<div class="note" role="note"><strong>Release 0.2.0.</strong> pqcmap 0.2.0 was released on 2026-12-07; see <a href="download.html">Download</a>. Each item below is marked <span class="tag-now">in 0.2.0</span> or with the release in which it is planned. Plans can change.</div>
+<div class="note" role="note"><strong>Release 0.2.0.</strong> pqcmap 0.2.0 was released on 2026-12-07; see <a href="download.html">Download</a>. Each item below is marked <span class="tag-now">in 0.2.0</span> or with the release in which it is planned; see the <a href="roadmap.html">Roadmap</a>. Plans can change.</div>
 
 <h2>What pqcmap does</h2>
 <ul>
@@ -99,7 +100,7 @@ stored JSON report with <code>pqcmap render</code>. <span class="tag-now">in 0.2
 <li>Discovers what a host listens on (<code>discover</code>), including sockets bound to localhost only, and identifies the
 protocol by a polite banner or handshake exchange, never by port number alone. <code>check</code> then grades what it found. <span class="tag-now">in 0.2.0</span></li>
 <li>Audits the configuration behind each service: sshd, Caddy, WireGuard, GnuPG and certificate files and JWKS files. <span class="tag-now">in 0.2.0</span>
-nginx, Apache httpd, HAProxy, Postfix, Dovecot, OpenSSL and OpenVPN follow. <span class="tag-plan">planned for 0.3.0</span></li>
+nginx, Apache httpd, HAProxy, Postfix, Dovecot, OpenSSL and OpenVPN follow. <span class="tag-plan"><a href="roadmap.html#v0.3.0">planned for 0.3.0</a></span></li>
 <li>Reports what it could not check. <code>discover</code> and <code>check</code> reports carry an <em>unchecked</em> list and a
 <em>coverage manifest</em>: which sources were examined, which were skipped and why, and which protocols have no check yet.
 <code>scan</code> reports have no such manifest. <span class="tag-now">in 0.2.0</span></li>

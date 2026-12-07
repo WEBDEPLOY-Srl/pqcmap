@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pqcmap Roadmap: Planned Post-Quantum Checks</title>
+<meta name="description" content="See what is planned for pqcmap 0.3.0 and what is only being studied. Plans are intentions, not promises.">
+<meta name="color-scheme" content="light">
+<link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/logo/favicon-16.png">
+<link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="pqcmap Roadmap: Planned Post-Quantum Checks">
+<meta property="og:description" content="See what is planned for pqcmap 0.3.0 and what is only being studied. Plans are intentions, not promises.">
+<link rel="canonical" href="https://pqcmap.org/roadmap.html">
+<meta property="og:url" content="https://pqcmap.org/roadmap.html">
+<meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="pqcmap Roadmap: Planned Post-Quantum Checks">
+<meta name="twitter:description" content="See what is planned for pqcmap 0.3.0 and what is only being studied. Plans are intentions, not promises.">
+<meta name="twitter:image" content="https://pqcmap.org/assets/logo/og-image.png">
+<link rel="stylesheet" href="assets/style.css">
+<script src="/assets/analytics.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<div id="wrap">
+<header id="top">
+<a href="index.html"><img src="assets/logo/pqcmap-logo.png" width="515" height="120" alt="pqcmap logo: an engraving of a tardigrade"></a>
+<p class="tag">Find what a host protects with cryptography, and grade it against the NSA post-quantum advisory.</p>
+</header>
+<div id="cols">
+<nav id="side" aria-label="Site">
+<h2>pqcmap</h2>
+<ul>
+<li><a href="index.html">Home</a></li>
+<li><a href="download.html">Download</a></li>
+<li><a href="docs.html">Documentation</a></li>
+<li><a href="checks.html">Checks</a></li>
+<li><a href="roadmap.html" aria-current="page">Roadmap</a></li>
+</ul>
+<h2>Project</h2>
+<ul>
+<li><a href="related.html">Related tools</a></li>
+<li><a href="security.html">Security</a></li>
+<li><a href="privacy.html">Privacy</a></li>
+</ul>
+<p class="status"><strong>Latest release:</strong> <a href="download.html">0.2.0</a> (2026-12-07).</p>
+</nav>
+<main id="main">
+<h1>Roadmap</h1>
+<p>This page gathers what pqcmap has released and what is planned. Plans can change.</p>
+<ul>
+<li><a href="#released">Released</a></li>
+<li><a href="#v0.3.0">0.3.0 (planned)</a></li>
+<li><a href="#studied">Studied, not planned</a></li>
+</ul>
+
+<h2 id="released">Released</h2>
+<p><span class="tag-now">in 0.2.0</span> pqcmap 0.2.0 was released on 2026-12-07 as the first public release. Source,
+checksums and install instructions are on the <a href="download.html">Download</a> page, and the release notes are on the
+<a href="https://github.com/WEBDEPLOY-Srl/pqcmap/releases/tag/v0.2.0">GitHub release page</a>.</p>
+
+<h2 id="v0.3.0">0.3.0 (planned)</h2>
+<p><span class="tag-plan">planned for 0.3.0</span></p>
+<ul>
+<li>More configuration audits: nginx, Apache httpd, HAProxy, Postfix, Dovecot, OpenSSL and OpenVPN.</li>
+<li>More protocols: POP3 with STLS, LDAPS, DNS over TLS, MQTT over TLS, PostgreSQL TLS, MySQL TLS, and QUIC and HTTP/3.
+LDAPS, DNS over TLS and MQTT over TLS are graded by the <code>tls</code> tool as TLS services on dedicated ports. MySQL
+TLS is identified passively and graded only on request.</li>
+<li>DNSSEC and DKIM record checks.</li>
+<li>Fuzzing of every parser.</li>
+<li>A maintained catalog of sources.</li>
+</ul>
+<p>The protocols above are the gaps listed on the <a href="checks.html#cap6">Checks</a> page.</p>
+
+<h2 id="studied">Studied, not planned</h2>
+<ul>
+<li>IPsec IKE (500 and 4500/udp): a feasibility study only. No check is planned yet.</li>
+</ul>
+
+<p>Plans are intentions, not promises. An item leaves the roadmap only when it ships in a release.</p>
+</main>
+</div>
+<footer>
+<p>pqcmap is developed by <a href="https://webdeploy.it">WEBDEPLOY Srl</a></p>
+<p><a href="https://github.com/WEBDEPLOY-Srl/pqcmap">Source code on GitHub</a></p>
+<p>pqcmap is free software under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a></p>
+</footer>
+</div>
+</body>
+</html>
