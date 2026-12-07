@@ -1,16 +1,14 @@
-# Do not enable this pipeline until every image uses an immutable SHA-256 digest.
-# TODO: Resolve and pin every image digest; none were verified locally.
 when:
   event: [push, pull_request]
 
 steps:
   toolchain:
-    image: golang:1.27.3-bookworm
+    image: golang:1.27.3-bookworm@sha256:dc0963f32053e4bc451d24d87e3892d42d01021b61f093e98eb95c0352bb84b0
     commands:
       - go version
       - test "$(go env GOVERSION)" = go1.27.3
   verify:
-    image: golang:1.27.3-bookworm
+    image: golang:1.27.3-bookworm@sha256:dc0963f32053e4bc451d24d87e3892d42d01021b61f093e98eb95c0352bb84b0
     commands:
       - go mod verify
       - test -z "$(gofmt -l .)"
@@ -21,33 +19,33 @@ steps:
       - GOOS=darwin GOARCH=arm64 go build ./...
       - GOARCH=386 go build ./...
   test:
-    image: golang:1.27.3-bookworm
+    image: golang:1.27.3-bookworm@sha256:dc0963f32053e4bc451d24d87e3892d42d01021b61f093e98eb95c0352bb84b0
     backend_options:
       docker:
         user: "1000:1000"
     commands:
       - GOCACHE=/tmp/pqcmap-gocache GOMODCACHE=/tmp/pqcmap-gomodcache GOTOOLCHAIN=local go test -count=1 -race ./...
   test-386-local:
-    image: golang:1.27.3-bookworm
+    image: golang:1.27.3-bookworm@sha256:dc0963f32053e4bc451d24d87e3892d42d01021b61f093e98eb95c0352bb84b0
     backend_options:
       docker:
         user: "1000:1000"
     commands:
       - GOCACHE=/tmp/pqcmap-gocache GOMODCACHE=/tmp/pqcmap-gomodcache GOTOOLCHAIN=local GOARCH=386 go test -count=1 ./local/...
   schema:
-    image: golang:1.27.3-bookworm
+    image: golang:1.27.3-bookworm@sha256:dc0963f32053e4bc451d24d87e3892d42d01021b61f093e98eb95c0352bb84b0
     commands:
       - cd tools && go test ./...
   lint:
-    image: golangci/golangci-lint:v2.15.0
+    image: golangci/golangci-lint:v2.15.0@sha256:fbfcfd12a6f8d7f1b97b3362ca80fc2a244d46863148c73cb88e7793af96c481
     commands:
       - golangci-lint run --timeout 5m
   vuln:
-    image: golang:1.27.3-bookworm
+    image: golang:1.27.3-bookworm@sha256:dc0963f32053e4bc451d24d87e3892d42d01021b61f093e98eb95c0352bb84b0
     commands:
       - go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
   pins:
-    image: golang:1.27.3-bookworm
+    image: golang:1.27.3-bookworm@sha256:dc0963f32053e4bc451d24d87e3892d42d01021b61f093e98eb95c0352bb84b0
     commands:
       - grep -q '^toolchain go1.27.3$' go.mod
       - |
