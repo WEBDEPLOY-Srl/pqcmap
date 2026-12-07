@@ -11,6 +11,7 @@ All notable changes to this project are documented here.
 - Add bounded LDAP StartTLS probing with result-code evidence.
 - Add silent PostgreSQL SSLRequest probing and TLS grading.
 - Add bounded MySQL greeting parsing and SSLRequest TLS probing.
+- Run registered protocol preludes during bounded network discovery.
 
 ### Changed
 

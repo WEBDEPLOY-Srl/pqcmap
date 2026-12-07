@@ -10,6 +10,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -20,6 +21,8 @@ import (
 	"time"
 
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/ldap"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/pgwire"
 	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
@@ -138,6 +141,12 @@ func (d *recordingDialer) dialed() []string {
 	return append([]string(nil), d.addrs...)
 }
 
+type sniffRouteDialer struct{ address string }
+
+func (d sniffRouteDialer) DialContext(ctx context.Context, network, _ string) (net.Conn, error) {
+	return (&net.Dialer{}).DialContext(ctx, network, d.address)
+}
+
 type fakeClock struct {
 	mu     sync.Mutex
 	now    time.Time
@@ -190,6 +199,110 @@ func TestSniffBannerProtocols(t *testing.T) {
 				t.Fatalf("got %+v after %d connections", got, len(d.dialed()))
 			}
 		})
+	}
+}
+
+func TestSniffUsesLDAPPreludeFromCataloguedHint(t *testing.T) {
+	requests := make(chan []byte, 1)
+	address := fakeServer(t, func(_ int, connection net.Conn) {
+		request := make([]byte, len(ldap.StartTLSRequestWire))
+		_, _ = io.ReadFull(connection, request)
+		requests <- request
+		_, _ = connection.Write([]byte{0x30, 0x0c, 0x02, 0x01, 0x01, 0x78, 0x07, 0x0a, 0x01, 0x00, 0x04, 0x00, 0x04, 0x00})
+	})
+	s, dialer := newTestSniffer()
+	got := s.SniffWithHint(context.Background(), address, "", string(catalog.SchemeLDAP))
+	if got.Identified != report.IdentifiedLDAP || got.Scheme != catalog.SchemeLDAP || got.Connections != 1 || len(dialer.dialed()) != 1 {
+		t.Fatalf("LDAP hint sniff = %+v; dials %v", got, dialer.dialed())
+	}
+	if request := <-requests; string(request) != ldap.StartTLSRequestWire {
+		t.Fatalf("LDAP request = % x", request)
+	}
+}
+
+func TestSniffWithToolsDoesNotUseUnregisteredPrelude(t *testing.T) {
+	firstConnection := make(chan error, 1)
+	cfg := &tls.Config{Certificates: []tls.Certificate{testCert(t, "directory.example")}}
+	address := fakeServer(t, func(n int, connection net.Conn) {
+		_ = connection.SetDeadline(time.Now().Add(2 * time.Second))
+		if n == 0 {
+			var firstByte [1]byte
+			_, err := connection.Read(firstByte[:])
+			firstConnection <- err
+			return
+		}
+		_ = tls.Server(connection, cfg).Handshake()
+	})
+	tools := make([]catalog.Tool, 0, len(catalog.Default.Tools)-1)
+	for _, tool := range catalog.Default.Tools {
+		if tool.ID != catalog.ToolLDAPSTARTTLS {
+			tools = append(tools, tool)
+		}
+	}
+	s, _ := newTestSniffer()
+	s.Dialer = sniffRouteDialer{address: address}
+	got := s.SniffWithTools(context.Background(), "127.0.0.1:389", "", "", tools)
+	if got.Identified != report.IdentifiedTLS || got.Connections != 2 {
+		t.Fatalf("restricted-tools sniff = %+v", got)
+	}
+	if err := <-firstConnection; !errors.Is(err, io.EOF) {
+		t.Fatalf("first connection sent bytes before banner timeout: %v", err)
+	}
+}
+
+func TestSniffBannerDoesNotOverrideIdentifiedProtocol(t *testing.T) {
+	rec := &lineRecorder{}
+	address := smtpFake(t, "220 mail.example ESMTP\r\n", "250 mail.example\r\n", rec)
+	s, _ := newTestSniffer()
+	s.Dialer = sniffRouteDialer{address: address}
+	got := s.SniffWithTools(context.Background(), "127.0.0.1:465", "", "", catalog.Default.Tools)
+	if got.Identified != report.IdentifiedSMTP || got.Scheme != catalog.SchemeUnset {
+		t.Fatalf("SMTP banner on TLS port = %+v; want SMTP with inferred scheme", got)
+	}
+}
+
+func TestSniffPostgreSQLTLSClosesCleanlyWithoutStartupMessage(t *testing.T) {
+	request := make(chan []byte, 1)
+	type serverOutcome struct {
+		handshake error
+		read      error
+		n         int
+	}
+	result := make(chan serverOutcome, 1)
+	cfg := &tls.Config{Certificates: []tls.Certificate{testCert(t, "database.example")}}
+	address := fakeServer(t, func(_ int, connection net.Conn) {
+		_ = connection.SetDeadline(time.Now().Add(3 * time.Second))
+		wire := make([]byte, len(pgwire.SSLRequestWire))
+		if _, err := io.ReadFull(connection, wire); err != nil {
+			result <- serverOutcome{handshake: err}
+			return
+		}
+		request <- wire
+		if _, err := connection.Write([]byte(string(pgwire.SSLResponseAccepted))); err != nil {
+			result <- serverOutcome{handshake: err}
+			return
+		}
+		server := tls.Server(connection, cfg)
+		if err := server.Handshake(); err != nil {
+			result <- serverOutcome{handshake: err}
+			return
+		}
+		var applicationData [1]byte
+		n, err := server.Read(applicationData[:])
+		result <- serverOutcome{read: err, n: n}
+	})
+	s, _ := newTestSniffer()
+	s.Wait = 2 * time.Second
+	s.Dialer = sniffRouteDialer{address: address}
+	got := s.SniffWithTools(context.Background(), "127.0.0.1:5432", "", "", catalog.Default.Tools)
+	if got.Identified != report.IdentifiedPostgreSQL || got.Scheme != catalog.SchemePGSQL || got.Connections != 1 {
+		t.Fatalf("PostgreSQL sniff = %+v", got)
+	}
+	if wire := <-request; string(wire) != pgwire.SSLRequestWire {
+		t.Fatalf("PostgreSQL SSLRequest = % x", wire)
+	}
+	if server := <-result; server.handshake != nil || server.read != io.EOF || server.n != 0 {
+		t.Fatalf("PostgreSQL server outcome = %+v; want clean TLS close and no StartupMessage", server)
 	}
 }
 

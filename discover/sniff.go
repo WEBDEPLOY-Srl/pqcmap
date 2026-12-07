@@ -17,8 +17,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 	"github.com/WEBDEPLOY-Srl/pqcmap/discover/names"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/ldap"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/mysql"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/pgwire"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/pop3"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
 	"github.com/WEBDEPLOY-Srl/pqcmap/report"
@@ -78,6 +82,7 @@ func (SystemClock) Sleep(ctx context.Context, d time.Duration) error {
 // sniff_inconclusive, unreachable).
 type SniffResult struct {
 	Identified   report.SocketIdentified
+	Scheme       catalog.Scheme
 	Reason       Reason
 	Detail       string
 	BannerPrefix string
@@ -152,26 +157,163 @@ var EHLOName = string(report.ScannerPQCMap) + ".invalid"
 // Sniff identifies the service at address (host:port). sni is the first
 // known name for the port, or empty.
 func (s *Sniffer) Sniff(ctx context.Context, address, sni string) SniffResult {
+	return s.SniffWithHint(ctx, address, sni, "")
+}
+
+// SniffWithHint may select a catalogued prelude only from its declared port or hint.
+func (s *Sniffer) SniffWithHint(ctx context.Context, address, sni, hint string) SniffResult {
+	return s.SniffWithTools(ctx, address, sni, hint, catalog.Default.Tools)
+}
+
+// SniffWithTools selects preludes only from the caller's registered network tools.
+func (s *Sniffer) SniffWithTools(ctx context.Context, address, sni, hint string, tools []catalog.Tool) SniffResult {
 	if isCaddyAdmin(address) {
 		return SniffResult{Identified: report.IdentifiedExcluded, Reason: ReasonNoTool, Detail: CaddyAdminDetail}
 	}
+	tool, hasTool := sniffTool(address, hint, tools)
 	res := SniffResult{}
 	conn, err := s.dial(ctx, address)
 	if err != nil {
 		return SniffResult{Identified: report.IdentifiedUnknown, Reason: ReasonUnreachable, Detail: "connection failed"}
 	}
 	res.Connections = 1
+	if hasTool && tool.Detection.Prelude != catalog.PreludeNone {
+		out := s.sniffPrelude(ctx, conn, tool)
+		_ = conn.Close()
+		out.Connections = 1
+		return out
+	}
+	if hasTool && tool.ID == catalog.ToolMySQLTLS {
+		out := s.sniffMySQL(conn, tool)
+		_ = conn.Close()
+		out.Connections = 1
+		return out
+	}
 	banner, rest := s.readBanner(conn)
 	if len(banner) > 0 {
 		out := s.classifyBanner(conn, banner, rest)
+		if hasTool && bannerToolMatches(tool, out.Identified) {
+			out.Scheme = tool.Detection.Scheme
+		}
+		if hasTool && tool.ID == catalog.ToolPOP3STARTTLS && out.Identified == report.IdentifiedPOP3 {
+			out.Reason = ReasonNone
+			out.Detail = ""
+		}
 		_ = conn.Close()
 		out.Connections = 1
 		return out
 	}
 	_ = conn.Close()
 	out := s.sniffTLS(ctx, address, sni)
-	out.Connections++
+	out.Connections += res.Connections + 1
 	return out
+}
+
+func sniffTool(address, hint string, tools []catalog.Tool) (catalog.Tool, bool) {
+	_, rawPort, err := net.SplitHostPort(address)
+	if err == nil {
+		if port, parseErr := strconv.Atoi(rawPort); parseErr == nil {
+			if tool, ok := catalog.NetworkToolForPortHint(tools, port, catalog.NetworkTCP); ok {
+				return tool, true
+			}
+		}
+	}
+	if hint != "" {
+		for _, tool := range tools {
+			if tool.Kind == catalog.KindLocal {
+				continue
+			}
+			for _, port := range tool.Detection.Ports {
+				if strings.EqualFold(hint, port.Hint) {
+					return tool, true
+				}
+			}
+		}
+	}
+	return catalog.Tool{}, false
+}
+
+func bannerToolMatches(tool catalog.Tool, identified report.SocketIdentified) bool {
+	switch tool.Detection.STARTTLS {
+	case catalog.UpgradeSMTP:
+		return identified == report.IdentifiedSMTP
+	case catalog.UpgradeIMAP:
+		return identified == report.IdentifiedIMAP
+	case catalog.UpgradePOP3:
+		return identified == report.IdentifiedPOP3
+	default:
+		return false
+	}
+}
+
+func (s *Sniffer) sniffPrelude(ctx context.Context, connection net.Conn, tool catalog.Tool) SniffResult {
+	_ = connection.SetDeadline(time.Now().Add(s.wait()))
+	switch tool.Detection.Prelude {
+	case catalog.PreludeLDAPStartTLS:
+		if err := writeSniffBytes(connection, []byte(ldap.StartTLSRequestWire)); err != nil {
+			return SniffResult{Identified: report.IdentifiedUnknown, Reason: ReasonSniffInconclusive, Detail: "LDAP StartTLS request failed"}
+		}
+		result, err := ldap.ReadExtendedResponse(connection)
+		if err != nil {
+			detail := "LDAP ExtendedResponse was inconclusive"
+			if errors.Is(err, ldap.ErrParseError) {
+				detail = "LDAP ExtendedResponse parse_error"
+			}
+			return SniffResult{Identified: report.IdentifiedUnknown, Reason: ReasonSniffInconclusive, Detail: detail}
+		}
+		if result != ldap.ResultSuccess {
+			_ = writeSniffBytes(connection, []byte(ldap.UnbindRequestWire))
+		}
+		return SniffResult{Identified: report.IdentifiedLDAP, Scheme: tool.Detection.Scheme}
+	case catalog.PreludePGSQLSSLRequest:
+		if err := writeSniffBytes(connection, []byte(pgwire.SSLRequestWire)); err != nil {
+			return SniffResult{Identified: report.IdentifiedUnknown, Reason: ReasonSniffInconclusive, Detail: "PostgreSQL SSLRequest failed"}
+		}
+		var response [1]byte
+		if _, err := io.ReadFull(connection, response[:]); err != nil {
+			return SniffResult{Identified: report.IdentifiedUnknown, Reason: ReasonSniffInconclusive, Detail: "PostgreSQL SSLResponse was incomplete"}
+		}
+		sslResponse, err := pgwire.ParseSSLResponse(string(response[:]))
+		if err != nil {
+			return SniffResult{Identified: report.IdentifiedUnknown, Reason: ReasonSniffInconclusive, Detail: "PostgreSQL SSLResponse was malformed"}
+		}
+		if sslResponse == pgwire.SSLResponseAccepted {
+			hctx, cancel := context.WithTimeout(ctx, s.wait())
+			defer cancel()
+			_, _ = tlsprobe.Identify(hctx, connection, "")
+		}
+		return SniffResult{Identified: report.IdentifiedPostgreSQL, Scheme: tool.Detection.Scheme}
+	default:
+		return SniffResult{Identified: report.IdentifiedUnknown, Reason: ReasonUnknownProtocol}
+	}
+}
+
+func (s *Sniffer) sniffMySQL(connection net.Conn, tool catalog.Tool) SniffResult {
+	_ = connection.SetDeadline(time.Now().Add(s.wait()))
+	if _, err := mysql.ReadGreeting(connection); err != nil {
+		detail := "MySQL greeting was incomplete"
+		if errors.Is(err, mysql.ErrParseError) {
+			detail = "MySQL greeting parse_error"
+		} else if errors.Is(err, mysql.ErrServerError) {
+			detail = "MySQL server returned an error packet"
+		}
+		return SniffResult{Identified: report.IdentifiedUnknown, Reason: ReasonSniffInconclusive, Detail: detail}
+	}
+	return SniffResult{Identified: report.IdentifiedMySQL, Scheme: tool.Detection.Scheme}
+}
+
+func writeSniffBytes(connection net.Conn, data []byte) error {
+	for len(data) > 0 {
+		written, err := connection.Write(data)
+		if err != nil {
+			return err
+		}
+		if written == 0 {
+			return io.ErrShortWrite
+		}
+		data = data[written:]
+	}
+	return nil
 }
 
 func isCaddyAdmin(address string) bool {

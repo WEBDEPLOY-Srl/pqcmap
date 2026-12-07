@@ -22,6 +22,9 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 	"github.com/WEBDEPLOY-Srl/pqcmap/discover/names"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/ldap"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/mysql"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/pgwire"
 	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
@@ -180,7 +183,7 @@ func TestLocalDiscoveryNonRoot(t *testing.T) {
 	raw := []RawSocket{
 		loopback(pSSH), any6,
 		{Proto: report.SocketTCP, Addr: netip.IPv4Unspecified(), Port: pTLS, NetNS: string(NetNSHost)},
-		loopback(pSMTP), loopback(pGarbage), loopback(2019), loopback(5432),
+		loopback(pSMTP), loopback(pGarbage), loopback(2019),
 		{Proto: report.SocketUDP, Addr: netip.IPv4Unspecified(), Port: 51820, NetNS: string(NetNSHost)},
 		loopback(pSSH),
 	}
@@ -188,7 +191,7 @@ func TestLocalDiscoveryNonRoot(t *testing.T) {
 		if a == netip.AddrPortFrom(netip.IPv6Loopback(), uint16(pSSH)).String() {
 			return ssh
 		}
-		if strings.HasPrefix(a, "127.0.0.1:") && a != "127.0.0.1:2019" && a != "127.0.0.1:5432" {
+		if strings.HasPrefix(a, "127.0.0.1:") && a != "127.0.0.1:2019" {
 			return a
 		}
 		return ""
@@ -233,7 +236,6 @@ func TestLocalDiscoveryNonRoot(t *testing.T) {
 		fmt.Sprintf("socket|tcp 127.0.0.1:%d|no_tool|smtp; no tool is registered for it", pSMTP),
 		fmt.Sprintf("socket|tcp 127.0.0.1:%d|unknown_protocol|banner ?? hello", pGarbage),
 		"socket|tcp 127.0.0.1:2019|no_tool|" + CaddyAdminDetail,
-		"socket|tcp 127.0.0.1:5432|no_tool|on the skip list; pass --sniff-all to probe",
 		"udp|udp 0.0.0.0:51820|udp_not_probeable|wireguard",
 		"name|*.wild.example.org|tls_name_unknown|wildcard",
 		"package|package manager|unsupported_package_manager|no dpkg or pacman database found",
@@ -242,7 +244,7 @@ func TestLocalDiscoveryNonRoot(t *testing.T) {
 	if got := uncheckedSet(res.Unchecked); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("unchecked\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if d.dialed("127.0.0.1:2019") != 0 || d.dialed("127.0.0.1:5432") != 0 {
+	if d.dialed("127.0.0.1:2019") != 0 {
 		t.Fatalf("dialed an excluded port: %v", d.asked)
 	}
 	waitLines(t, smtpRec, 2)
@@ -250,7 +252,7 @@ func TestLocalDiscoveryNonRoot(t *testing.T) {
 		t.Fatalf("smtp lines %q", lines)
 	}
 	inv := res.Inventory
-	if len(inv.Sockets) != 8 || inv.Hostname != "testhost" || inv.Names.Count != 2 || fmt.Sprint(inv.Names.Sources) != "[flag caddyfile]" {
+	if len(inv.Sockets) != 7 || inv.Hostname != "testhost" || inv.Names.Count != 2 || fmt.Sprint(inv.Names.Sources) != "[flag caddyfile]" {
 		t.Fatalf("inventory sockets=%d names=%+v", len(inv.Sockets), inv.Names)
 	}
 	ident := map[string]report.SocketIdentified{}
@@ -263,7 +265,7 @@ func TestLocalDiscoveryNonRoot(t *testing.T) {
 			t.Fatal("process mapped in a non-root run")
 		}
 	}
-	if ident["127.0.0.1 2019"] != report.IdentifiedExcluded || ident["127.0.0.1 5432"] != report.IdentifiedSkipped || ident["0.0.0.0 51820"] != report.IdentifiedSkipped || ident["::1 "+strconv.Itoa(pSSH)] != report.IdentifiedSSH {
+	if ident["127.0.0.1 2019"] != report.IdentifiedExcluded || ident["0.0.0.0 51820"] != report.IdentifiedSkipped || ident["::1 "+strconv.Itoa(pSSH)] != report.IdentifiedSSH {
 		t.Fatalf("identified %v", ident)
 	}
 	if fa.touched("/etc/wireguard") {
@@ -287,6 +289,243 @@ func TestLocalDiscoveryNonRoot(t *testing.T) {
 	if fmt.Sprint(res.Coverage.ProtocolsSupported) != "[tls ssh]" || len(res.Coverage.ProtocolsNotSupported) != len(catalog.OpenGaps()) || len(res.Coverage.Notes) != len(CoverageNotes) {
 		t.Fatalf("coverage %+v", res.Coverage)
 	}
+}
+
+func TestLocalDiscoveryReportsOmittedNameCandidates(t *testing.T) {
+	root := fixture(t)
+	var caddyfile strings.Builder
+	for i := 0; i < 4097; i++ {
+		fmt.Fprintf(&caddyfile, "name-%d.example.org {\n}\n", i)
+	}
+	writeFile(t, root+names.CaddyfilePath, caddyfile.String(), 0o644)
+	result := Local(context.Background(), Options{
+		Privilege:  fakePrivilege{euid: 1000, proc: "/nonexistent"},
+		Files:      &prefixAccess{base: root},
+		Sockets:    func(string) ([]RawSocket, []report.Unchecked, error) { return nil, nil, nil },
+		LocalAddrs: noLocalAddrs,
+		Schemes:    testSchemes(),
+		Hostname:   "testhost",
+	})
+	for _, unchecked := range result.Unchecked {
+		if unchecked.Kind == report.UncheckedKindFile && unchecked.Subject == names.CaddyfilePath &&
+			unchecked.Reason == report.UncheckedTruncated && strings.Contains(unchecked.Detail, "name candidates") {
+			return
+		}
+	}
+	t.Fatalf("missing source truncation note for capped name candidates: %+v", result.Unchecked)
+}
+
+func TestLocalDiscoveryB2MappingsFromProcFixture(t *testing.T) {
+	skipBigEndian(t)
+	pop3Address := fakeServer(t, func(_ int, connection net.Conn) {
+		_ = connection.SetDeadline(time.Now().Add(time.Second))
+		_, _ = io.WriteString(connection, "+OK ready\r\n")
+		_, _ = io.Copy(io.Discard, connection)
+	})
+	ldapRequests := make(chan []byte, 2)
+	ldapAfterReply := make(chan error, 2)
+	ldapAddress := fakeServer(t, func(_ int, connection net.Conn) {
+		_ = connection.SetDeadline(time.Now().Add(time.Second))
+		request := make([]byte, len(ldap.StartTLSRequestWire))
+		_, _ = io.ReadFull(connection, request)
+		ldapRequests <- request
+		_, _ = connection.Write(discoveryLDAPResponse(ldap.ResultSuccess))
+		var extra [1]byte
+		_, readErr := connection.Read(extra[:])
+		ldapAfterReply <- readErr
+	})
+	pgsqlRequests := make(chan []byte, 2)
+	pgsqlAfterReply := make(chan error, 2)
+	pgsqlAddress := fakeServer(t, func(_ int, connection net.Conn) {
+		_ = connection.SetDeadline(time.Now().Add(time.Second))
+		request := make([]byte, len(pgwire.SSLRequestWire))
+		_, _ = io.ReadFull(connection, request)
+		pgsqlRequests <- request
+		_, _ = connection.Write([]byte(string(pgwire.SSLResponseRefused)))
+		var extra [1]byte
+		_, readErr := connection.Read(extra[:])
+		pgsqlAfterReply <- readErr
+	})
+	mysqlAfterGreeting := make(chan error, 2)
+	mysqlAddress := fakeServer(t, func(_ int, connection net.Conn) {
+		_ = connection.SetDeadline(time.Now().Add(time.Second))
+		_, _ = connection.Write(discoveryMySQLGreeting())
+		var extra [1]byte
+		_, readErr := connection.Read(extra[:])
+		mysqlAfterGreeting <- readErr
+	})
+
+	fixtureRoot := fixture(t)
+	procRoot := t.TempDir()
+	if err := os.MkdirAll(procRoot+"/net", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var table strings.Builder
+	table.WriteString(procHeader)
+	ports := []int{110, 389, 5432, 3306}
+	for i, port := range ports {
+		table.WriteString(procLine(i, fmt.Sprintf("0100007F:%04X", port), string(procStateTCPListen), 1000, uint64(800+i)))
+	}
+	if err := os.WriteFile(procRoot+"/net/tcp", []byte(table.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	addresses := map[int]string{110: pop3Address, 389: ldapAddress, 5432: pgsqlAddress, 3306: mysqlAddress}
+	dialer := &redirectDialer{route: func(address string) string {
+		_, rawPort, err := net.SplitHostPort(address)
+		if err != nil {
+			return ""
+		}
+		port, err := strconv.Atoi(rawPort)
+		if err != nil {
+			return ""
+		}
+		return addresses[port]
+	}}
+	result := Local(context.Background(), Options{
+		Privilege:  fakePrivilege{euid: 1000, proc: procRoot},
+		Files:      &prefixAccess{base: fixtureRoot},
+		LocalAddrs: noLocalAddrs,
+		Sniffer:    &Sniffer{Dialer: dialer, Clock: &fakeClock{now: time.Unix(1000, 0)}, Wait: testWait},
+		SniffAll:   true,
+		Tools:      catalog.Default.Tools,
+		Schemes:    b2TestSchemes(),
+		Hostname:   "database.invalid",
+	})
+	wantCandidates := []string{
+		TargetID(catalog.SchemePOP3, "database.invalid", 110),
+		TargetID(catalog.SchemeLDAP, "database.invalid", 389),
+		TargetID(catalog.SchemePGSQL, "database.invalid", 5432),
+		TargetID(catalog.SchemeMySQL, "database.invalid", 3306),
+	}
+	sort.Strings(wantCandidates)
+	if got := candidateIDs(result.Candidates); fmt.Sprint(got) != fmt.Sprint(wantCandidates) {
+		t.Fatalf("B2 candidates = %v; want %v", got, wantCandidates)
+	}
+	identified := map[int]report.SocketIdentified{}
+	for _, socket := range result.Inventory.Sockets {
+		identified[socket.Port] = socket.Identified
+	}
+	for port, want := range map[int]report.SocketIdentified{
+		110: report.IdentifiedPOP3, 389: report.IdentifiedLDAP, 5432: report.IdentifiedPostgreSQL, 3306: report.IdentifiedMySQL,
+	} {
+		if identified[port] != want {
+			t.Errorf("port %d identified %q; want %q", port, identified[port], want)
+		}
+		if dialer.dialed(net.JoinHostPort("127.0.0.1", strconv.Itoa(port))) != 1 {
+			t.Errorf("port %d dial count = %d; want one injected ephemeral fake", port, dialer.dialed(net.JoinHostPort("127.0.0.1", strconv.Itoa(port))))
+		}
+	}
+	if request := <-ldapRequests; string(request) != ldap.StartTLSRequestWire {
+		t.Fatalf("LDAP sniff request = % x", request)
+	}
+	if err := <-ldapAfterReply; !errors.Is(err, io.EOF) {
+		t.Fatalf("LDAP client sent data after successful response: %v", err)
+	}
+	if request := <-pgsqlRequests; string(request) != pgwire.SSLRequestWire {
+		t.Fatalf("PostgreSQL sniff request = % x", request)
+	}
+	if err := <-pgsqlAfterReply; !errors.Is(err, io.EOF) {
+		t.Fatalf("PostgreSQL client sent a StartupMessage after N: %v", err)
+	}
+	if err := <-mysqlAfterGreeting; !errors.Is(err, io.EOF) {
+		t.Fatalf("MySQL passive sniffer sent a client packet: %v", err)
+	}
+}
+
+func TestPostgreSQLDefaultOnAndMySQLRemainsOptIn(t *testing.T) {
+	skipBigEndian(t)
+	pgRequests := make(chan []byte, 1)
+	pgAddress := fakeServer(t, func(_ int, connection net.Conn) {
+		_ = connection.SetDeadline(time.Now().Add(time.Second))
+		request := make([]byte, len(pgwire.SSLRequestWire))
+		_, _ = io.ReadFull(connection, request)
+		pgRequests <- request
+		_, _ = connection.Write([]byte(string(pgwire.SSLResponseRefused)))
+		var extra [1]byte
+		_, _ = connection.Read(extra[:])
+	})
+	mysqlAddress := fakeServer(t, func(_ int, connection net.Conn) {
+		_, _ = connection.Write(discoveryMySQLGreeting())
+		var extra [1]byte
+		_, _ = connection.Read(extra[:])
+	})
+	procRoot := t.TempDir()
+	if err := os.MkdirAll(procRoot+"/net", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	table := procHeader + procLine(0, "0100007F:1538", string(procStateTCPListen), 1000, 901) + procLine(1, "0100007F:0CEA", string(procStateTCPListen), 1000, 902)
+	if err := os.WriteFile(procRoot+"/net/tcp", []byte(table), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dialer := &redirectDialer{route: func(address string) string {
+		if address == net.JoinHostPort("127.0.0.1", strconv.Itoa(5432)) {
+			return pgAddress
+		}
+		if address == net.JoinHostPort("127.0.0.1", strconv.Itoa(3306)) {
+			return mysqlAddress
+		}
+		return ""
+	}}
+	result := Local(context.Background(), Options{
+		Privilege:  fakePrivilege{euid: 1000, proc: procRoot},
+		Files:      &prefixAccess{base: fixture(t)},
+		LocalAddrs: noLocalAddrs,
+		Sniffer:    &Sniffer{Dialer: dialer, Clock: &fakeClock{now: time.Unix(2000, 0)}, Wait: testWait},
+		Tools:      catalog.Default.Tools,
+		Schemes:    map[catalog.Scheme]bool{catalog.SchemePGSQL: true, catalog.SchemeMySQL: true},
+		Hostname:   "database.invalid",
+	})
+	want := []string{TargetID(catalog.SchemePGSQL, "database.invalid", 5432)}
+	if got := candidateIDs(result.Candidates); fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("database candidates = %v; want PostgreSQL only", got)
+	}
+	if dialer.dialed("127.0.0.1:5432") != 1 || dialer.dialed("127.0.0.1:3306") != 1 {
+		t.Fatalf("database dial counts: PostgreSQL=%d MySQL=%d", dialer.dialed("127.0.0.1:5432"), dialer.dialed("127.0.0.1:3306"))
+	}
+	if request := <-pgRequests; string(request) != pgwire.SSLRequestWire {
+		t.Fatalf("PostgreSQL prelude = % x", request)
+	}
+	for _, socket := range result.Inventory.Sockets {
+		if socket.Port == 3306 && socket.Identified != report.IdentifiedMySQL {
+			t.Fatalf("default MySQL identification = %q; want passive identification", socket.Identified)
+		}
+	}
+	if len(result.Candidates) != 1 || result.Candidates[0].Scheme != catalog.SchemePGSQL {
+		t.Fatalf("default database candidates = %+v; MySQL grading must remain opt-in", result.Candidates)
+	}
+}
+
+func b2TestSchemes() map[catalog.Scheme]bool {
+	return map[catalog.Scheme]bool{
+		catalog.SchemePOP3: true, catalog.SchemeLDAP: true,
+		catalog.SchemePGSQL: true, catalog.SchemeMySQL: true,
+	}
+}
+
+func discoveryLDAPResponse(result ldap.ResultCode) []byte {
+	return []byte{0x30, 0x0c, 0x02, 0x01, 0x01, 0x78, 0x07, 0x0a, 0x01, byte(result), 0x04, 0x00, 0x04, 0x00}
+}
+
+func discoveryMySQLGreeting() []byte {
+	payload := []byte{mysql.HandshakeV10}
+	payload = append(payload, []byte("8.4-test")...)
+	payload = append(payload, 0, 1, 2, 3, 4, 1, 2, 3, 4, 5, 6, 7, 8, 0)
+	flags := mysql.ClientSSL | mysql.ClientProtocol41
+	payload = append(payload, byte(flags), byte(flags>>8), 33, 0, 0, byte(flags>>16), byte(flags>>24), 21)
+	payload = append(payload, make([]byte, 10)...)
+	return append([]byte{byte(len(payload)), byte(len(payload) >> 8), 0, mysql.GreetingSequence}, payload...)
+}
+
+func postgresqlSniffServer(t *testing.T) string {
+	return fakeServer(t, func(_ int, connection net.Conn) {
+		request := make([]byte, len(pgwire.SSLRequestWire))
+		if _, err := io.ReadFull(connection, request); err != nil {
+			return
+		}
+		_, _ = connection.Write([]byte(string(pgwire.SSLResponseRefused)))
+		var extra [1]byte
+		_, _ = connection.Read(extra[:])
+	})
 }
 
 func TestLocalSniffAllNeverLiftsCaddyAdmin(t *testing.T) {
@@ -579,11 +818,19 @@ func remoteScan(addr netip.Addr, label string, hostNames []string, ports ...Nmap
 func TestRemoteIdentifiesWithOwnSniff(t *testing.T) {
 	ssh := sshFake(t)
 	tlsAddr := tlsFake(t, "example.org")
+	pgsqlAddress := postgresqlSniffServer(t)
+	mysqlClientData := make(chan error, 2)
+	mysqlAddress := fakeServer(t, func(_ int, connection net.Conn) {
+		_, _ = connection.Write(discoveryMySQLGreeting())
+		var extra [1]byte
+		_, err := connection.Read(extra[:])
+		mysqlClientData <- err
+	})
 	pSSH, pTLS := portOf(t, ssh), portOf(t, tlsAddr)
 	remote := netip.MustParseAddr("192.0.2.10")
 	scan := remoteScan(remote, "www.example.org", []string{"www.example.org"},
 		NmapPort{Port: pSSH, Hint: "nmap: ssh"}, NmapPort{Port: pTLS, Hint: "nmap: http"},
-		NmapPort{Port: 2019, Hint: "nmap: http"}, NmapPort{Port: 5432, Hint: "nmap: postgresql"})
+		NmapPort{Port: 2019, Hint: "nmap: http"}, NmapPort{Port: 5432, Hint: string(catalog.PortHintPostgreSQL)}, NmapPort{Port: 3306, Hint: string(catalog.PortHintMySQL)})
 	for _, sniffAll := range []bool{false, true} {
 		d := &redirectDialer{route: func(a string) string {
 			switch a {
@@ -591,6 +838,10 @@ func TestRemoteIdentifiesWithOwnSniff(t *testing.T) {
 				return ssh
 			case netip.AddrPortFrom(remote, uint16(pTLS)).String():
 				return tlsAddr
+			case netip.AddrPortFrom(remote, 5432).String():
+				return pgsqlAddress
+			case netip.AddrPortFrom(remote, 3306).String():
+				return mysqlAddress
 			}
 			return ""
 		}}
@@ -617,8 +868,14 @@ func TestRemoteIdentifiesWithOwnSniff(t *testing.T) {
 		if d.dialed("192.0.2.10:2019") != 0 {
 			t.Fatal("dialed 2019")
 		}
-		if got := d.dialed("192.0.2.10:5432"); (got > 0) != sniffAll {
-			t.Fatalf("sniffAll=%v: dialed 5432 %d times", sniffAll, got)
+		if got := d.dialed("192.0.2.10:5432"); got != 1 {
+			t.Fatalf("sniffAll=%v: dialed 5432 %d times; want default-on", sniffAll, got)
+		}
+		if got := d.dialed("192.0.2.10:3306"); got != 1 {
+			t.Fatalf("sniffAll=%v: MySQL passive identification dial count %d", sniffAll, got)
+		}
+		if err := <-mysqlClientData; !errors.Is(err, io.EOF) {
+			t.Fatalf("MySQL discovery sent a client packet: %v", err)
 		}
 		if res.Inventory != nil || fmt.Sprint(res.Coverage.SourcesExamined) != "[nmap-xml sniff-tcp certificate-sans]" || len(res.Coverage.SourcesSkipped) != len(localSources) {
 			t.Fatalf("coverage %+v", res.Coverage)

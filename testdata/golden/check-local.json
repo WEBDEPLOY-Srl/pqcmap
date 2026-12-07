@@ -80,9 +80,11 @@
         "uid": 70,
         "process": null,
         "netns": "host",
-        "identified": "skipped",
+        "identified": "postgresql",
         "hint": "postgresql",
-        "targets": []
+        "targets": [
+          "pgsql://testhost:5432"
+        ]
       },
       {
         "proto": "udp",
@@ -129,12 +131,6 @@
       "subject": "tcp 127.0.0.1:2019",
       "reason": "no_tool",
       "detail": "caddy admin api, never probed"
-    },
-    {
-      "kind": "socket",
-      "subject": "tcp 127.0.0.1:5432",
-      "reason": "no_tool",
-      "detail": "on the skip list; pass --sniff-all to probe"
     },
     {
       "kind": "udp",
@@ -218,7 +214,11 @@
     ],
     "protocolsSupported": [
       "tls",
-      "ssh"
+      "ssh",
+      "pop3-starttls",
+      "ldap-starttls",
+      "pgsql-tls",
+      "mysql-tls"
     ],
     "protocolsNotSupported": [
       {
@@ -333,6 +333,22 @@
       "durationMs": 0
     },
     {
+      "id": "pgsql://testhost:<port>",
+      "tool": "pgsql-tls",
+      "address": "127.0.0.1:<port>",
+      "name": "testhost",
+      "host": "testhost",
+      "source": "discovery",
+      "verdict": "pass",
+      "findings": [],
+      "observations": {
+        "tls": null,
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    },
+    {
       "id": "audit://x509-file/etc/ssl/certs/web.pem",
       "tool": "x509-file",
       "address": "/etc/ssl/certs/web.pem",
@@ -350,8 +366,8 @@
     }
   ],
   "summary": {
-    "targets": 4,
-    "pass": 4,
+    "targets": 5,
+    "pass": 5,
     "warn": 0,
     "fail": 0,
     "error": 0

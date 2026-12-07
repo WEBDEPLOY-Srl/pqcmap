@@ -230,6 +230,7 @@ func connect(ctx context.Context, opt Options, min, max uint16, groups []Group) 
 		cfg.CipherSuites = tls12CipherSuites()
 	}
 	c := tls.Client(raw, cfg)
+	defer c.Close()
 	err = c.HandshakeContext(dialCtx)
 	if err != nil {
 		alert, _ := remoteAlert(err)

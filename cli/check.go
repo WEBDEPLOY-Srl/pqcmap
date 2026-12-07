@@ -47,6 +47,7 @@ func runCheck(prog string, args []string, out, errOut io.Writer, deps discoveryD
 				return &discover.Sniffer{Dialer: deps.dialer, Clock: deps.clock, Wait: *o.sniffTimeout, Interval: interval}
 			},
 			Names:      run.names,
+			Tools:      deps.tools,
 			SniffAll:   *o.sniffAll,
 			SkipPorts:  o.skipPorts,
 			MaxNames:   *o.maxNames,

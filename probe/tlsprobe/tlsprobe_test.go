@@ -15,6 +15,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
 	"io"
@@ -61,6 +62,35 @@ func TestScanUsesInjectedDialerForEveryHandshake(t *testing.T) {
 		t.Fatalf("baseline = %s, want accepted", obs.Baseline.Result)
 	}
 }
+
+func TestScanClosesSuccessfulHandshakesWithCloseNotify(t *testing.T) {
+	config := &tls.Config{Certificates: []tls.Certificate{certificate(t)}, MinVersion: tls.VersionTLS12, MaxVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.SecP256r1MLKEM768, tls.SecP384r1MLKEM1024, tls.MLKEM1024, tls.X25519, tls.CurveP256, tls.CurveP384, tls.CurveP521}}
+	serverResults := make(chan error, 10)
+	obs := Scan(context.Background(), Options{SNI: "example.org", Timeout: 2 * time.Second, Dial: func(context.Context) (net.Conn, error) {
+		client, peer := net.Pipe()
+		go func() {
+			defer peer.Close()
+			server := tls.Server(peer, config)
+			if err := server.Handshake(); err != nil {
+				serverResults <- err
+				return
+			}
+			var applicationData [1]byte
+			_, err := server.Read(applicationData[:])
+			serverResults <- err
+		}()
+		return client, nil
+	}})
+	if obs.Baseline.Result != Accepted {
+		t.Fatalf("baseline = %s, want accepted", obs.Baseline.Result)
+	}
+	for i := 0; i < 10; i++ {
+		if err := <-serverResults; !errors.Is(err, io.EOF) {
+			t.Fatalf("handshake %d server read = %v; want clean close_notify", i+1, err)
+		}
+	}
+}
+
 func server(t *testing.T, cfg *tls.Config) (string, func()) {
 	t.Helper()
 	ln, e := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")

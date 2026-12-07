@@ -80,9 +80,11 @@
         "uid": 70,
         "process": null,
         "netns": "host",
-        "identified": "skipped",
+        "identified": "postgresql",
         "hint": "postgresql",
-        "targets": []
+        "targets": [
+          "pgsql://testhost:5432"
+        ]
       },
       {
         "proto": "udp",
@@ -128,12 +130,6 @@
       "subject": "tcp 127.0.0.1:2019",
       "reason": "no_tool",
       "detail": "caddy admin api, never probed"
-    },
-    {
-      "kind": "socket",
-      "subject": "tcp 127.0.0.1:5432",
-      "reason": "no_tool",
-      "detail": "on the skip list; pass --sniff-all to probe"
     },
     {
       "kind": "udp",
@@ -217,7 +213,11 @@
     ],
     "protocolsSupported": [
       "tls",
-      "ssh"
+      "ssh",
+      "pop3-starttls",
+      "ldap-starttls",
+      "pgsql-tls",
+      "mysql-tls"
     ],
     "protocolsNotSupported": [
       {

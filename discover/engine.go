@@ -30,16 +30,15 @@ const (
 	defaultWorkers    = 8
 )
 
-// DefaultSkipPorts are inventoried but not connected to unless --sniff-all
-// is given (decision 3): databases and monitoring agents log protocol errors
-// on a ClientHello for no gain.
-var DefaultSkipPorts = []int{5432, 3306, 6379, 11211, 27017, 9090, 9100, 3100, 12345}
+// DefaultSkipPorts are inventoried but not connected to unless --sniff-all is
+// given: MySQL grading is opt-in, and the remaining services have no probe.
+var DefaultSkipPorts = []int{3306, 6379, 11211, 27017, 9090, 9100, 3100, 12345}
 
 // portHints label well-known ports that no catalog tool declares. A hint is
 // a label only and never identifies a service.
 var (
 	tcpPortHints = map[int]string{
-		25: string(catalog.SchemeSMTP), 110: string(report.IdentifiedPOP3), 143: string(catalog.SchemeIMAP), 587: "submission",
+		25: string(catalog.SchemeSMTP), 110: string(report.IdentifiedPOP3), 143: string(catalog.SchemeIMAP), 389: string(catalog.SchemeLDAP), 587: "submission",
 		2019: "caddy-admin", 3100: "loki", 3306: string(catalog.PortHintMySQL), 5432: string(catalog.PortHintPostgreSQL), 6379: "redis", 9090: "prometheus",
 		9100: "node-exporter", 11211: "memcached", 12345: "alloy", 27017: "mongodb",
 	}
@@ -141,6 +140,9 @@ func (o *Options) defaults() {
 	if o.LocalAddrs == nil {
 		o.LocalAddrs = defaultLocalAddrs
 	}
+	if o.Tools == nil {
+		o.Tools = catalog.Default.Tools
+	}
 	if o.Workers < 1 {
 		o.Workers = defaultWorkers
 	}
@@ -226,10 +228,12 @@ func (s *nameSet) inventory() report.Names {
 }
 
 type sniffJob struct {
-	idx  int
-	dial string
-	sni  string
-	s    *Sniffer
+	idx   int
+	dial  string
+	sni   string
+	hint  string
+	tools []catalog.Tool
+	s     *Sniffer
 }
 
 // runSniffs identifies the jobs with a bounded worker pool; each sniffer
@@ -244,7 +248,7 @@ func runSniffs(ctx context.Context, jobs []sniffJob, workers int) map[int]SniffR
 		go func() {
 			defer wg.Done()
 			for j := range ch {
-				r := j.s.Sniff(ctx, j.dial, j.sni)
+				r := j.s.SniffWithTools(ctx, j.dial, j.sni, j.hint, j.tools)
 				mu.Lock()
 				out[j.idx] = r
 				mu.Unlock()
@@ -350,7 +354,7 @@ func socketProbeGate(opt Options, socket RawSocket, assigned map[netip.Addr]bool
 	switch {
 	case socket.Port == CaddyAdminPort:
 		return &socketProbeGateResult{report.IdentifiedExcluded, report.UncheckedNoTool, CaddyAdminDetail}
-	case opt.skipped(socket.Port):
+	case opt.skipped(socket.Port) && !mysqlPassiveIdentification(opt, socket.Port):
 		return &socketProbeGateResult{report.IdentifiedSkipped, report.UncheckedNoTool, "on the skip list; pass --sniff-all to probe"}
 	case socket.NetNS != string(NetNSHost):
 		return &socketProbeGateResult{report.IdentifiedUnknown, report.UncheckedUnreachable, "bound in network namespace " + socket.NetNS + "; not probed from the host namespace"}
@@ -363,6 +367,23 @@ func socketProbeGate(opt Options, socket RawSocket, assigned map[netip.Addr]bool
 	default:
 		return nil
 	}
+}
+
+func mysqlPassiveIdentification(opt Options, port int) bool {
+	if port != 3306 || opt.SniffAll {
+		return false
+	}
+	for _, skipped := range opt.SkipPorts {
+		if skipped == port {
+			return false
+		}
+	}
+	tools := opt.Tools
+	if len(tools) == 0 {
+		tools = catalog.Default.Tools
+	}
+	tool, ok := catalog.NetworkToolForPortHint(tools, port, catalog.NetworkTCP)
+	return ok && tool.ID == catalog.ToolMySQLTLS
 }
 
 func appendSocketProbeGate(perSocket [][]report.Unchecked, index int, subject string, gate *socketProbeGateResult) {
@@ -579,7 +600,11 @@ func Local(ctx context.Context, opt Options) Result {
 				if list := ns.byPort[s.Port]; len(list) > 0 {
 					sni = list[0].Name
 				}
-				jobs = append(jobs, sniffJob{idx: i, dial: DialAddress(s.Addr, s.Port), sni: sni, s: opt.Sniffer})
+				hint := ""
+				if sock.Hint != nil {
+					hint = *sock.Hint
+				}
+				jobs = append(jobs, sniffJob{idx: i, dial: DialAddress(s.Addr, s.Port), sni: sni, hint: hint, tools: opt.Tools, s: opt.Sniffer})
 			}
 		}
 		invSockets[i] = sock
@@ -641,10 +666,27 @@ func Local(ctx context.Context, opt Options) Result {
 			}
 		case report.IdentifiedSSH:
 			tb.add(Candidate{ID: TargetID(catalog.SchemeSSH, localKeyHost(opt.Hostname), s.Port), Scheme: catalog.SchemeSSH, Dial: dial, Source: report.TargetSourceDiscovery, Host: hostLabel}, i)
-		case report.IdentifiedSMTP, report.IdentifiedIMAP:
-			scheme := catalog.SchemeSMTP
-			if r.Identified == report.IdentifiedIMAP {
-				scheme = catalog.SchemeIMAP
+		case report.IdentifiedSMTP, report.IdentifiedIMAP, report.IdentifiedPOP3, report.IdentifiedLDAP, report.IdentifiedPostgreSQL, report.IdentifiedMySQL:
+			scheme := r.Scheme
+			if scheme == catalog.SchemeUnset {
+				switch r.Identified {
+				case report.IdentifiedSMTP:
+					scheme = catalog.SchemeSMTP
+				case report.IdentifiedIMAP:
+					scheme = catalog.SchemeIMAP
+				case report.IdentifiedPOP3:
+					scheme = catalog.SchemePOP3
+				case report.IdentifiedLDAP:
+					scheme = catalog.SchemeLDAP
+				case report.IdentifiedPostgreSQL:
+					scheme = catalog.SchemePGSQL
+				case report.IdentifiedMySQL:
+					scheme = catalog.SchemeMySQL
+				}
+			}
+			if r.Identified == report.IdentifiedMySQL && opt.skipped(s.Port) {
+				perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, "MySQL grading is skipped by default; pass --sniff-all or scan an explicit mysql:// target"))
+				continue
 			}
 			if !opt.Schemes[scheme] {
 				perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, string(r.Identified)+"; no tool is registered for it"))
@@ -885,14 +927,14 @@ func Remote(ctx context.Context, scan *NmapScan, opt Options) Result {
 			switch {
 			case p.Port == CaddyAdminPort:
 				perPort[idx] = append(perPort[idx], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, CaddyAdminDetail))
-			case opt.skipped(p.Port):
+			case opt.skipped(p.Port) && !mysqlPassiveIdentification(opt, p.Port):
 				perPort[idx] = append(perPort[idx], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, joinDetail("on the skip list; pass --sniff-all to probe", p.Hint)))
 			default:
 				sni := ""
 				if list := perHost[hi].forPort(p.Port); len(list) > 0 {
 					sni = list[0]
 				}
-				jobs = append(jobs, sniffJob{idx: idx, dial: netip.AddrPortFrom(h.Addr, uint16(p.Port)).String(), sni: sni, s: s})
+				jobs = append(jobs, sniffJob{idx: idx, dial: netip.AddrPortFrom(h.Addr, uint16(p.Port)).String(), sni: sni, hint: p.Hint, tools: opt.Tools, s: s})
 			}
 		}
 	}
@@ -936,10 +978,27 @@ func Remote(ctx context.Context, scan *NmapScan, opt Options) Result {
 			}
 		case report.IdentifiedSSH:
 			tb.add(Candidate{ID: TargetID(catalog.SchemeSSH, keyName, port), Scheme: catalog.SchemeSSH, Dial: dial, Source: report.TargetSourceNmap, Host: host}, -1)
-		case report.IdentifiedSMTP, report.IdentifiedIMAP:
-			scheme := catalog.SchemeSMTP
-			if r.Identified == report.IdentifiedIMAP {
-				scheme = catalog.SchemeIMAP
+		case report.IdentifiedSMTP, report.IdentifiedIMAP, report.IdentifiedPOP3, report.IdentifiedLDAP, report.IdentifiedPostgreSQL, report.IdentifiedMySQL:
+			scheme := r.Scheme
+			if scheme == catalog.SchemeUnset {
+				switch r.Identified {
+				case report.IdentifiedSMTP:
+					scheme = catalog.SchemeSMTP
+				case report.IdentifiedIMAP:
+					scheme = catalog.SchemeIMAP
+				case report.IdentifiedPOP3:
+					scheme = catalog.SchemePOP3
+				case report.IdentifiedLDAP:
+					scheme = catalog.SchemeLDAP
+				case report.IdentifiedPostgreSQL:
+					scheme = catalog.SchemePGSQL
+				case report.IdentifiedMySQL:
+					scheme = catalog.SchemeMySQL
+				}
+			}
+			if r.Identified == report.IdentifiedMySQL && opt.skipped(port) {
+				perPort[idx] = append(perPort[idx], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, joinDetail("MySQL grading is skipped by default; pass --sniff-all or scan an explicit mysql:// target", ref.port.Hint)))
+				continue
 			}
 			if !opt.Schemes[scheme] {
 				perPort[idx] = append(perPort[idx], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, joinDetail(string(r.Identified)+"; no tool is registered for it", ref.port.Hint)))

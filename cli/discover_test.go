@@ -27,6 +27,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/pgwire"
 	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
@@ -195,6 +196,18 @@ func fakeScanners() map[catalog.Scheme]scannerEntry {
 		catalog.SchemeSSH: {defaultPort: 22, fn: func(_ context.Context, t targetArg, _ scanOptions) report.Target {
 			return fakeTarget(t, catalog.ToolSSH)
 		}},
+		catalog.SchemePOP3: {defaultPort: 110, fn: func(_ context.Context, t targetArg, _ scanOptions) report.Target {
+			return fakeTarget(t, catalog.ToolPOP3STARTTLS)
+		}},
+		catalog.SchemeLDAP: {defaultPort: 389, fn: func(_ context.Context, t targetArg, _ scanOptions) report.Target {
+			return fakeTarget(t, catalog.ToolLDAPSTARTTLS)
+		}},
+		catalog.SchemePGSQL: {defaultPort: 5432, fn: func(_ context.Context, t targetArg, _ scanOptions) report.Target {
+			return fakeTarget(t, catalog.ToolPGSQLTLS)
+		}},
+		catalog.SchemeMySQL: {defaultPort: 3306, fn: func(_ context.Context, t targetArg, _ scanOptions) report.Target {
+			return fakeTarget(t, catalog.ToolMySQLTLS)
+		}},
 	}
 }
 
@@ -280,11 +293,24 @@ var oversizeNotice = string(ProgramPQCMap) + ": /etc/postfix/main.cf: " + string
 func localRoute(t *testing.T) map[string]string {
 	ssh := sshServer(t, "SSH-2.0-OpenSSH_10.0", makeKEXINIT("mlkem768x25519-sha256,curve25519-sha256", "ssh-ed25519"))
 	return map[string]string{
-		"127.0.0.1:22":  ssh,
-		"[::1]:22":      ssh,
-		"127.0.0.1:25":  smtpServer(t),
-		"127.0.0.1:443": tlsServer(t, caddyLikeTLS(t)),
+		"127.0.0.1:22":   ssh,
+		"[::1]:22":       ssh,
+		"127.0.0.1:25":   smtpServer(t),
+		"127.0.0.1:443":  tlsServer(t, caddyLikeTLS(t)),
+		"127.0.0.1:5432": postgresqlRefuseServer(t),
 	}
+}
+
+func postgresqlRefuseServer(t *testing.T) string {
+	return serveEach(t, func(connection net.Conn) {
+		request := make([]byte, len(pgwire.SSLRequestWire))
+		if _, err := io.ReadFull(connection, request); err != nil {
+			return
+		}
+		_, _ = connection.Write([]byte(string(pgwire.SSLResponseRefused)))
+		var extra [1]byte
+		_, _ = connection.Read(extra[:])
+	})
 }
 
 func TestDiscoverLocalGolden(t *testing.T) {
@@ -301,7 +327,7 @@ func TestDiscoverLocalGolden(t *testing.T) {
 		t.Fatalf("report %+v", r)
 	}
 	d := deps.dialer.(*routeDialer)
-	if d.count("127.0.0.1:2019") != 0 || d.count("127.0.0.1:5432") != 0 {
+	if d.count("127.0.0.1:2019") != 0 || d.count("127.0.0.1:5432") != 1 {
 		t.Fatalf("dialed %v", d.asked)
 	}
 	writeOrCompareIntegrationGolden(t, "discover-local.json", normalizeDiscoveryGolden(output))
@@ -326,6 +352,7 @@ func TestCheckLocalGolden(t *testing.T) {
 		"tls://www.example.org:443 127.0.0.1:443 discovery testhost",
 		"tls://example.org:443 127.0.0.1:443 discovery testhost",
 		"ssh://testhost:22 127.0.0.1:22 discovery testhost",
+		"pgsql://testhost:5432 127.0.0.1:5432 discovery testhost",
 		"audit://x509-file/etc/ssl/certs/web.pem /etc/ssl/certs/web.pem discovery testhost",
 	}
 	sort.Strings(ids)
@@ -336,7 +363,7 @@ func TestCheckLocalGolden(t *testing.T) {
 	if len(*audited) != 1 || (*audited)[0] != "/etc/ssl/certs/web.pem" {
 		t.Fatalf("audit scanner saw %v", *audited)
 	}
-	if r.Mode != report.ModeCheck || r.Summary.Targets != 4 {
+	if r.Mode != report.ModeCheck || r.Summary.Targets != 5 {
 		t.Fatalf("mode %s summary %+v", r.Mode, r.Summary)
 	}
 	writeOrCompareIntegrationGolden(t, "check-local.json", normalizeDiscoveryGolden(output))
@@ -373,7 +400,7 @@ func nmapDeps(t *testing.T, input string) discoveryDeps {
 			t.Fatal("--from-nmap read interface addresses")
 			return nil, nil
 		},
-		dialer:   &routeDialer{route: map[string]string{"192.0.2.10:22": ssh, "192.0.2.10:443": tlsAddr}},
+		dialer:   &routeDialer{route: map[string]string{"192.0.2.10:22": ssh, "192.0.2.10:443": tlsAddr, "192.0.2.10:5432": postgresqlRefuseServer(t)}},
 		clock:    stillClock{},
 		stdin:    strings.NewReader(input),
 		hostname: func() (string, error) { return "testhost", nil },
@@ -389,17 +416,17 @@ func TestCheckFromNmapGolden(t *testing.T) {
 		t.Fatalf("exit %d stderr %q", code, stderr)
 	}
 	d := deps.dialer.(*routeDialer)
-	if d.count("192.0.2.10:2019") != 0 || d.count("192.0.2.10:5432") != 0 || d.count("192.0.2.10:8080") != 0 {
+	if d.count("192.0.2.10:2019") != 0 || d.count("192.0.2.10:5432") != 1 || d.count("192.0.2.10:8080") != 0 {
 		t.Fatalf("dialed %v", d.asked)
 	}
 	var ids []string
 	for _, target := range r.Targets {
 		ids = append(ids, target.ID+" "+target.Address+" "+string(target.Source)+" "+*target.Host)
 	}
-	want := "[ssh://www.example.org:22 192.0.2.10:22 nmap www.example.org tls://host10.example.org:443 192.0.2.10:443 nmap www.example.org tls://www.example.org:443 192.0.2.10:443 nmap www.example.org]"
+	want := "[pgsql://www.example.org:5432 192.0.2.10:5432 nmap www.example.org ssh://www.example.org:22 192.0.2.10:22 nmap www.example.org tls://host10.example.org:443 192.0.2.10:443 nmap www.example.org tls://www.example.org:443 192.0.2.10:443 nmap www.example.org]"
 	sort.Strings(ids)
 	if fmt.Sprint(ids) != want {
-		t.Fatalf("targets %v", ids)
+		t.Fatalf("targets %v; unchecked=%+v; dials=%v", ids, r.Unchecked, deps.dialer.(*routeDialer).asked)
 	}
 	if r.Inventory != nil || r.Coverage == nil || r.Mode != report.ModeCheck {
 		t.Fatalf("report %+v", r)
