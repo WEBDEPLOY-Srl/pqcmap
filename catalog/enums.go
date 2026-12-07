@@ -21,6 +21,13 @@ const (
 )
 
 const (
+	SupportedTLS          SupportedProtocol = "tls"
+	SupportedSSH          SupportedProtocol = "ssh"
+	SupportedSMTPSTARTTLS SupportedProtocol = "smtp-starttls"
+	SupportedIMAPSTARTTLS SupportedProtocol = "imap-starttls"
+)
+
+const (
 	CheckSSHHostkeys     CheckID = "ssh.hostkeys"
 	CheckSSHKEX          CheckID = "ssh.kex"
 	CheckSSHVersion      CheckID = "ssh.version"
@@ -100,7 +107,9 @@ const (
 	AnchorValsorda    Anchor = "valsorda"
 )
 
-var ToolIDs = []ToolID{ToolSSH, ToolTLS, ToolSMTPSTARTTLS, ToolIMAPSTARTTLS, ToolSSHDConfig, ToolWireGuardConfig, ToolCaddyfile, ToolGnuPGKeyring, ToolX509File, ToolJWKSFile}
+// ToolIDs is the canonical tool order; the network-tool subsequence orders
+// the derived supported-protocol list.
+var ToolIDs = []ToolID{ToolTLS, ToolSSH, ToolSMTPSTARTTLS, ToolIMAPSTARTTLS, ToolSSHDConfig, ToolWireGuardConfig, ToolCaddyfile, ToolGnuPGKeyring, ToolX509File, ToolJWKSFile}
 
 var CheckIDs = []CheckID{CheckSSHHostkeys, CheckSSHKEX, CheckSSHVersion, CheckTLSCertificate, CheckTLSGroups, CheckTLSVersions, CheckSTARTTLSOffered}
 

@@ -22,7 +22,9 @@ func coverageDoc(t *testing.T) string {
 
 func TestCoverageDocListsEveryRowSourceReasonAndNote(t *testing.T) {
 	doc := coverageDoc(t)
-	for _, row := range catalog.CoverageRows {
+	open := make(map[catalog.CoverageProtocol]bool)
+	for _, row := range catalog.OpenGaps() {
+		open[row.Protocol] = true
 		ports := "none"
 		if len(row.Ports) > 0 {
 			parts := make([]string, len(row.Ports))
@@ -36,6 +38,11 @@ func TestCoverageDocListsEveryRowSourceReasonAndNote(t *testing.T) {
 			t.Errorf("docs/coverage.md lacks the row %q", line)
 		}
 	}
+	for _, row := range catalog.CoverageRows {
+		if !open[row.Protocol] && strings.Contains(doc, fmt.Sprintf("| `%s` |", row.Protocol)) {
+			t.Errorf("docs/coverage.md still lists closed protocol %s", row.Protocol)
+		}
+	}
 	for _, s := range catalog.CoverageSources {
 		if !strings.Contains(doc, "| `"+string(s)+"` |") {
 			t.Errorf("docs/coverage.md lacks source %s", s)
@@ -46,7 +53,7 @@ func TestCoverageDocListsEveryRowSourceReasonAndNote(t *testing.T) {
 			t.Errorf("docs/coverage.md lacks skip reason %s", r)
 		}
 	}
-	for _, p := range catalog.SupportedProtocols {
+	for _, p := range catalog.SupportedProtocols() {
 		if !strings.Contains(doc, "`"+string(p)+"`") {
 			t.Errorf("docs/coverage.md lacks supported protocol %s", p)
 		}

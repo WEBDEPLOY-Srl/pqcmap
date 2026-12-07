@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- Derive supported protocols and open coverage gaps from registered tool metadata.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added

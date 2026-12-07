@@ -284,7 +284,7 @@ func TestLocalDiscoveryNonRoot(t *testing.T) {
 	if fmt.Sprint(res.Coverage.SourcesExamined) != "[proc-net-tcp proc-net-udp caddyfile sniff-tcp]" {
 		t.Fatalf("examined %v", res.Coverage.SourcesExamined)
 	}
-	if fmt.Sprint(res.Coverage.ProtocolsSupported) != "[tls ssh]" || len(res.Coverage.ProtocolsNotSupported) != len(catalog.CoverageRows) || len(res.Coverage.Notes) != len(CoverageNotes) {
+	if fmt.Sprint(res.Coverage.ProtocolsSupported) != "[tls ssh]" || len(res.Coverage.ProtocolsNotSupported) != len(catalog.OpenGaps()) || len(res.Coverage.Notes) != len(CoverageNotes) {
 		t.Fatalf("coverage %+v", res.Coverage)
 	}
 }

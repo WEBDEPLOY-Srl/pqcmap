@@ -318,7 +318,7 @@ func TestCoverageRowsMatchReportSchemaEnums(t *testing.T) {
 			t.Errorf("skipped reason %q absent from schema enum", source)
 		}
 	}
-	for _, proto := range catalog.SupportedProtocols {
+	for _, proto := range catalog.SupportedProtocols() {
 		if !identifierRE.MatchString(string(proto)) {
 			t.Errorf("supported protocol %q does not match %q", proto, identifierPattern)
 		}

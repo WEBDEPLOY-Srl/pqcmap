@@ -11,7 +11,7 @@ func init() {
 		Notes:    map[Profile]string{Pragmatic: "PP-26-4956 action 2: SMTP peers negotiate TLS opportunistically and many senders still need TLS 1.2; the advisory allows TLS 1.2 where TLS 1.3 is not possible", CNSA: "PP-26-4956 action 2: SMTP peers negotiate TLS opportunistically and many senders still need TLS 1.2; the advisory allows TLS 1.2 where TLS 1.3 is not possible"},
 	}
 	Register(Tool{
-		ID: ToolSMTPSTARTTLS, Name: "SMTP with STARTTLS", Kind: KindSTARTTLS,
+		ID: ToolSMTPSTARTTLS, Name: "SMTP with STARTTLS", Kind: KindSTARTTLS, SupportedProtocol: SupportedSMTPSTARTTLS,
 		Detection: Detection{Scheme: SchemeSMTP, Ports: []PortHint{{Port: 25, Proto: NetworkTCP, Hint: string(SchemeSMTP)}, {Port: 587, Proto: NetworkTCP, Hint: "submission"}}, Banners: []string{"220"}, STARTTLS: UpgradeSMTP},
 		Checks:    []Check{startTLSOfferedCheck.With(), tlsGroups.With(), tlsVersions.With(smtpTLS12), tlsCert.With()},
 	})

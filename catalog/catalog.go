@@ -44,11 +44,13 @@ type Check struct {
 	Run      func(Observations) []Finding `json:"-"`
 }
 type Tool struct {
-	ID        ToolID    `json:"id"`
-	Detection Detection `json:"detection"`
-	Name      string    `json:"name"`
-	Kind      Kind      `json:"kind"`
-	Checks    []Check   `json:"checks"`
+	ID                ToolID             `json:"id"`
+	Detection         Detection          `json:"detection"`
+	Name              string             `json:"name"`
+	Kind              Kind               `json:"kind"`
+	Checks            []Check            `json:"checks"`
+	Closes            []CoverageProtocol `json:"closes,omitempty"`
+	SupportedProtocol SupportedProtocol  `json:"-"`
 }
 type Finding struct {
 	Check    CheckID        `json:"check"`
@@ -153,19 +155,50 @@ var sshVersion = check(CheckSSHVersion, "SSH server version banner", []int{5},
 // importing catalog alone keeps the registry metadata-only.
 var Default = Registry{Coverage: CoverageRows}
 var registeredTools = map[ToolID]bool{}
+var registeredSupportedProtocols = map[ToolID]SupportedProtocol{}
 
 func Register(tool Tool) {
 	if _, err := ParseToolID(string(tool.ID)); err != nil {
 		panic(err)
+	}
+	for _, protocol := range tool.Closes {
+		if _, err := ParseCoverageProtocol(string(protocol)); err != nil {
+			panic(err)
+		}
+	}
+	if tool.SupportedProtocol != "" {
+		if !supportedProtocolIdentifier(string(tool.SupportedProtocol)) || tool.Kind == KindLocal {
+			panic("invalid supported protocol registration for tool: " + string(tool.ID))
+		}
 	}
 	if registeredTools[tool.ID] {
 		panic("duplicate tool id: " + string(tool.ID))
 	}
 	registeredTools[tool.ID] = true
 	Default.Tools = append(Default.Tools, tool)
+	if tool.SupportedProtocol != "" {
+		registeredSupportedProtocols[tool.ID] = tool.SupportedProtocol
+	}
+	Default.Coverage = OpenGaps()
+}
+
+// NetworkToolForPortHint finds a registered network tool declaring a port and
+// transport hint.
+func NetworkToolForPortHint(tools []Tool, port int, protocol NetworkProtocol) (Tool, bool) {
+	for _, tool := range tools {
+		if tool.Kind == KindLocal || tool.Detection.Scheme == SchemeUnset {
+			continue
+		}
+		for _, hint := range tool.Detection.Ports {
+			if hint.Port == port && hint.Proto == protocol {
+				return tool, true
+			}
+		}
+	}
+	return Tool{}, false
 }
 func init() {
-	Register(Tool{ID: ToolTLS, Name: "TLS", Kind: KindTLS, Checks: []Check{tlsGroups, tlsVersions, tlsCert}, Detection: Detection{
+	Register(Tool{ID: ToolTLS, Name: "TLS", Kind: KindTLS, SupportedProtocol: SupportedTLS, Checks: []Check{tlsGroups, tlsVersions, tlsCert}, Detection: Detection{
 		Scheme: SchemeTLS,
 		Ports: []PortHint{
 			{Port: 443, Proto: NetworkTCP, Hint: "https"}, {Port: 465, Proto: NetworkTCP, Hint: "smtps"},
@@ -178,7 +211,7 @@ func init() {
 		Packages: []string{"openssl", "caddy", string(SourceNginx)},
 		Binaries: []string{"caddy", string(SourceNginx)},
 	}})
-	Register(Tool{ID: ToolSSH, Name: "SSH", Kind: KindSSH, Checks: []Check{sshKex, sshHost, sshVersion}, Detection: Detection{
+	Register(Tool{ID: ToolSSH, Name: "SSH", Kind: KindSSH, SupportedProtocol: SupportedSSH, Checks: []Check{sshKex, sshHost, sshVersion}, Detection: Detection{
 		Scheme:   SchemeSSH,
 		Ports:    []PortHint{{Port: 22, Proto: NetworkTCP, Hint: string(SchemeSSH)}, {Port: 2222, Proto: NetworkTCP, Hint: "ssh-alt"}},
 		Banners:  []string{"SSH-"},

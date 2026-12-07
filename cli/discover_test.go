@@ -547,7 +547,7 @@ func TestCheckEndToEndWithRealProbes(t *testing.T) {
 	if fmt.Sprint(unchecked) != fmt.Sprint(want) {
 		t.Fatalf("unchecked %v", unchecked)
 	}
-	if r.Coverage == nil || len(r.Coverage.ProtocolsNotSupported) != len(catalog.CoverageRows) {
+	if r.Coverage == nil || len(r.Coverage.ProtocolsNotSupported) != len(catalog.OpenGaps()) {
 		t.Fatalf("coverage %+v", r.Coverage)
 	}
 	if code != 1 || r.Summary.Warn != 3 || r.Summary.Pass != 1 || r.Summary.Fail != 1 || r.Summary.Targets != 5 {

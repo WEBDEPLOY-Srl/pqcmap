@@ -201,7 +201,7 @@ func TestSchemaIdentifierConstantsMatchPattern(t *testing.T) {
 	for _, value := range catalog.CoverageSources {
 		values["coverage source:"+string(value)] = string(value)
 	}
-	for _, value := range catalog.SupportedProtocols {
+	for _, value := range catalog.SupportedProtocols() {
 		values["supported protocol:"+string(value)] = string(value)
 	}
 	for _, row := range catalog.CoverageRows {
@@ -240,7 +240,7 @@ func TestCatalogIdentifierSetsMatchReportParsers(t *testing.T) {
 	}
 	expected := map[string][]string{
 		"coverageSources":    identifierStrings(catalog.CoverageSources),
-		"supportedProtocols": identifierStrings(catalog.SupportedProtocols),
+		"supportedProtocols": identifierStrings(catalog.SupportedProtocols()),
 		"socketIdentified":   identifierStrings(report.SocketIdentifiedValues),
 		"nameSources":        identifierStrings(report.NameSourceValues),
 		"softwareSources":    identifierStrings(report.SoftwareSourceValues),

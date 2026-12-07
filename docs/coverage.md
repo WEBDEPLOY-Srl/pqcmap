@@ -46,7 +46,7 @@ The protocols with a registered tool in this build: `tls` and `ssh`, plus `smtp-
 
 ## `protocolsNotSupported`
 
-Static rows from `catalog.CoverageRows`. A discovered listener on one of these ports is reported as `unchecked` (`no_tool`, `udp_not_probeable` or on the skip list) and is not graded.
+Rows from `catalog.OpenGaps()`, derived from registered tools' `Closes` metadata against `catalog.CoverageRows`. A discovered listener on one of these ports is reported as `unchecked` (`no_tool`, `udp_not_probeable` or on the skip list) and is not graded.
 
 | Protocol | Ports | Transport | Reason |
 |---|---|---|---|

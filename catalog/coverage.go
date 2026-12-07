@@ -35,13 +35,6 @@ const (
 	SourceCaddyData       CoverageSource = "caddy-data"
 )
 
-const (
-	SupportedTLS          SupportedProtocol = "tls"
-	SupportedSSH          SupportedProtocol = "ssh"
-	SupportedSMTPSTARTTLS SupportedProtocol = "smtp-starttls"
-	SupportedIMAPSTARTTLS SupportedProtocol = "imap-starttls"
-)
-
 var CoverageSources = []CoverageSource{
 	SourceProcNetTCP, SourceProcNetUDP, SourceSniffTCP, SourceProcessMap, SourceNetNS, SourceCaddyfile,
 	SourceCaddyJSON, SourceNginx, SourcePostfix, SourceCertificateSANs, SourceHostname, SourceDPKG,
@@ -53,8 +46,6 @@ var SkippedReasons = []SkippedReason{
 	CoverageRootRequired, CoverageUnsupportedPlatform, CoverageUnsupportedPackageManager,
 	CoverageNotPresent, CoverageDisabledByFlag, CoverageForeignKeyring, CoverageParseError,
 }
-
-var SupportedProtocols = []SupportedProtocol{SupportedTLS, SupportedSSH, SupportedSMTPSTARTTLS, SupportedIMAPSTARTTLS}
 
 const (
 	ProtocolLDAPS                     CoverageProtocol  = "ldaps"
@@ -122,6 +113,62 @@ func parseCoverageEnum[T ~string](raw string, values []T) (T, error) {
 	return zero, fmt.Errorf("unknown coverage value %q", raw)
 }
 
+// OpenGaps returns coverage rows not closed by a registered tool.
+func OpenGaps() []Coverage {
+	closed := make(map[CoverageProtocol]bool)
+	for _, tool := range Default.Tools {
+		for _, protocol := range tool.Closes {
+			closed[protocol] = true
+		}
+	}
+	var gaps []Coverage
+	for _, row := range CoverageRows {
+		if !closed[row.Protocol] {
+			row.Ports = append([]int{}, row.Ports...)
+			gaps = append(gaps, row)
+		}
+	}
+	return gaps
+}
+
+// SupportedProtocols returns registered protocols in canonical ToolIDs order.
+func SupportedProtocols() []SupportedProtocol {
+	seen := make(map[SupportedProtocol]bool)
+	var protocols []SupportedProtocol
+	for _, toolID := range ToolIDs {
+		protocol, ok := registeredSupportedProtocols[toolID]
+		if ok && !seen[protocol] {
+			seen[protocol] = true
+			protocols = append(protocols, protocol)
+		}
+	}
+	return protocols
+}
+
+// SupportedProtocolForScheme reports the protocol declared by a registered
+// network tool for the scheme.
+func SupportedProtocolForScheme(scheme Scheme) (SupportedProtocol, bool) {
+	for _, tool := range Default.Tools {
+		if tool.Detection.Scheme == scheme && tool.Kind != KindLocal && tool.SupportedProtocol != "" {
+			return tool.SupportedProtocol, true
+		}
+	}
+	return "", false
+}
+
+func supportedProtocolIdentifier(raw string) bool {
+	if len(raw) < 2 || len(raw) > 40 || raw[0] < 'a' || raw[0] > 'z' {
+		return false
+	}
+	for i := 1; i < len(raw); i++ {
+		c := raw[i]
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' {
+			return false
+		}
+	}
+	return true
+}
+
 func ParseCoverageSource(raw string) (CoverageSource, error) {
 	return parseCoverageEnum(raw, CoverageSources)
 }
@@ -143,7 +190,15 @@ func (v *SkippedReason) UnmarshalText(data []byte) error {
 	return err
 }
 func ParseSupportedProtocol(raw string) (SupportedProtocol, error) {
-	return parseCoverageEnum(raw, SupportedProtocols)
+	if !supportedProtocolIdentifier(raw) {
+		return "", fmt.Errorf("supported protocol %q does not match the catalog identifier pattern", raw)
+	}
+	for _, protocol := range SupportedProtocols() {
+		if raw == string(protocol) {
+			return protocol, nil
+		}
+	}
+	return "", fmt.Errorf("unknown supported protocol %q", raw)
 }
 func (v *SupportedProtocol) UnmarshalText(data []byte) error {
 	parsed, err := ParseSupportedProtocol(string(data))

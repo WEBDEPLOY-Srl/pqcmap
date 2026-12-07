@@ -363,7 +363,7 @@ func TestCatalogDetectionAndCoverageJSONRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(output.Bytes(), &decoded); err != nil {
 		t.Fatal(err)
 	}
-	if len(decoded.Tools) != len(catalog.Default.Tools) || len(decoded.Coverage) != len(catalog.CoverageRows) {
+	if len(decoded.Tools) != len(catalog.Default.Tools) || len(decoded.Coverage) != len(catalog.OpenGaps()) {
 		t.Fatalf("catalog roundtrip: %d tools, %d coverage rows", len(decoded.Tools), len(decoded.Coverage))
 	}
 	for i, tool := range decoded.Tools {
@@ -374,7 +374,8 @@ func TestCatalogDetectionAndCoverageJSONRoundTrip(t *testing.T) {
 			t.Fatalf("tool order changed")
 		}
 	}
-	if decoded.Coverage[0].Protocol != catalog.CoverageRows[0].Protocol || decoded.Coverage[len(decoded.Coverage)-1].Reason != catalog.CoverageRows[len(catalog.CoverageRows)-1].Reason {
+	openGaps := catalog.OpenGaps()
+	if decoded.Coverage[0].Protocol != openGaps[0].Protocol || decoded.Coverage[len(decoded.Coverage)-1].Reason != openGaps[len(openGaps)-1].Reason {
 		t.Fatalf("coverage rows did not round-trip")
 	}
 }

@@ -61,17 +61,7 @@ func sourceForGlob(tool catalog.ToolID, glob string) (catalog.CoverageSource, bo
 
 // supportedProtocol maps a registered scanner scheme to the manifest value.
 func supportedProtocol(s catalog.Scheme) (catalog.SupportedProtocol, bool) {
-	switch s {
-	case catalog.SchemeTLS:
-		return catalog.SupportedTLS, true
-	case catalog.SchemeSSH:
-		return catalog.SupportedSSH, true
-	case catalog.SchemeSMTP:
-		return catalog.SupportedSMTPSTARTTLS, true
-	case catalog.SchemeIMAP:
-		return catalog.SupportedIMAPSTARTTLS, true
-	}
-	return "", false
+	return catalog.SupportedProtocolForScheme(s)
 }
 
 type coverageBuilder struct {
@@ -139,12 +129,16 @@ func (c *coverageBuilder) build() report.Coverage {
 	for _, s := range c.parseErrors {
 		cov.SourcesSkipped = append(cov.SourcesSkipped, report.CoverageSkipped{Source: s, Reason: catalog.CoverageParseError})
 	}
-	for _, scheme := range []catalog.Scheme{catalog.SchemeTLS, catalog.SchemeSSH, catalog.SchemeSMTP, catalog.SchemeIMAP} {
-		if p, ok := supportedProtocol(scheme); ok && c.schemes[scheme] {
-			cov.ProtocolsSupported = append(cov.ProtocolsSupported, p)
+	for _, protocol := range catalog.SupportedProtocols() {
+		for _, tool := range catalog.Default.Tools {
+			p, ok := supportedProtocol(tool.Detection.Scheme)
+			if ok && p == protocol && c.schemes[tool.Detection.Scheme] {
+				cov.ProtocolsSupported = append(cov.ProtocolsSupported, p)
+				break
+			}
 		}
 	}
-	for _, row := range catalog.CoverageRows {
+	for _, row := range catalog.OpenGaps() {
 		cov.ProtocolsNotSupported = append(cov.ProtocolsNotSupported, report.CoverageProtocol{Protocol: row.Protocol, Ports: append([]int{}, row.Ports...), Transport: row.Transport, Reason: row.Reason})
 	}
 	cov.Notes = append(cov.Notes, CoverageNotes...)

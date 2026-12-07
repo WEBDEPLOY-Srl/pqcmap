@@ -313,8 +313,8 @@ func catalogCmd(prog string, args []string, out, errOut io.Writer) int {
 		enc.SetIndent("", "  ")
 		e := enc.Encode(catalogExport{
 			CatalogVersion: catalog.CatalogVersion,
-			Tools:          catalog.Default.Tools, Coverage: catalog.Default.Coverage,
-			CoverageSources: catalog.CoverageSources, SupportedProtocols: catalog.SupportedProtocols,
+			Tools:          catalog.Default.Tools, Coverage: catalog.OpenGaps(),
+			CoverageSources: catalog.CoverageSources, SupportedProtocols: catalog.SupportedProtocols(),
 			SocketIdentified: report.SocketIdentifiedValues, NameSources: report.NameSourceValues,
 			SoftwareSources: report.SoftwareSourceValues,
 		})
