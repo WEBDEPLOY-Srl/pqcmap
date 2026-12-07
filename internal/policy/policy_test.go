@@ -56,11 +56,11 @@ func TestSourcePolicy(t *testing.T) {
 	for _, result := range scanClosedSetLiterals(root, closedValues, enumConstPositions) {
 		t.Errorf("source policy %s: %s", result.rule, result.path)
 	}
-	if visitedCount < 51 {
-		t.Fatalf("source policy visited %d files; want at least 51", visitedCount)
+	if visitedCount < 200 {
+		t.Fatalf("source policy visited %d files; want at least 200", visitedCount)
 	}
 	t.Logf("source policy visited %d files", visitedCount)
-	for _, name := range []string{"go.mod", "README.md", "probe/tlsprobe/tlsprobe.go"} {
+	for _, name := range []string{"go.mod", "README.md", "probe/tlsprobe/tlsprobe.go", ".github/ISSUE_TEMPLATE/bug_report.yml"} {
 		if !visited[name] {
 			t.Fatalf("source policy did not visit %s", name)
 		}
@@ -111,7 +111,7 @@ func scanTree(root string) []violation {
 			return nil
 		}
 		if entry.IsDir() {
-			if path != root && (entry.Name() == "vendor" || strings.HasPrefix(entry.Name(), ".") && entry.Name() != ".woodpecker") {
+			if path != root && (entry.Name() == "vendor" || strings.HasPrefix(entry.Name(), ".") && entry.Name() != ".woodpecker" && entry.Name() != ".github") {
 				return filepath.SkipDir
 			}
 			return nil
@@ -601,7 +601,7 @@ func publicDomainAllowed(domain string) bool {
 			return true
 		}
 	}
-	for _, allowed := range []string{"git.webdeploy.it", "webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org", "www.sitemaps.org"} {
+	for _, allowed := range []string{"webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org", "www.sitemaps.org", "www.contributor-covenant.org", "creativecommons.org"} {
 		if domain == allowed {
 			return true
 		}
@@ -634,12 +634,12 @@ var closedLiteralExemptions = map[string]string{
 }
 
 func TestPublicDomainAllowlist(t *testing.T) {
-	for _, domain := range []string{"example.org", "api.example.com", "host.invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "www.apache.org", "cyclonedx.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org", "git.webdeploy.it", "webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org", "www.sitemaps.org"} {
+	for _, domain := range []string{"example.org", "api.example.com", "host.invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "www.apache.org", "cyclonedx.org", "api.cyclonedx.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org", "webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org", "www.sitemaps.org", "www.contributor-covenant.org", "creativecommons.org"} {
 		if !publicDomainAllowed(domain) {
 			t.Errorf("approved domain rejected: %s", domain)
 		}
 	}
-	for _, domain := range []string{"service.example." + "dev", "host.private.test", "sub." + "webdeploy.it", "host." + "webdeploy.it", "evil." + "pqcmap.org", "other." + "w3." + "org", "other." + "inwd." + "org", "other." + "schema." + "org", "other." + "sitemaps." + "org"} {
+	for _, domain := range []string{"service.example." + "dev", "host.private.test", "sub." + "webdeploy.it", "host." + "webdeploy.it", "evil." + "pqcmap.org", "other." + "w3." + "org", "other." + "inwd." + "org", "other." + "schema." + "org", "other." + "sitemaps." + "org", "other." + "contributor-covenant." + "org", "contributor-covenant." + "org", "sub." + "creativecommons." + "org"} {
 		if publicDomainAllowed(domain) {
 			t.Errorf("unapproved domain accepted: %s", domain)
 		}

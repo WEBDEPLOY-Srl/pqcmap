@@ -1,0 +1,47 @@
+name: Feature request
+description: Suggest a focused improvement
+labels: [enhancement]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: pqcmap version
+      description: Paste the output of `pqcmap version`, or write “not applicable”.
+    validations:
+      required: false
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and version
+      description: Write “not applicable” if this is not platform-specific.
+    validations:
+      required: false
+  - type: textarea
+    id: command
+    attributes:
+      label: Command or workflow
+      description: Include flags. Replace real hostnames and addresses with example.net and 192.0.2.x.
+      render: shell
+    validations:
+      required: false
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: Describe the problem and the change that would address it.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Current behavior
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report snippet
+      description: Remove hostnames, IP addresses, credentials, tokens, and other secrets before posting.
+      render: text
+    validations:
+      required: false
