@@ -11,6 +11,7 @@ import (
 
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 	caddychecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/caddy"
+	dnschecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/dns"
 	gnupgchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/gnupg"
 	sshchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/ssh"
 	sshdchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/sshdconfig"
@@ -22,6 +23,8 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/local/gnupg"
 	"github.com/WEBDEPLOY-Srl/pqcmap/local/sshdconfig"
 	"github.com/WEBDEPLOY-Srl/pqcmap/local/wireguard"
+	dkimprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/dkim"
+	dnsprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/dns"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/sshprobe"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/starttls"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
@@ -100,6 +103,24 @@ func TestEveryDeclaredReasonIsEmitted(t *testing.T) {
 	for _, f := range localCheckFindings() {
 		got[f.Reason] = true
 	}
+	for _, obs := range []dnsprobe.ZoneObservation{
+		{Keys: []dnsprobe.DNSKey{{Algorithm: dnsprobe.AlgorithmMLDSA44}, {Algorithm: dnsprobe.AlgorithmMTLMLDSA44}, {Algorithm: dnsprobe.AlgorithmECDSAP384SHA384}, {Algorithm: dnsprobe.AlgorithmRSASHA256, RSABits: 4096}, {Algorithm: dnsprobe.AlgorithmRSASHA256, RSABits: 2048}, {Algorithm: dnsprobe.AlgorithmRSASHA256, RSABits: 1024}, {Algorithm: dnsprobe.AlgorithmECDSAP256SHA256}, {Algorithm: dnsprobe.AlgorithmED25519}, {Algorithm: dnsprobe.AlgorithmRSAMD5}, {Algorithm: dnsprobe.AlgorithmDSA}, {Algorithm: dnsprobe.AlgorithmRSASHA1}, {Algorithm: dnsprobe.AlgorithmDSANSEC3SHA1}, {Algorithm: dnsprobe.AlgorithmRSASHA1NSEC3SHA1}, {Algorithm: dnsprobe.AlgorithmECCGOST}, {Algorithm: dnsprobe.AlgorithmSM2SM3}, {Algorithm: dnsprobe.AlgorithmECCGOST12}, {Algorithm: dnsprobe.AlgorithmED448}, {Algorithm: dnsprobe.AlgorithmMLDSA44}, {Algorithm: dnsprobe.AlgorithmMTLMLDSA44}, {Algorithm: 253}, {Algorithm: 254}, {Algorithm: 222}}, Delegations: []dnsprobe.DS{{DigestType: dnsprobe.DigestSHA1, Digest: make([]byte, 20)}, {DigestType: dnsprobe.DigestSHA256, Digest: make([]byte, 32)}, {DigestType: dnsprobe.DigestSHA384, Digest: make([]byte, 48)}, {DigestType: dnsprobe.DigestGOST94, Digest: make([]byte, 32)}, {DigestType: dnsprobe.DigestGOST12, Digest: make([]byte, 32)}, {DigestType: dnsprobe.DigestSM3, Digest: make([]byte, 32)}, {DigestType: 255}}},
+		{Inconclusive: true},
+		{Delegations: []dnsprobe.DS{{DigestType: dnsprobe.DigestSHA1}}},
+		{Keys: []dnsprobe.DNSKey{{Algorithm: dnsprobe.AlgorithmRSASHA256, RSABits: 4096}, {Algorithm: dnsprobe.AlgorithmRSASHA512, RSABits: 3072}}},
+		{Keys: []dnsprobe.DNSKey{{Algorithm: dnsprobe.AlgorithmRSASHA256, RSABits: 2048}}},
+		{Keys: []dnsprobe.DNSKey{{Algorithm: dnsprobe.AlgorithmECDSAP256SHA256}}},
+		{},
+	} {
+		for _, f := range dnschecks.Zone(obs) {
+			got[f.Reason] = true
+		}
+	}
+	for _, obs := range []dkimprobe.Observation{{Records: 2, Invalid: true, SHA1: true, Revoked: true, Testing: true, Keys: []dkimprobe.Key{{Type: dkimprobe.KeyRSA, RSABits: 4096}, {Type: dkimprobe.KeyRSA, RSABits: 2048}, {Type: dkimprobe.KeyRSA, RSABits: 1024}, {Type: dkimprobe.KeyEd25519}, {Type: dkimprobe.KeyUnknown}}}, {}} {
+		for _, f := range dnschecks.DKIM(obs) {
+			got[f.Reason] = true
+		}
+	}
 	for r := range catalog.AllReasons() {
 		if !got[r] {
 			t.Errorf("declared reason never emitted: %s", r)
@@ -142,7 +163,7 @@ func TestCatalogIsJSONSerializable(t *testing.T) {
 
 func TestCatalogOutcomesAndAnchorsAreClosed(t *testing.T) {
 	validOutcomes := map[catalog.Outcome]bool{catalog.Pass: true, catalog.Warn: true, catalog.Fail: true, catalog.Info: true, catalog.Skipped: true, catalog.Error: true}
-	validAnchors := map[catalog.Anchor]bool{catalog.AnchorUnset: true, catalog.AnchorCNSA20: true, catalog.AnchorCNSA10: true, catalog.AnchorValsorda: true, catalog.AnchorLocalPolicy: true, catalog.AnchorAdvisory1: true, catalog.AnchorAdvisory2: true, catalog.AnchorAdvisory3: true, catalog.AnchorAdvisory4: true, catalog.AnchorAdvisory5: true, catalog.AnchorAdvisory6: true}
+	validAnchors := map[catalog.Anchor]bool{catalog.AnchorUnset: true, catalog.AnchorCNSA20: true, catalog.AnchorCNSA10: true, catalog.AnchorValsorda: true, catalog.AnchorLocalPolicy: true, catalog.AnchorAdvisory1: true, catalog.AnchorAdvisory2: true, catalog.AnchorAdvisory3: true, catalog.AnchorAdvisory4: true, catalog.AnchorAdvisory5: true, catalog.AnchorAdvisory6: true, catalog.AnchorIANADNSSEC: true}
 	for _, tool := range catalog.Default.Tools {
 		for _, check := range tool.Checks {
 			for _, reason := range check.Reasons {
@@ -205,6 +226,8 @@ func TestProfileNotesUseAccurateAnchorAttribution(t *testing.T) {
 						valid = strings.HasPrefix(note, "CNSA 1.0")
 					case anchor == catalog.AnchorLocalPolicy:
 						valid = strings.HasPrefix(note, "Local policy")
+					case anchor == catalog.AnchorIANADNSSEC:
+						valid = strings.HasPrefix(note, "IANA")
 					default:
 						t.Errorf("%s %s note has unhandled anchor %q", check.ID, reason.Code, anchor)
 					}
@@ -299,7 +322,7 @@ func TestCoverageRowsMatchReportSchemaEnums(t *testing.T) {
 			t.Errorf("%s remains closed as an enum", field)
 		}
 	}
-	for _, row := range catalog.CoverageRows {
+	for _, row := range catalog.OpenGaps() {
 		protocol := string(row.Protocol)
 		if !identifierRE.MatchString(protocol) {
 			t.Errorf("coverage protocol %q does not match %q", protocol, identifierPattern)
@@ -380,7 +403,7 @@ func TestCatalogIdentifiersAppearInCatalogJSON(t *testing.T) {
 			t.Errorf("reason %q absent from catalog.json", reason)
 		}
 	}
-	for _, row := range registry.Coverage {
+	for _, row := range catalog.OpenGaps() {
 		key := string(row.Protocol) + "\x00" + string(row.Reason)
 		if !coverage[key] {
 			t.Errorf("coverage row %q/%q absent from catalog.json", row.Protocol, row.Reason)

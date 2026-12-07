@@ -704,11 +704,17 @@ func publicDomainAllowed(domain string) bool {
 	for _, allowed := range []string{
 		"webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org",
 		"www.sitemaps.org", "www.contributor-covenant.org", "creativecommons.org",
-		"words.filippo.io",  // Valsorda source cited by the current catalog.
-		"media.defense.gov", // NSA advisory PDF cited by the current catalog.
-		"www.cnss.gov",      // CNSS policies index cited by the current catalog.
-		"csrc.nist.gov",     // FIPS and CSOR records cited by the catalog.
-		"www.iana.org",      // DNSSEC and DS registries cited by the catalog.
+		"words.filippo.io",     // Valsorda source cited by the current catalog.
+		"media.defense.gov",    // NSA advisory PDF cited by the current catalog.
+		"www.cnss.gov",         // CNSS policies index cited by the current catalog.
+		"csrc.nist.gov",        // FIPS and CSOR records cited by the catalog.
+		"www.iana.org",         // DNSSEC and DS registries cited by the catalog.
+		"bind9.readthedocs.io", // DNSSEC policy guide cited by the DNS checks.
+		"knot.pages.nic.cz",    // Knot DNS configuration reference cited by the DNS checks.
+		"doc.powerdns.com",     // PowerDNS DNSSEC and pdnsutil manuals cited by the DNS checks.
+		"manpages.debian.org",  // opendkim-genkey manual cited by the DKIM checks.
+		"docs.rspamd.com",      // Rspamd DKIM key guide cited by the DKIM checks.
+		"www.stalwart.email",   // Stalwart DKIM documentation cited by the DKIM checks.
 	} {
 		if domain == allowed {
 			return true

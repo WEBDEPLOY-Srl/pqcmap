@@ -67,6 +67,13 @@ func (v *Tag) UnmarshalText(b []byte) error {
 	return e
 }
 func (t Tag) String() string { return string([]byte{byte(t)}) }
+
+func (f Flag) String() string {
+	if f == FlagTesting || f == FlagStrict {
+		return string([]byte{byte(f)})
+	}
+	return ""
+}
 func ParseKeyType(raw string) (KeyType, error) {
 	switch raw {
 	case "rsa":

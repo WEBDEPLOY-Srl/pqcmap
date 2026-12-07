@@ -17,7 +17,7 @@ Every `discover` and `check` report carries a `coverage` object that states what
 | `caddyfile` | Caddyfile site addresses and Caddyfile audits |
 | `caddy-json` | Caddy JSON configuration (the autosave file at euid 0 only) |
 | `nginx` | nginx `server_name` directives |
-| `postfix` | Postfix `myhostname` |
+| `postfix` | Postfix `myhostname` and `mydomain` |
 | `certificate-sans` | DNS SANs of the certificate a TLS port returns |
 | `hostname` | the host's FQDN from `/etc/hostname` and `/etc/hosts` |
 | `dpkg` | package versions from `/var/lib/dpkg/status` |
@@ -42,7 +42,7 @@ Every `discover` and `check` report carries a `coverage` object that states what
 
 ## `protocolsSupported`
 
-The protocols with a registered tool in this build: `tls`, `ssh`, `smtp-starttls`, `imap-starttls`, `pop3-starttls`, `ldap-starttls`, `pgsql-tls` and `mysql-tls`. LDAPS, DNS-over-TLS and MQTT-TLS dedicated ports are graded by `tls` regardless of their application protocol.
+The protocols with a registered tool in this build: `tls`, `ssh`, `smtp-starttls`, `imap-starttls`, `pop3-starttls`, `ldap-starttls`, `pgsql-tls`, `mysql-tls`, `dnssec` and `dkim`. LDAPS, DNS-over-TLS and MQTT-TLS dedicated ports are graded by `tls` regardless of their application protocol.
 
 ## `protocolsNotSupported`
 
@@ -53,11 +53,9 @@ Rows from `catalog.OpenGaps()`, derived from registered tools' `Closes` metadata
 | `ipsec-ike` | 500, 4500 | `udp` | `no_tool` |
 | `openvpn` | 1194 | `tcp+udp` | `no_tool` |
 | `quic-http3` | 443 | `udp` | `no_tool` |
-| `dnssec` | none | `dns` | `planned` |
-| `dkim` | none | `dns` | `planned` |
 | `haproxy-config` | none | `file` | `no_tool` |
 
-`planned` marks DNS records planned for a later release; `no_tool` marks protocols for which pqcmap has no tool yet. `dkim_selector_unknown` is reserved for 0.3.0 DNS support (`kind: name`; hint: `pass --dkim-selector`); no producer emits it yet.
+`no_tool` marks protocols for which pqcmap has no tool yet. DNSSEC and DKIM queries use the configured system resolver or `--resolver`; DKIM domains without a discovered or supplied selector are `unchecked` with reason `dkim_selector_unknown`.
 
 ## `notes`
 

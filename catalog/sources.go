@@ -70,9 +70,6 @@ var undatedSources = map[SourceID]bool{
 // Sources intended for later phase 3 check guides or the CBOM documentation.
 // The 0.3.0 integrator must clear this map before release.
 var pendingCitation = map[SourceID]string{
-	SourceRFC6376:     "C",
-	SourceRFC8301:     "C",
-	SourceRFC8463:     "C",
 	SourceRFC9370:     "B:docs/feasibility/ikev2.md",
 	SourceRFC9000:     "Q",
 	SourceRFC9001:     "Q",

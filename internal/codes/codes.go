@@ -32,6 +32,7 @@ const (
 	StageSSH      ErrorStage = "ssh"
 	StageSTARTTLS ErrorStage = "starttls"
 	StagePrelude  ErrorStage = "prelude"
+	StageDNS      ErrorStage = "dns"
 	StageInternal ErrorStage = "internal"
 	// StageAudit marks errors of the local configuration audits.
 	StageAudit ErrorStage = "audit"
@@ -57,7 +58,7 @@ func (code *ErrorCode) UnmarshalText(data []byte) error {
 func ParseErrorStage(raw string) (ErrorStage, error) {
 	stage := ErrorStage(raw)
 	switch stage {
-	case StageBaseline, StageTLSGroup, StageTLS12, StageSSH, StageSTARTTLS, StagePrelude, StageInternal, StageAudit:
+	case StageBaseline, StageTLSGroup, StageTLS12, StageSSH, StageSTARTTLS, StagePrelude, StageDNS, StageInternal, StageAudit:
 		return stage, nil
 	default:
 		return "", fmt.Errorf("unknown error stage %q", raw)

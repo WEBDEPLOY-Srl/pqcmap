@@ -154,7 +154,7 @@ func TestDecodeStoredReportRejectsWithTypedError(t *testing.T) {
 func TestRenderExplainsToolFromNewerCatalog(t *testing.T) {
 	stored := report.New(catalog.Pragmatic, "0.2.0", "test")
 	stored.Targets = []report.Target{{
-		ID: "dnssec-zone://example.org", Tool: catalog.ToolID("dnssec-zone"), Address: "example.org", Name: "example.org",
+		ID: "dnssec://example.org", Tool: catalog.ToolID("dnssec-zone-next"), Address: "example.org", Name: "example.org",
 		Verdict: catalog.Pass, Findings: []report.Finding{}, Observations: report.Observations{TLS: nil, SSH: nil}, Errors: []report.Error{},
 	}}
 	stored.Recount()
@@ -170,7 +170,7 @@ func TestRenderExplainsToolFromNewerCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, stderr bytes.Buffer
-	if code := render(string(ProgramPQCMap), []string{"--format", string(report.FormatText), path}, &out, &stderr); code != 2 || !strings.Contains(stderr.String(), `report uses tool "dnssec-zone" from a newer catalog; upgrade pqcmap to render it`) {
+	if code := render(string(ProgramPQCMap), []string{"--format", string(report.FormatText), path}, &out, &stderr); code != 2 || !strings.Contains(stderr.String(), `report uses tool "dnssec-zone-next" from a newer catalog; upgrade pqcmap to render it`) {
 		t.Fatalf("exit=%d stderr=%q", code, stderr.String())
 	}
 }

@@ -155,7 +155,6 @@ func TestVerifiedCNSA2AndRFC10024Metadata(t *testing.T) {
 
 func TestPendingCitationAssignments(t *testing.T) {
 	want := map[SourceID]string{
-		SourceRFC6376: "C", SourceRFC8301: "C", SourceRFC8463: "C",
 		SourceRFC9370: "B:docs/feasibility/ikev2.md",
 		SourceRFC9000: "Q", SourceRFC9001: "Q",
 		SourceCycloneDX16: "D", SourceNISTCSOR: "D",

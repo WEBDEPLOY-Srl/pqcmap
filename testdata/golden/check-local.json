@@ -247,18 +247,6 @@
         "reason": "no_tool"
       },
       {
-        "protocol": "dnssec",
-        "ports": [],
-        "transport": "dns",
-        "reason": "planned"
-      },
-      {
-        "protocol": "dkim",
-        "ports": [],
-        "transport": "dns",
-        "reason": "planned"
-      },
-      {
         "protocol": "haproxy-config",
         "ports": [],
         "transport": "file",

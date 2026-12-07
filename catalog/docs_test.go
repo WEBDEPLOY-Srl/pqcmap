@@ -45,6 +45,11 @@ var requiredSoftwareSections = map[catalog.CheckID][]string{
 	catalog.CheckWireGuardPSK:    {string(serverWireGuard)},
 	catalog.CheckCaddyTLS:        {string(serverCaddy)},
 	catalog.CheckGnuPGKeys:       {string(serverGnuPG)},
+	catalog.CheckDNSSECKeys:      {"BIND", "Knot DNS", "PowerDNS"},
+	catalog.CheckDNSSECDS:        {"BIND", "Knot DNS", "PowerDNS"},
+	catalog.CheckDNSSECZone:      {"BIND", "Knot DNS", "PowerDNS"},
+	catalog.CheckDKIMKey:         {"OpenDKIM", "Rspamd", string(serverStalwart)},
+	catalog.CheckDKIMRecord:      {"OpenDKIM", "Rspamd", string(serverStalwart)},
 }
 
 func TestCatalogDocsConsistent(t *testing.T) {

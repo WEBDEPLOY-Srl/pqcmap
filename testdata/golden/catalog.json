@@ -1023,6 +1023,506 @@
       ]
     },
     {
+      "id": "dnssec-zone",
+      "detection": {
+        "scheme": "dnssec",
+        "ports": null,
+        "banners": null,
+        "tls": false,
+        "starttls": "",
+        "configFiles": null,
+        "rootOnly": null,
+        "roots": null,
+        "packages": null,
+        "binaries": null
+      },
+      "name": "DNSSEC zone",
+      "kind": "dns",
+      "checks": [
+        {
+          "id": "dnssec.keys",
+          "title": "DNSSEC signing algorithms",
+          "advisory": [
+            1,
+            3
+          ],
+          "reasons": [
+            {
+              "code": "dnssec.keys.mldsa44",
+              "summary": "ML-DSA DNSKEY algorithm",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              },
+              "notes": {
+                "cnsa": "CNSA 2.0 specifies ML-DSA-87; DNSSEC algorithms 18 and 19 encode ML-DSA-44 variants"
+              }
+            },
+            {
+              "code": "dnssec.keys.ecdsa_p384",
+              "summary": "ECDSA P-384 DNSKEY",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies P-384 for the transition; CNSA 2.0 specifies ML-DSA-87"
+              }
+            },
+            {
+              "code": "dnssec.keys.rsa_3072_or_more",
+              "summary": "RSA DNSKEY at least 3072 bits",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 permits RSA-3072 for the transition; CNSA 2.0 specifies ML-DSA-87"
+              }
+            },
+            {
+              "code": "dnssec.keys.rsa_2048_to_3071",
+              "summary": "RSA DNSKEY from 2048 through 3071 bits",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "advisory-3"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies a 3072-bit RSA minimum"
+              }
+            },
+            {
+              "code": "dnssec.keys.rsa_below_2048",
+              "summary": "RSA DNSKEY below 2048 bits",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "dnssec.keys.ecdsa_p256",
+              "summary": "ECDSA P-256 DNSKEY",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags P-256; CNSA 2.0 requires ML-DSA-87"
+              }
+            },
+            {
+              "code": "dnssec.keys.eddsa",
+              "summary": "EdDSA DNSKEY",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags EdDSA; CNSA 2.0 requires ML-DSA-87"
+              }
+            },
+            {
+              "code": "dnssec.keys.sha1_md5_dsa_or_gost94",
+              "summary": "Deprecated DNSSEC signing algorithm",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "dnssec.keys.gost12_or_sm2",
+              "summary": "GOST or SM2 signing algorithm",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 does not specify these national algorithms"
+              }
+            },
+            {
+              "code": "dnssec.keys.unknown_algorithm",
+              "summary": "Unknown DNSSEC signing algorithm",
+              "outcomes": {
+                "cnsa": "error",
+                "pragmatic": "error"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "dnssec.keys.iana_signing_not_recommended",
+              "summary": "IANA does not recommend signing with algorithm 10",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "iana-dnssec",
+                "pragmatic": "iana-dnssec"
+              }
+            },
+            {
+              "code": "dnssec.keys.iana_signing_may",
+              "summary": "IANA assigns signing MAY to algorithm",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "iana-dnssec",
+                "pragmatic": "iana-dnssec"
+              },
+              "notes": {
+                "cnsa": "IANA assigns MAY; validators are RECOMMENDED to support algorithms 14 and 16. Check resolver support before deployment",
+                "pragmatic": "IANA assigns MAY; validators are RECOMMENDED to support algorithms 14 and 16. Check resolver support before deployment"
+              }
+            }
+          ]
+        },
+        {
+          "id": "dnssec.ds",
+          "title": "DNSSEC delegation digests",
+          "advisory": null,
+          "reasons": [
+            {
+              "code": "dnssec.ds.digest_sha1",
+              "summary": "DS uses SHA-1",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "dnssec.ds.digest_sha256",
+              "summary": "DS uses SHA-256",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies SHA-384 for DS"
+              }
+            },
+            {
+              "code": "dnssec.ds.digest_sha384",
+              "summary": "DS uses SHA-384",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              }
+            },
+            {
+              "code": "dnssec.ds.digest_gost94",
+              "summary": "DS uses GOST R 34.11-94",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "dnssec.ds.digest_gost12_or_sm3",
+              "summary": "DS uses GOST 2012 or SM3",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies SHA-384 for DS"
+              }
+            },
+            {
+              "code": "dnssec.ds.digest_unknown",
+              "summary": "DS uses an unknown digest",
+              "outcomes": {
+                "cnsa": "error",
+                "pragmatic": "error"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "dnssec.ds.missing",
+              "summary": "No DS record at zone apex",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "local-policy",
+                "pragmatic": "local-policy"
+              }
+            }
+          ]
+        },
+        {
+          "id": "dnssec.zone",
+          "title": "DNSSEC zone state",
+          "advisory": null,
+          "reasons": [
+            {
+              "code": "dnssec.zone.unsigned",
+              "summary": "Zone has no DNSKEY records",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "local-policy",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "dnssec.zone.ds_without_dnskey",
+              "summary": "DS exists without DNSKEY",
+              "outcomes": {
+                "cnsa": "error",
+                "pragmatic": "error"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "dnssec.zone.inconclusive",
+              "summary": "DNSSEC query was inconclusive",
+              "outcomes": {
+                "cnsa": "error",
+                "pragmatic": "error"
+              },
+              "anchors": {}
+            }
+          ]
+        }
+      ],
+      "closes": [
+        "dnssec"
+      ]
+    },
+    {
+      "id": "dkim-record",
+      "detection": {
+        "scheme": "dkim",
+        "ports": null,
+        "banners": null,
+        "tls": false,
+        "starttls": "",
+        "configFiles": null,
+        "rootOnly": null,
+        "roots": null,
+        "packages": null,
+        "binaries": null
+      },
+      "name": "DKIM record",
+      "kind": "dns",
+      "checks": [
+        {
+          "id": "dkim.key",
+          "title": "DKIM public keys",
+          "advisory": [
+            1,
+            3
+          ],
+          "reasons": [
+            {
+              "code": "dkim.key.rsa_3072_or_more",
+              "summary": "RSA DKIM key at least 3072 bits",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 permits RSA-3072 for the transition; CNSA 2.0 requires ML-DSA-87"
+              }
+            },
+            {
+              "code": "dkim.key.rsa_2048_to_3071",
+              "summary": "RSA DKIM key from 2048 through 3071 bits",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "advisory-3"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies a 3072-bit RSA minimum; CNSA 2.0 requires ML-DSA-87"
+              }
+            },
+            {
+              "code": "dkim.key.rsa_below_2048",
+              "summary": "RSA DKIM key below 2048 bits",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "dkim.key.ed25519",
+              "summary": "Ed25519 DKIM key",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags EdDSA; CNSA 2.0 requires ML-DSA-87"
+              }
+            },
+            {
+              "code": "dkim.key.unknown_type",
+              "summary": "Unknown DKIM key type",
+              "outcomes": {
+                "cnsa": "error",
+                "pragmatic": "error"
+              },
+              "anchors": {}
+            }
+          ]
+        },
+        {
+          "id": "dkim.record",
+          "title": "DKIM record properties",
+          "advisory": null,
+          "reasons": [
+            {
+              "code": "dkim.record.sha1_permitted",
+              "summary": "DKIM permits SHA-1",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "dkim.record.revoked",
+              "summary": "DKIM key is revoked",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "local-policy",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "dkim.record.testing",
+              "summary": "DKIM key is in testing mode",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "local-policy",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "dkim.record.missing",
+              "summary": "DKIM record is missing",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "local-policy",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "dkim.record.multiple",
+              "summary": "Multiple DKIM records found",
+              "outcomes": {
+                "cnsa": "error",
+                "pragmatic": "error"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "dkim.record.invalid",
+              "summary": "DKIM record is invalid",
+              "outcomes": {
+                "cnsa": "error",
+                "pragmatic": "error"
+              },
+              "anchors": {}
+            }
+          ]
+        }
+      ],
+      "closes": [
+        "dkim"
+      ]
+    },
+    {
       "id": "gnupg-keyring",
       "detection": {
         "scheme": "audit:gnupg-keyring",
@@ -4925,18 +5425,6 @@
       "reason": "no_tool"
     },
     {
-      "protocol": "dnssec",
-      "ports": [],
-      "transport": "dns",
-      "reason": "planned"
-    },
-    {
-      "protocol": "dkim",
-      "ports": [],
-      "transport": "dns",
-      "reason": "planned"
-    },
-    {
       "protocol": "haproxy-config",
       "ports": [],
       "transport": "file",
@@ -4974,7 +5462,9 @@
     "pop3-starttls",
     "ldap-starttls",
     "pgsql-tls",
-    "mysql-tls"
+    "mysql-tls",
+    "dnssec",
+    "dkim"
   ],
   "socketIdentified": [
     "tls",

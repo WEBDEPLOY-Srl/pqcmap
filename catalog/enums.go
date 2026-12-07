@@ -22,6 +22,8 @@ const (
 	ToolGnuPGKeyring    ToolID = "gnupg-keyring"
 	ToolX509File        ToolID = "x509-file"
 	ToolJWKSFile        ToolID = "jwks-file"
+	ToolDNSSECZone      ToolID = "dnssec-zone"
+	ToolDKIMRecord      ToolID = "dkim-record"
 )
 
 const (
@@ -39,6 +41,11 @@ const (
 	CheckSSHHostkeys     CheckID = "ssh.hostkeys"
 	CheckSSHKEX          CheckID = "ssh.kex"
 	CheckSSHVersion      CheckID = "ssh.version"
+	CheckDNSSECKeys      CheckID = "dnssec.keys"
+	CheckDNSSECDS        CheckID = "dnssec.ds"
+	CheckDNSSECZone      CheckID = "dnssec.zone"
+	CheckDKIMKey         CheckID = "dkim.key"
+	CheckDKIMRecord      CheckID = "dkim.record"
 	CheckTLSCertificate  CheckID = "tls.certificate"
 	CheckTLSGroups       CheckID = "tls.groups"
 	CheckTLSVersions     CheckID = "tls.versions"
@@ -99,6 +106,39 @@ const (
 	ReasonSSHVersionOpenSSH99To105             Reason = "ssh.version.openssh_9_9_to_10_5"
 	ReasonSSHVersionOpenSSHBelow99             Reason = "ssh.version.openssh_below_9_9"
 	ReasonSSHVersionNotOpenSSHOrHidden         Reason = "ssh.version.not_openssh_or_hidden"
+	ReasonDNSSECMLDSA44                        Reason = "dnssec.keys.mldsa44"
+	ReasonDNSSECECDSAP384                      Reason = "dnssec.keys.ecdsa_p384"
+	ReasonDNSSECRSA3072                        Reason = "dnssec.keys.rsa_3072_or_more"
+	ReasonDNSSECRSA2048                        Reason = "dnssec.keys.rsa_2048_to_3071"
+	ReasonDNSSECRSASmall                       Reason = "dnssec.keys.rsa_below_2048"
+	ReasonDNSSECECDSAP256                      Reason = "dnssec.keys.ecdsa_p256"
+	ReasonDNSSECEdDSA                          Reason = "dnssec.keys.eddsa"
+	ReasonDNSSECOld                            Reason = "dnssec.keys.sha1_md5_dsa_or_gost94"
+	ReasonDNSSECGostSM2                        Reason = "dnssec.keys.gost12_or_sm2"
+	ReasonDNSSECUnknown                        Reason = "dnssec.keys.unknown_algorithm"
+	ReasonDNSSECNotRecommended                 Reason = "dnssec.keys.iana_signing_not_recommended"
+	ReasonDNSSECMAY                            Reason = "dnssec.keys.iana_signing_may"
+	ReasonDS_SHA1                              Reason = "dnssec.ds.digest_sha1"
+	ReasonDS_SHA256                            Reason = "dnssec.ds.digest_sha256"
+	ReasonDS_SHA384                            Reason = "dnssec.ds.digest_sha384"
+	ReasonDS_GOST94                            Reason = "dnssec.ds.digest_gost94"
+	ReasonDS_GOSTSM3                           Reason = "dnssec.ds.digest_gost12_or_sm3"
+	ReasonDS_Unknown                           Reason = "dnssec.ds.digest_unknown"
+	ReasonDS_Missing                           Reason = "dnssec.ds.missing"
+	ReasonZoneUnsigned                         Reason = "dnssec.zone.unsigned"
+	ReasonZoneDSWithoutKey                     Reason = "dnssec.zone.ds_without_dnskey"
+	ReasonZoneInconclusive                     Reason = "dnssec.zone.inconclusive"
+	ReasonDKIMRSA3072                          Reason = "dkim.key.rsa_3072_or_more"
+	ReasonDKIMRSA2048                          Reason = "dkim.key.rsa_2048_to_3071"
+	ReasonDKIMRSASmall                         Reason = "dkim.key.rsa_below_2048"
+	ReasonDKIMEd25519                          Reason = "dkim.key.ed25519"
+	ReasonDKIMUnknown                          Reason = "dkim.key.unknown_type"
+	ReasonDKIMSHA1                             Reason = "dkim.record.sha1_permitted"
+	ReasonDKIMRevoked                          Reason = "dkim.record.revoked"
+	ReasonDKIMTesting                          Reason = "dkim.record.testing"
+	ReasonDKIMMissing                          Reason = "dkim.record.missing"
+	ReasonDKIMMultiple                         Reason = "dkim.record.multiple"
+	ReasonDKIMInvalid                          Reason = "dkim.record.invalid"
 )
 
 const (
@@ -118,9 +158,9 @@ const (
 
 // ToolIDs is the canonical tool order; the network-tool subsequence orders
 // the derived supported-protocol list.
-var ToolIDs = []ToolID{ToolTLS, ToolSSH, ToolSMTPSTARTTLS, ToolIMAPSTARTTLS, ToolPOP3STARTTLS, ToolLDAPSTARTTLS, ToolPGSQLTLS, ToolMySQLTLS, ToolSSHDConfig, ToolWireGuardConfig, ToolCaddyfile, ToolGnuPGKeyring, ToolX509File, ToolJWKSFile}
+var ToolIDs = []ToolID{ToolTLS, ToolSSH, ToolSMTPSTARTTLS, ToolIMAPSTARTTLS, ToolPOP3STARTTLS, ToolLDAPSTARTTLS, ToolPGSQLTLS, ToolMySQLTLS, ToolSSHDConfig, ToolWireGuardConfig, ToolCaddyfile, ToolGnuPGKeyring, ToolX509File, ToolJWKSFile, ToolDNSSECZone, ToolDKIMRecord}
 
-var CheckIDs = []CheckID{CheckSSHHostkeys, CheckSSHKEX, CheckSSHVersion, CheckTLSCertificate, CheckTLSGroups, CheckTLSVersions, CheckSTARTTLSOffered}
+var CheckIDs = []CheckID{CheckSSHHostkeys, CheckSSHKEX, CheckSSHVersion, CheckTLSCertificate, CheckTLSGroups, CheckTLSVersions, CheckSTARTTLSOffered, CheckDNSSECKeys, CheckDNSSECDS, CheckDNSSECZone, CheckDKIMKey, CheckDKIMRecord}
 
 var ReasonCodes = []Reason{ReasonTLSGroupsDefaultHybridCNSA, ReasonTLSGroupsDefaultHybrid, ReasonTLSGroupsDefaultClassicalPQAvailable, ReasonTLSGroupsDefaultClassicalNoPQ, ReasonTLSGroupsClassicalAcceptedAlone, ReasonTLSGroupsP384AcceptedAlone, ReasonTLSGroupsP521AcceptedAlone, ReasonTLSGroupsNoInterimFallback, ReasonTLSGroupsPQOnly, ReasonTLSGroupsInconclusive, ReasonTLSVersionsTls13Only, ReasonTLSVersionsTls12Accepted, ReasonTLSVersionsTls13Unsupported, ReasonTLSVersionsInconclusive, ReasonSTARTTLSOfferedYes, ReasonSTARTTLSOfferedNo, ReasonSTARTTLSOfferedInconclusive, ReasonTLSCertificateKeyMLDSA87, ReasonTLSCertificateKeyMLDSA44Or65, ReasonTLSCertificateKeyRSA3072OrMore, ReasonTLSCertificateKeyP384, ReasonTLSCertificateKeyP521, ReasonTLSCertificateKeyP256, ReasonTLSCertificateKeyOtherEcdsa, ReasonTLSCertificateKeyEd25519, ReasonTLSCertificateKeyDsa, ReasonTLSCertificateKeyRSA2048To3071, ReasonTLSCertificateKeyRSABelow2048, ReasonTLSCertificateSignatureSHA1, ReasonTLSCertificateSignatureMD, ReasonTLSCertificateChainBelowLeaf, ReasonSSHKEXMlkemHybridOffered, ReasonSSHKEXMlkem1024P384Offered, ReasonSSHKEXSntrupOnlyPQOffered, ReasonSSHKEXNoPQKEXOffered, ReasonSSHKEXWeakCurveKEXOffered, ReasonSSHKEXECDHP384Offered, ReasonSSHKEXECDHP521Offered, ReasonSSHKEXFFDH3072OrMoreOffered, ReasonSSHKEXDHGexOffered, ReasonSSHKEXWeakKEXOffered, ReasonSSHHostkeysMLDSAHybridOffered, ReasonSSHHostkeysNoPQHostkeyOffered, ReasonSSHHostkeysEcdsaP256Offered, ReasonSSHHostkeysEcdsaP384Offered, ReasonSSHHostkeysEcdsaP521Offered, ReasonSSHHostkeysEd25519Offered, ReasonSSHHostkeysRSAOffered, ReasonSSHHostkeysDsaOffered, ReasonSSHVersionOpenSSH106OrLater, ReasonSSHVersionOpenSSH99To105, ReasonSSHVersionOpenSSHBelow99, ReasonSSHVersionNotOpenSSHOrHidden}
 
@@ -202,6 +242,21 @@ const (
 	EvidenceTLS12                   EvidenceKey = "tls12"
 	EvidenceTruncated               EvidenceKey = "truncated"
 	EvidenceVerifiedWithSystemRoots EvidenceKey = "verifiedWithSystemRoots"
+	EvidenceDNSAlgorithm            EvidenceKey = "dnsAlgorithm"
+	EvidenceDNSFlags                EvidenceKey = "dnsFlags"
+	EvidenceDNSKeyTags              EvidenceKey = "dnsKeyTags"
+	EvidenceDNSRSABits              EvidenceKey = "dnsRSABits"
+	EvidenceDNSDigestType           EvidenceKey = "dnsDigestType"
+	EvidenceDNSKeyTag               EvidenceKey = "dnsKeyTag"
+	EvidenceDNSApex                 EvidenceKey = "dnsApex"
+	EvidenceDNSInconclusive         EvidenceKey = "dnsInconclusive"
+	EvidenceDKIMEncoding            EvidenceKey = "dkimEncoding"
+	EvidenceDKIMRSABits             EvidenceKey = "dkimRSABits"
+	EvidenceDKIMRecordCount         EvidenceKey = "dkimRecordCount"
+	EvidenceDKIMInvalid             EvidenceKey = "dkimInvalid"
+	EvidenceDKIMHashAlgorithms      EvidenceKey = "dkimHashAlgorithms"
+	EvidenceDKIMFlags               EvidenceKey = "dkimFlags"
+	EvidenceDKIMRevoked             EvidenceKey = "dkimRevoked"
 )
 
 const PortHintPostgreSQL PortHintLabel = "postgresql"
@@ -234,6 +289,8 @@ const (
 	SchemeLDAP        Scheme = "ldap"
 	SchemePGSQL       Scheme = "pgsql"
 	SchemeMySQL       Scheme = "mysql"
+	SchemeDNSSEC      Scheme = "dnssec"
+	SchemeDKIM        Scheme = "dkim"
 )
 
 func AuditScheme(tool ToolID) Scheme { return Scheme(string(SchemeAuditPrefix) + string(tool)) }
@@ -255,6 +312,10 @@ func ToolIDForScheme(scheme Scheme) ToolID {
 		return ToolPGSQLTLS
 	case SchemeMySQL:
 		return ToolMySQLTLS
+	case SchemeDNSSEC:
+		return ToolDNSSECZone
+	case SchemeDKIM:
+		return ToolDKIMRecord
 	}
 	if strings.HasPrefix(string(scheme), string(SchemeAuditPrefix)) {
 		tool, _ := ParseToolID(strings.TrimPrefix(string(scheme), string(SchemeAuditPrefix)))
@@ -265,7 +326,7 @@ func ToolIDForScheme(scheme Scheme) ToolID {
 }
 func ParseScheme(raw string) (Scheme, error) {
 	switch Scheme(raw) {
-	case SchemeUnset, SchemeTLS, SchemeSSH, SchemeSMTP, SchemeIMAP, SchemePOP3, SchemeLDAP, SchemePGSQL, SchemeMySQL:
+	case SchemeUnset, SchemeTLS, SchemeSSH, SchemeSMTP, SchemeIMAP, SchemePOP3, SchemeLDAP, SchemePGSQL, SchemeMySQL, SchemeDNSSEC, SchemeDKIM:
 		return Scheme(raw), nil
 	}
 	if strings.HasPrefix(raw, string(SchemeAuditPrefix)) {
@@ -341,12 +402,14 @@ const (
 	ObservationSSH      ObservationKey = "ssh"
 	ObservationSTARTTLS ObservationKey = "starttls"
 	ObservationLocal    ObservationKey = "local"
+	ObservationDNS      ObservationKey = "dns"
+	ObservationDKIM     ObservationKey = "dkim"
 )
 
 func ParseObservationKey(raw string) (ObservationKey, error) {
 	v := ObservationKey(raw)
 	switch v {
-	case ObservationTLS, ObservationSSH, ObservationSTARTTLS, ObservationLocal:
+	case ObservationTLS, ObservationSSH, ObservationSTARTTLS, ObservationLocal, ObservationDNS, ObservationDKIM:
 		return v, nil
 	}
 	return "", fmt.Errorf("unknown observation key %q", raw)
@@ -447,7 +510,7 @@ func (v *Anchor) UnmarshalText(b []byte) error {
 func ParseKind(raw string) (Kind, error) {
 	v := Kind(raw)
 	switch v {
-	case KindTLS, KindSSH, KindSTARTTLS, KindLocal:
+	case KindTLS, KindSSH, KindSTARTTLS, KindLocal, KindDNS:
 		return v, nil
 	}
 	return "", fmt.Errorf("unknown kind %q", raw)
@@ -467,6 +530,8 @@ var EvidenceKeys = []EvidenceKey{
 	EvidenceInterimResults, EvidenceIssuerCommonName, EvidenceLeaf, EvidenceModulusObserved, EvidenceOriginalBytes, EvidenceProbes, EvidenceRejectedAlone,
 	EvidenceRemote, EvidenceRSASizeObserved, EvidenceSelectedGroup, EvidenceSelectionNote, EvidenceServerOrder,
 	EvidenceSHA256, EvidenceSignatureAlgorithm, EvidenceTLS12, EvidenceTruncated, EvidenceVerifiedWithSystemRoots,
+	EvidenceDNSAlgorithm, EvidenceDNSFlags, EvidenceDNSKeyTags, EvidenceDNSRSABits, EvidenceDNSDigestType, EvidenceDNSKeyTag, EvidenceDNSApex, EvidenceDNSInconclusive,
+	EvidenceDKIMEncoding, EvidenceDKIMRSABits, EvidenceDKIMRecordCount, EvidenceDKIMInvalid, EvidenceDKIMHashAlgorithms, EvidenceDKIMFlags, EvidenceDKIMRevoked,
 }
 
 func ParseEvidenceKey(raw string) (EvidenceKey, error) {

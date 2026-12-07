@@ -570,6 +570,39 @@ var evidenceKeysByReason = map[catalog.Reason][]catalog.EvidenceKey{
 	catalog.ReasonSSHVersionOpenSSH99To105:             {catalog.EvidenceBanner},
 	catalog.ReasonSSHVersionOpenSSHBelow99:             {catalog.EvidenceBanner},
 	catalog.ReasonSSHVersionNotOpenSSHOrHidden:         {catalog.EvidenceBanner},
+	catalog.ReasonDNSSECMLDSA44:                        {catalog.EvidenceDNSAlgorithm, catalog.EvidenceDNSFlags, catalog.EvidenceDNSKeyTags, catalog.EvidenceDNSRSABits},
+	catalog.ReasonDNSSECECDSAP384:                      {catalog.EvidenceDNSAlgorithm, catalog.EvidenceDNSFlags, catalog.EvidenceDNSKeyTags, catalog.EvidenceDNSRSABits},
+	catalog.ReasonDNSSECRSA3072:                        {catalog.EvidenceDNSAlgorithm, catalog.EvidenceDNSFlags, catalog.EvidenceDNSKeyTags, catalog.EvidenceDNSRSABits},
+	catalog.ReasonDNSSECRSA2048:                        {catalog.EvidenceDNSAlgorithm, catalog.EvidenceDNSFlags, catalog.EvidenceDNSKeyTags, catalog.EvidenceDNSRSABits},
+	catalog.ReasonDNSSECRSASmall:                       {catalog.EvidenceDNSAlgorithm, catalog.EvidenceDNSFlags, catalog.EvidenceDNSKeyTags, catalog.EvidenceDNSRSABits},
+	catalog.ReasonDNSSECECDSAP256:                      {catalog.EvidenceDNSAlgorithm, catalog.EvidenceDNSFlags, catalog.EvidenceDNSKeyTags, catalog.EvidenceDNSRSABits},
+	catalog.ReasonDNSSECEdDSA:                          {catalog.EvidenceDNSAlgorithm, catalog.EvidenceDNSFlags, catalog.EvidenceDNSKeyTags, catalog.EvidenceDNSRSABits},
+	catalog.ReasonDNSSECOld:                            {catalog.EvidenceDNSAlgorithm, catalog.EvidenceDNSFlags, catalog.EvidenceDNSKeyTags, catalog.EvidenceDNSRSABits},
+	catalog.ReasonDNSSECGostSM2:                        {catalog.EvidenceDNSAlgorithm, catalog.EvidenceDNSFlags, catalog.EvidenceDNSKeyTags, catalog.EvidenceDNSRSABits},
+	catalog.ReasonDNSSECUnknown:                        {catalog.EvidenceDNSAlgorithm, catalog.EvidenceDNSFlags, catalog.EvidenceDNSKeyTags, catalog.EvidenceDNSRSABits},
+	catalog.ReasonDNSSECNotRecommended:                 {catalog.EvidenceDNSAlgorithm, catalog.EvidenceDNSKeyTags},
+	catalog.ReasonDNSSECMAY:                            {catalog.EvidenceDNSAlgorithm, catalog.EvidenceDNSKeyTags},
+	catalog.ReasonDS_SHA1:                              {catalog.EvidenceDNSDigestType, catalog.EvidenceDNSKeyTag},
+	catalog.ReasonDS_SHA256:                            {catalog.EvidenceDNSDigestType, catalog.EvidenceDNSKeyTag},
+	catalog.ReasonDS_SHA384:                            {catalog.EvidenceDNSDigestType, catalog.EvidenceDNSKeyTag},
+	catalog.ReasonDS_GOST94:                            {catalog.EvidenceDNSDigestType, catalog.EvidenceDNSKeyTag},
+	catalog.ReasonDS_GOSTSM3:                           {catalog.EvidenceDNSDigestType, catalog.EvidenceDNSKeyTag},
+	catalog.ReasonDS_Unknown:                           {catalog.EvidenceDNSDigestType, catalog.EvidenceDNSKeyTag},
+	catalog.ReasonDS_Missing:                           {catalog.EvidenceDNSApex},
+	catalog.ReasonZoneUnsigned:                         {catalog.EvidenceDNSApex},
+	catalog.ReasonZoneDSWithoutKey:                     {catalog.EvidenceDNSApex},
+	catalog.ReasonZoneInconclusive:                     {catalog.EvidenceDNSInconclusive},
+	catalog.ReasonDKIMRSA3072:                          {catalog.EvidenceDKIMEncoding, catalog.EvidenceDKIMRSABits},
+	catalog.ReasonDKIMRSA2048:                          {catalog.EvidenceDKIMEncoding, catalog.EvidenceDKIMRSABits},
+	catalog.ReasonDKIMRSASmall:                         {catalog.EvidenceDKIMEncoding, catalog.EvidenceDKIMRSABits},
+	catalog.ReasonDKIMEd25519:                          {catalog.EvidenceDKIMEncoding, catalog.EvidenceDKIMRSABits},
+	catalog.ReasonDKIMUnknown:                          {catalog.EvidenceDKIMEncoding, catalog.EvidenceDKIMRSABits},
+	catalog.ReasonDKIMSHA1:                             {catalog.EvidenceDKIMHashAlgorithms},
+	catalog.ReasonDKIMRevoked:                          {catalog.EvidenceDKIMRevoked},
+	catalog.ReasonDKIMTesting:                          {catalog.EvidenceDKIMFlags},
+	catalog.ReasonDKIMMissing:                          {catalog.EvidenceDKIMRecordCount},
+	catalog.ReasonDKIMMultiple:                         {catalog.EvidenceDKIMRecordCount},
+	catalog.ReasonDKIMInvalid:                          {catalog.EvidenceDKIMInvalid},
 }
 
 func observedText(reason catalog.Reason, summary string, observed map[string]any, observations Observations) string {
@@ -650,6 +683,34 @@ func evidenceLabel(key catalog.EvidenceKey) string {
 		return string(catalog.EvidenceInconclusive)
 	case catalog.EvidenceBanner:
 		return string(catalog.EvidenceBanner)
+	case catalog.EvidenceDNSAlgorithm:
+		return "DNSSEC algorithm"
+	case catalog.EvidenceDNSFlags:
+		return "DNSKEY flags"
+	case catalog.EvidenceDNSKeyTags:
+		return "DNSKEY tags"
+	case catalog.EvidenceDNSRSABits, catalog.EvidenceDKIMRSABits:
+		return "RSA bits"
+	case catalog.EvidenceDNSDigestType:
+		return "DS digest type"
+	case catalog.EvidenceDNSKeyTag:
+		return "DS key tag"
+	case catalog.EvidenceDNSApex:
+		return "zone apex"
+	case catalog.EvidenceDNSInconclusive:
+		return "DNS inconclusive"
+	case catalog.EvidenceDKIMEncoding:
+		return "DKIM key encoding"
+	case catalog.EvidenceDKIMRecordCount:
+		return "DKIM record count"
+	case catalog.EvidenceDKIMInvalid:
+		return "DKIM invalid"
+	case catalog.EvidenceDKIMHashAlgorithms:
+		return "DKIM hash algorithms"
+	case catalog.EvidenceDKIMFlags:
+		return "DKIM flags"
+	case catalog.EvidenceDKIMRevoked:
+		return "DKIM revoked"
 	default:
 		return string(key)
 	}
@@ -788,10 +849,32 @@ func renderEvidenceValue(value any) (string, bool) {
 		return sanitize.Remote([]byte(value), 512), true
 	case nil:
 		return "", false
-	case bool, int, int32, int64, uint, uint32, uint64, float32, float64:
+	case bool, int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64, float32, float64:
 		return fmt.Sprint(value), true
 	default:
-		return "", false
+		reflected := reflect.ValueOf(value)
+		if !reflected.IsValid() || (reflected.Kind() != reflect.Slice && reflected.Kind() != reflect.Array) || reflected.Len() == 0 {
+			return "", false
+		}
+		switch reflected.Type().Elem().Kind() {
+		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64, reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Float32, reflect.Float64:
+		default:
+			return "", false
+		}
+		const maxShown = 4
+		count := reflected.Len()
+		limit := count
+		if limit > maxShown {
+			limit = maxShown
+		}
+		items := make([]string, limit, limit+1)
+		for i := 0; i < limit; i++ {
+			items[i] = fmt.Sprint(reflected.Index(i).Interface())
+		}
+		if count > maxShown {
+			items = append(items, fmt.Sprintf("+%d more", count-maxShown))
+		}
+		return strings.Join(items, ", "), true
 	}
 }
 

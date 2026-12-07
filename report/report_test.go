@@ -29,6 +29,26 @@ func TestBoundObserved(t *testing.T) {
 	}
 }
 
+func TestRenderEvidenceValueSupportsNarrowIntegersAndNumericSlices(t *testing.T) {
+	cases := []struct {
+		value any
+		want  string
+	}{
+		{uint8(15), "15"},
+		{uint16(513), "513"},
+		{int8(-2), "-2"},
+		{int16(-513), "-513"},
+		{[]uint16{1, 2, 65535}, "1, 2, 65535"},
+		{[]int16{-1, 0, 1}, "-1, 0, 1"},
+	}
+	for _, tc := range cases {
+		got, ok := renderEvidenceValue(tc.value)
+		if !ok || got != tc.want {
+			t.Errorf("renderEvidenceValue(%#v)=(%q,%v), want %q", tc.value, got, ok, tc.want)
+		}
+	}
+}
+
 func TestTextDoesNotReorderReportFindings(t *testing.T) {
 	first, second := catalog.ReasonSSHVersionNotOpenSSHOrHidden, catalog.ReasonTLSGroupsDefaultHybrid
 	r := Report{Targets: []Target{{ID: string(catalog.SchemeSSH) + "://example.org:22", Tool: catalog.ToolSSH, Name: "example.org", Verdict: catalog.Warn, Findings: []Finding{{Reason: first, Title: "last"}, {Reason: second, Title: "first"}}}}}
