@@ -11,6 +11,7 @@ All notable changes to this project are documented here.
 - Add typed preludes and metadata-driven UDP discovery with shared socket gates.
 - Restrict DNS and QUIC probe socket calls to injected dialers at exact paths.
 - Add typed catalog sources and maintenance guidance.
+- Inventory parser fuzz targets and add a disabled CI fuzz step.
 
 ### Fixed
 

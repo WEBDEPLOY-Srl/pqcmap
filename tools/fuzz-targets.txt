@@ -1,0 +1,3 @@
+./probe/sshprobe FuzzParseKEXINIT
+./probe/sshprobe FuzzReadPacket
+./probe/sshprobe FuzzReadIdentificationBanner
