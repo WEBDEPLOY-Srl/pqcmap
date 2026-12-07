@@ -14,6 +14,148 @@
       ]
     }
   },
-  "components": [],
-  "dependencies": []
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "name": "BLAKE2s",
+      "bom-ref": "algorithm-blake2s",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "/etc/wireguard/wg0.conf"
+          },
+          {
+            "location": "/etc/wireguard/wg1.conf"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash"
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "ChaCha20-Poly1305",
+      "bom-ref": "algorithm-chacha20-poly1305",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "/etc/wireguard/wg0.conf"
+          },
+          {
+            "location": "/etc/wireguard/wg1.conf"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "ae"
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "X25519",
+      "bom-ref": "algorithm-x25519",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "/etc/wireguard/wg0.conf"
+          },
+          {
+            "location": "/etc/wireguard/wg1.conf"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.101.110",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "curve": "other/Curve25519",
+          "nistQuantumSecurityLevel": 0
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "WireGuard",
+      "bom-ref": "protocol-wireguard-0",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "/etc/wireguard/wg0.conf"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqcmap:wireguard:preshared-key-configured",
+          "value": "some-peer-missing"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "other",
+          "cryptoRefArray": [
+            "algorithm-blake2s",
+            "algorithm-chacha20-poly1305",
+            "algorithm-x25519"
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "WireGuard",
+      "bom-ref": "protocol-wireguard-1",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "/etc/wireguard/wg1.conf"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqcmap:wireguard:preshared-key-configured",
+          "value": "all-peers-present"
+        }
+      ],
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "other",
+          "cryptoRefArray": [
+            "algorithm-blake2s",
+            "algorithm-chacha20-poly1305",
+            "algorithm-x25519"
+          ]
+        }
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "protocol-wireguard-0",
+      "dependsOn": [
+        "algorithm-blake2s",
+        "algorithm-chacha20-poly1305",
+        "algorithm-x25519"
+      ]
+    },
+    {
+      "ref": "protocol-wireguard-1",
+      "dependsOn": [
+        "algorithm-blake2s",
+        "algorithm-chacha20-poly1305",
+        "algorithm-x25519"
+      ]
+    }
+  ]
 }

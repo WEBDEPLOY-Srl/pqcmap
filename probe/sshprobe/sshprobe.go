@@ -129,6 +129,7 @@ var knownAlgorithms = map[string]struct{}{
 	"ssh-mldsa44-ed25519": {}, "ssh-ed25519": {}, "ssh-rsa": {}, "rsa-sha2-256": {}, "rsa-sha2-512": {}, "ssh-dss": {},
 	"ecdsa-sha2-nistp256": {}, "ecdsa-sha2-nistp384": {}, "ecdsa-sha2-nistp521": {},
 	"sk-ecdsa-sha2-nistp256": {}, "sk-ecdsa-sha2-nistp256@openssh.com": {}, "sk-ssh-ed25519": {}, "sk-ssh-ed25519@openssh.com": {},
+	"webauthn-sk-ecdsa-sha2-nistp256@openssh.com": {}, "webauthn-sk-ssh-ed25519@openssh.com": {},
 	"aes128-ctr": {}, "aes192-ctr": {}, "aes256-ctr": {}, "aes128-cbc": {}, "aes192-cbc": {}, "aes256-cbc": {},
 	"aes128-gcm@openssh.com": {}, "aes192-gcm@openssh.com": {}, "aes256-gcm@openssh.com": {}, "chacha20-poly1305@openssh.com": {},
 	"3des-cbc": {}, "blowfish-cbc": {}, "cast128-cbc": {}, "arcfour": {}, "arcfour128": {}, "arcfour256": {},

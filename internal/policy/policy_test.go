@@ -12,6 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -609,26 +610,27 @@ func publicDomainAllowed(domain string) bool {
 }
 
 var closedLiteralExemptions = map[string]string{
-	"2.0":                                "SSH identification version carried as observed protocol data",
-	"RSA":                                "JWK key type used in parsed local-audit evidence",
-	"mlkem768nistp256-sha256":            "SSH key-exchange name from the local OpenSSH defaults table",
-	"DSA":                                "X.509 public-key algorithm label in free-text report evidence",
-	"ECDSA P-256":                        "X.509 public-key algorithm label in free-text report evidence",
-	"ECDSA P-384":                        "X.509 public-key algorithm label in free-text report evidence",
-	"ECDSA P-521":                        "X.509 public-key algorithm label in free-text report evidence",
-	"Ed25519":                            "public-key algorithm label in free-text SSH/TLS observations",
-	"ML-DSA-44":                          "public-key algorithm label in free-text report evidence",
-	"ML-DSA-65":                          "public-key algorithm label in free-text report evidence",
-	"ML-DSA-87":                          "public-key algorithm label in free-text report evidence",
-	"SecP256r1MLKEM768":                  "TLS named-group wire label in free-text observation fixtures",
-	"SecP384r1MLKEM1024":                 "TLS named-group wire label in free-text observation fixtures",
-	"X25519":                             "TLS named-group wire label in free-text observation fixtures",
-	"X25519MLKEM768":                     "TLS named-group wire label in free-text observation fixtures",
-	"mlkem768x25519-sha256":              "SSH KEX wire name in free-text observation fixtures",
-	"sntrup761x25519-sha512":             "SSH KEX wire name in free-text observation fixtures",
-	"ssh-mldsa44-ed25519":                "SSH host-key wire name in free-text observation fixtures",
-	"sk-ecdsa-sha2-nistp256@openssh.com": "SSH security-key ECDSA host-key wire name in existing checks",
-	"sk-ssh-ed25519@openssh.com":         "SSH security-key Ed25519 host-key wire name in existing checks",
+	"2.0":                                "Caddy version fixture in discover/software/software_test.go",
+	"RSA":                                "JWK key-type wire value parsed in local/jwks/jwks.go",
+	"mlkem768nistp256-sha256":            "SSH KEX default wire name in local/sshdconfig/defaults.go",
+	"mlkem1024nistp384-sha384":           "SSH KEX wire name in checks/ssh and test fixtures",
+	"DSA":                                "X.509 DSA labels in probe/tlsprobe and checks/tls",
+	"ECDSA P-256":                        "X.509 public-key algorithm label in certificate findings",
+	"ECDSA P-384":                        "X.509 public-key algorithm label in certificate findings",
+	"ECDSA P-521":                        "X.509 public-key algorithm label in certificate findings",
+	"Ed25519":                            "public-key algorithm label in SSH and TLS observations",
+	"ML-DSA-44":                          "public-key algorithm label in report evidence",
+	"ML-DSA-65":                          "public-key algorithm label in report evidence",
+	"ML-DSA-87":                          "public-key algorithm label in report evidence",
+	"SecP256r1MLKEM768":                  "TLS named-group wire value parsed from handshake observations",
+	"SecP384r1MLKEM1024":                 "TLS named-group wire value parsed from handshake observations",
+	"X25519":                             "TLS named-group wire value parsed from handshake observations",
+	"X25519MLKEM768":                     "TLS named-group wire value parsed from handshake observations",
+	"mlkem768x25519-sha256":              "SSH KEX wire name emitted by OpenSSH and parsed by probe/sshprobe",
+	"sntrup761x25519-sha512":             "SSH KEX wire name emitted by OpenSSH and parsed by probe/sshprobe",
+	"ssh-mldsa44-ed25519":                "SSH host-key wire name emitted by OpenSSH and parsed by probe/sshprobe",
+	"sk-ecdsa-sha2-nistp256@openssh.com": "OpenSSH security-key host-key wire name in checks/ssh and sshdconfig",
+	"sk-ssh-ed25519@openssh.com":         "OpenSSH security-key host-key wire name in checks/ssh and sshdconfig",
 }
 
 func TestPublicDomainAllowlist(t *testing.T) {
@@ -1009,6 +1011,10 @@ func closedSetDefinitions(root string) (map[string]bool, map[string]map[int]bool
 }
 
 func scanClosedSetLiterals(root string, closed map[string]bool, enumConstPositions map[string]map[int]bool) []violation {
+	return scanClosedSetLiteralsWithExemptions(root, closed, enumConstPositions, closedLiteralExemptions)
+}
+
+func scanClosedSetLiteralsWithExemptions(root string, closed map[string]bool, enumConstPositions map[string]map[int]bool, exemptions map[string]string) []violation {
 	var violations []violation
 	_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") {
@@ -1042,7 +1048,12 @@ func scanClosedSetLiterals(root string, closed map[string]bool, enumConstPositio
 				return true
 			}
 			value, err := strconv.Unquote(lit.Value)
-			if err != nil || !closed[value] || closedLiteralExemptions[value] != "" {
+			if err != nil || !closed[value] {
+				return true
+			}
+			rel := filepath.ToSlash(strings.TrimPrefix(path, root+string(os.PathSeparator)))
+			cbomProduction := strings.HasPrefix(rel, "report/cbom") && strings.HasSuffix(rel, ".go") && !strings.HasSuffix(rel, "_test.go")
+			if exemptions[value] != "" && !cbomProduction {
 				return true
 			}
 			parent := parents[lit]
@@ -1055,7 +1066,7 @@ func scanClosedSetLiterals(root string, closed map[string]bool, enumConstPositio
 			if idx, ok := parent.(*ast.IndexExpr); ok && idx.Index == lit {
 				return true
 			}
-			violations = append(violations, violation{path: filepath.ToSlash(strings.TrimPrefix(path, root+string(os.PathSeparator))), rule: "raw-closed-set-literal:" + value})
+			violations = append(violations, violation{path: rel, rule: "raw-closed-set-literal:" + value})
 			return true
 		})
 		return nil
@@ -1093,6 +1104,46 @@ func TestClosedSetLiteralCheckerRejectsCrossPackageLiterals(t *testing.T) {
 		if !values["raw-closed-set-literal:"+value] {
 			t.Errorf("cross-package literal %q was not detected: %v", value, got)
 		}
+	}
+}
+
+func TestClosedSetExemptionsDoNotCoverCBOMProductionFiles(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "report", "cbom_planted.go")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	source := []byte("package report\nfunc planted() string { return \"X25519\" }\n")
+	if err := os.WriteFile(path, source, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	closed, consts := closedSetDefinitions(filepath.Clean(filepath.Join("..", "..")))
+	got := scanClosedSetLiterals(root, closed, consts)
+	if len(got) != 1 || got[0].rule != "raw-closed-set-literal:X25519" {
+		t.Fatalf("CBOM production exemption suppressed raw literal: %v", got)
+	}
+}
+
+func TestEveryClosedLiteralExemptionHasARealRepositoryHit(t *testing.T) {
+	root := filepath.Clean(filepath.Join("..", ".."))
+	closed, consts := closedSetDefinitions(root)
+	values := make([]string, 0, len(closedLiteralExemptions))
+	for value := range closedLiteralExemptions {
+		values = append(values, value)
+	}
+	sort.Strings(values)
+	for _, value := range values {
+		justification := closedLiteralExemptions[value]
+		t.Run(value, func(t *testing.T) {
+			delete(closedLiteralExemptions, value)
+			defer func() { closedLiteralExemptions[value] = justification }()
+			for _, item := range scanClosedSetLiterals(root, closed, consts) {
+				if item.rule == "raw-closed-set-literal:"+value && item.path != "internal/policy/policy_test.go" {
+					return
+				}
+			}
+			t.Fatalf("exemption %q has no non-policy source hit", value)
+		})
 	}
 }
 

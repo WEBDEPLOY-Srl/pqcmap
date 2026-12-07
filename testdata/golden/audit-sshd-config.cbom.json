@@ -14,6 +14,119 @@
       ]
     }
   },
-  "components": [],
-  "dependencies": []
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "name": "ECDSA P-256",
+      "bom-ref": "algorithm-ecdsa-p-256",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "/etc/ssh/sshd_config"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "curve": "nist/P-256",
+          "nistQuantumSecurityLevel": 0
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "Ed25519",
+      "bom-ref": "algorithm-ed25519",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "/etc/ssh/sshd_config"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.101.112",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "curve": "other/Ed25519",
+          "nistQuantumSecurityLevel": 0
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "ML-KEM-768",
+      "bom-ref": "algorithm-ml-kem-768",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "/etc/ssh/sshd_config"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.4.2",
+        "algorithmProperties": {
+          "primitive": "kem",
+          "parameterSetIdentifier": "ML-KEM-768",
+          "nistQuantumSecurityLevel": 3
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "mlkem768x25519-sha256",
+      "bom-ref": "algorithm-mlkem768x25519-sha256",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "/etc/ssh/sshd_config"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "combiner",
+          "parameterSetIdentifier": "mlkem768x25519-sha256",
+          "curve": "other/Curve25519",
+          "nistQuantumSecurityLevel": 3
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "X25519",
+      "bom-ref": "algorithm-x25519",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "/etc/ssh/sshd_config"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.101.110",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "curve": "other/Curve25519",
+          "nistQuantumSecurityLevel": 0
+        }
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "algorithm-mlkem768x25519-sha256",
+      "dependsOn": [
+        "algorithm-ml-kem-768",
+        "algorithm-x25519"
+      ]
+    }
+  ]
 }

@@ -14,6 +14,98 @@
       ]
     }
   },
-  "components": [],
-  "dependencies": []
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "name": "ML-KEM-768",
+      "bom-ref": "algorithm-ml-kem-768",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "/home/alice/.gnupg"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.4.2",
+        "algorithmProperties": {
+          "primitive": "kem",
+          "parameterSetIdentifier": "ML-KEM-768",
+          "nistQuantumSecurityLevel": 3
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "ML-KEM-768+X25519",
+      "bom-ref": "algorithm-ml-kem-768-x25519",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "/home/alice/.gnupg"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "combiner",
+          "parameterSetIdentifier": "ML-KEM-768+X25519",
+          "curve": "other/Curve25519"
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "RSA-3072",
+      "bom-ref": "algorithm-rsa-3072",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "/home/alice/.gnupg"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.1",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "parameterSetIdentifier": "3072",
+          "nistQuantumSecurityLevel": 0
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "X25519",
+      "bom-ref": "algorithm-x25519",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "/home/alice/.gnupg"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.101.110",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "curve": "other/Curve25519",
+          "nistQuantumSecurityLevel": 0
+        }
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "algorithm-ml-kem-768-x25519",
+      "dependsOn": [
+        "algorithm-ml-kem-768",
+        "algorithm-x25519"
+      ]
+    }
+  ]
 }

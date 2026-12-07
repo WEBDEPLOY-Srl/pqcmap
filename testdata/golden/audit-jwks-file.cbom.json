@@ -14,6 +14,48 @@
       ]
     }
   },
-  "components": [],
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "name": "ECDSA P-256",
+      "bom-ref": "algorithm-ecdsa-p-256",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "/srv/jwks/keys.json"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "curve": "nist/P-256",
+          "nistQuantumSecurityLevel": 0
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "ML-DSA-87",
+      "bom-ref": "algorithm-ml-dsa-87",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "/srv/jwks/keys.json"
+          }
+        ]
+      },
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.3.19",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "parameterSetIdentifier": "ML-DSA-87",
+          "nistQuantumSecurityLevel": 5
+        }
+      }
+    }
+  ],
   "dependencies": []
 }

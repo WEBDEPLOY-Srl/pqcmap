@@ -246,8 +246,8 @@ func TestHostileBannerAndLargeNameListAreBounded(t *testing.T) {
 
 func TestCommonOpenSSHNamesAreNotReportedUnknown(t *testing.T) {
 	fields := []string{
-		"ext-info-s,kex-strict-s-v00@openssh.com",
-		"ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519@openssh.com,rsa-sha2-512-cert-v01@openssh.com",
+		"ext-info-s,kex-strict-s-v00@openssh.com,mlkem1024nistp384-sha384",
+		"ssh-ed25519-cert-v01@openssh.com,sk-ecdsa-sha2-nistp256,sk-ecdsa-sha2-nistp256@openssh.com,sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,webauthn-sk-ecdsa-sha2-nistp256@openssh.com,webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,sk-ssh-ed25519,sk-ssh-ed25519@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,webauthn-sk-ssh-ed25519@openssh.com,webauthn-sk-ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com",
 		"aes128-gcm@openssh.com,aes192-ctr", "aes128-gcm@openssh.com,aes192-ctr",
 		"hmac-sha1,umac-64@openssh.com", "hmac-sha1,umac-64@openssh.com",
 		"zlib@openssh.com", "zlib@openssh.com", "", "",

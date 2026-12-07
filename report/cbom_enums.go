@@ -26,11 +26,16 @@ const (
 	PrimitiveKeyAgree  Primitive = "key-agree"
 	PrimitiveCombiner  Primitive = "combiner"
 	PrimitiveSignature Primitive = "signature"
+	PrimitiveAE        Primitive = "ae"
+	PrimitiveHash      Primitive = "hash"
+	PrimitivePKE       Primitive = "pke"
 )
 
 const (
 	ProtocolTLS ProtocolType = "tls"
 	ProtocolSSH ProtocolType = "ssh"
+	// ProtocolWireGuard maps to CycloneDX's "other" protocol type; 1.6 has no WireGuard value.
+	ProtocolWireGuard ProtocolType = "other"
 )
 
 const RelatedCryptoPublicKey RelatedCryptoMaterialType = "public-key"
@@ -53,14 +58,16 @@ const (
 )
 
 const (
-	cbomCurveUnset           cbomCurve = ""
-	cbomCurveNISTP256        cbomCurve = "nist/P-256"
-	cbomCurveNISTP384        cbomCurve = "nist/P-384"
-	cbomCurveNISTP521        cbomCurve = "nist/P-521"
-	cbomCurveOtherCurve25519 cbomCurve = "other/Curve25519"
-	cbomCurveOtherEd25519    cbomCurve = "other/Ed25519"
-	cbomCurveOtherCurve448   cbomCurve = "other/Curve448"
-	cbomCurveOtherEd448      cbomCurve = "other/Ed448"
+	cbomCurveUnset              cbomCurve = ""
+	cbomCurveNISTP256           cbomCurve = "nist/P-256"
+	cbomCurveNISTP384           cbomCurve = "nist/P-384"
+	cbomCurveNISTP521           cbomCurve = "nist/P-521"
+	cbomCurveOtherCurve25519    cbomCurve = "other/Curve25519"
+	cbomCurveOtherEd25519       cbomCurve = "other/Ed25519"
+	cbomCurveOtherCurve448      cbomCurve = "other/Curve448"
+	cbomCurveOtherEd448         cbomCurve = "other/Ed448"
+	cbomCurveOtherBrainpoolP384 cbomCurve = "other/brainpoolP384r1"
+	cbomCurveOtherBrainpoolP512 cbomCurve = "other/brainpoolP512r1"
 )
 
 func parseCBOMEnum[T ~string](raw string, allowed ...T) (T, error) {
@@ -95,7 +102,7 @@ func (v *AssetType) UnmarshalText(b []byte) error {
 	return e
 }
 func ParsePrimitive(raw string) (Primitive, error) {
-	return parseCBOMEnum(raw, PrimitiveKEM, PrimitiveKeyAgree, PrimitiveCombiner, PrimitiveSignature)
+	return parseCBOMEnum(raw, PrimitiveKEM, PrimitiveKeyAgree, PrimitiveCombiner, PrimitiveSignature, PrimitiveAE, PrimitiveHash, PrimitivePKE)
 }
 func (v *Primitive) UnmarshalText(b []byte) error {
 	x, e := ParsePrimitive(string(b))
@@ -105,7 +112,7 @@ func (v *Primitive) UnmarshalText(b []byte) error {
 	return e
 }
 func ParseProtocolType(raw string) (ProtocolType, error) {
-	return parseCBOMEnum(raw, ProtocolTLS, ProtocolSSH)
+	return parseCBOMEnum(raw, ProtocolTLS, ProtocolSSH, ProtocolWireGuard)
 }
 func (v *ProtocolType) UnmarshalText(b []byte) error {
 	x, e := ParseProtocolType(string(b))
@@ -114,6 +121,13 @@ func (v *ProtocolType) UnmarshalText(b []byte) error {
 	}
 	return e
 }
+
+const (
+	cbomPropertyWireGuardPSKConfigured cbomPropertyName  = "pqcmap:wireguard:preshared-key-configured"
+	cbomPropertyAllPeersPresent        cbomPropertyValue = "all-peers-present"
+	cbomPropertySomePeerMissing        cbomPropertyValue = "some-peer-missing"
+)
+
 func ParseCertificateFormat(raw string) (CertificateFormat, error) {
 	return parseCBOMEnum(raw, CertificateX509)
 }
@@ -162,7 +176,7 @@ func (v *cbomProtocolVersion) UnmarshalText(b []byte) error {
 	return e
 }
 func parseCBOMCurve(raw string) (cbomCurve, error) {
-	return parseCBOMEnum(raw, cbomCurveNISTP256, cbomCurveNISTP384, cbomCurveNISTP521, cbomCurveOtherCurve25519, cbomCurveOtherEd25519, cbomCurveOtherCurve448, cbomCurveOtherEd448)
+	return parseCBOMEnum(raw, cbomCurveNISTP256, cbomCurveNISTP384, cbomCurveNISTP521, cbomCurveOtherCurve25519, cbomCurveOtherEd25519, cbomCurveOtherCurve448, cbomCurveOtherEd448, cbomCurveOtherBrainpoolP384, cbomCurveOtherBrainpoolP512)
 }
 func (v *cbomCurve) UnmarshalText(b []byte) error {
 	x, e := parseCBOMCurve(string(b))
