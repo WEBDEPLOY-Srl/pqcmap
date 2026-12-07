@@ -383,19 +383,7 @@ func (v *Outcome) UnmarshalText(b []byte) error {
 }
 func ParseAnchor(raw string) (Anchor, error) {
 	v := Anchor(raw)
-	for _, a := range []Anchor{
-		AnchorUnset,
-		AnchorAdvisory1,
-		AnchorAdvisory2,
-		AnchorAdvisory3,
-		AnchorAdvisory4,
-		AnchorAdvisory5,
-		AnchorAdvisory6,
-		AnchorCNSA10,
-		AnchorCNSA20,
-		AnchorLocalPolicy,
-		AnchorValsorda,
-	} {
+	for _, a := range AnchorValues {
 		if v == a {
 			return v, nil
 		}
