@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("<VirtualHost *:443>\nSSLProtocol -all +TLSv1.3\n</VirtualHost>")
