@@ -738,7 +738,9 @@ func nginxStatements(data []byte) ([]string, error) {
 		}
 		switch c {
 		case '\'', '"':
-			quote = c
+			if tokenStart {
+				quote = c
+			}
 			current.WriteByte(c)
 			lastDollar = false
 			tokenStart = false
@@ -783,7 +785,7 @@ func nginxStatements(data []byte) ([]string, error) {
 			lastDollar, tokenStart = false, true
 		default:
 			current.WriteByte(c)
-			lastDollar = c == '$'
+			lastDollar = c == '$' || c == '%'
 			tokenStart = false
 		}
 	}
@@ -797,7 +799,16 @@ func nginxStatements(data []byte) ([]string, error) {
 }
 
 func hasPlaceholder(value string) bool {
-	return strings.Contains(value, "${") || strings.Contains(value, "$")
+	return strings.Contains(value, "${") || strings.Contains(value, "$") || strings.Contains(value, "%{")
+}
+
+func PlainStatement(statement string, software Software) bool {
+	if software == SoftwareHAProxy {
+		if comment := strings.IndexByte(statement, '#'); comment >= 0 {
+			statement = statement[:comment]
+		}
+	}
+	return !strings.ContainsAny(statement, "\"'\\$") && !strings.Contains(statement, "%{")
 }
 
 func containsString(values []string, wanted string) bool {

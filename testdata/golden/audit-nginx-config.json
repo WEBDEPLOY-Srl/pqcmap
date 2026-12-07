@@ -1,0 +1,63 @@
+{
+  "privilege": "default",
+  "schemaVersion": "pqcmap-report/v1",
+  "scanner": {
+    "name": "pqcmap",
+    "version": "0.2.0",
+    "commit": "development",
+    "catalogVersion": "2026.12.1"
+  },
+  "profile": "pragmatic",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "audit://nginx-config/etc/nginx/nginx.conf",
+      "tool": "nginx-config",
+      "address": "/etc/nginx/nginx.conf",
+      "name": "/etc/nginx/nginx.conf",
+      "host": null,
+      "verdict": "pass",
+      "findings": [
+        {
+          "check": "tlsconf.groups",
+          "reason": "tlsconf.groups.hybrid_p384_only",
+          "outcome": "pass",
+          "anchor": "advisory-2",
+          "title": "A hybrid group is configured with no classical group weaker than P-384",
+          "observed": {
+            "groupCount": 2,
+            "scope": "global",
+            "software": "nginx"
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tlsconf.groups.md#tlsconfgroupshybrid_p384_only"
+        },
+        {
+          "check": "tlsconf.protocols",
+          "reason": "tlsconf.protocols.tls13_only",
+          "outcome": "pass",
+          "anchor": "advisory-2",
+          "title": "Only TLS 1.3 is enabled",
+          "observed": {
+            "configured": true,
+            "scope": "global",
+            "software": "nginx"
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tlsconf.protocols.md#tlsconfprotocolstls13_only"
+        }
+      ],
+      "observations": {
+        "tls": null,
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 1,
+    "pass": 1,
+    "warn": 0,
+    "fail": 0,
+    "error": 0
+  }
+}

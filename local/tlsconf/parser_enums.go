@@ -158,10 +158,10 @@ const (
 )
 
 func ParseNginxDirective(raw string) (NginxDirective, error) {
-	return parseTyped(raw, []NginxDirective{NginxInclude, NginxSSLProtocols, NginxSSLECDHCurve, NginxSSLConfCommand, NginxSSLCertificate, NginxSSLDHParam, NginxSSLCertificateKey, NginxSSLPasswordFile, NginxSSLSessionCache, NginxSSLSessionTimeout, NginxSSLSessionTickets, NginxSSLSessionTicketKey, NginxSSLPreferCiphers, NginxSSLCiphers, NginxSSLStapling, NginxSSLStaplingVerify, NginxSSLTrustedCert, NginxSSLClientCert, NginxSSLVerifyClient, NginxSSLVerifyDepth, NginxSSLCrl, NginxSSLOCSP, NginxSSLBufferSize, NginxSSLEarlyData, NginxSSLRejectHandshake, NginxSSLEngine, NginxSSLHandshakeTimeout, NginxSSLPreread, NginxProxySSL, NginxGRPCSSL, NginxUWSGITLS, NginxZoneSyncSSL})
+	return parseTypedExact(raw, []NginxDirective{NginxInclude, NginxSSLProtocols, NginxSSLECDHCurve, NginxSSLConfCommand, NginxSSLCertificate, NginxSSLDHParam, NginxSSLCertificateKey, NginxSSLPasswordFile, NginxSSLSessionCache, NginxSSLSessionTimeout, NginxSSLSessionTickets, NginxSSLSessionTicketKey, NginxSSLPreferCiphers, NginxSSLCiphers, NginxSSLStapling, NginxSSLStaplingVerify, NginxSSLTrustedCert, NginxSSLClientCert, NginxSSLVerifyClient, NginxSSLVerifyDepth, NginxSSLCrl, NginxSSLOCSP, NginxSSLBufferSize, NginxSSLEarlyData, NginxSSLRejectHandshake, NginxSSLEngine, NginxSSLHandshakeTimeout, NginxSSLPreread, NginxProxySSL, NginxGRPCSSL, NginxUWSGITLS, NginxZoneSyncSSL})
 }
 func ParseNginxKeyword(raw string) (NginxKeyword, error) {
-	return parseTyped(raw, []NginxKeyword{NginxBlockHTTP, NginxBlockServer, NginxListenerTLS, NginxListenerQUIC, NginxValueAuto, NginxCommandGroups, NginxCommandCurves, NginxCommandMinProtocol, NginxCommandProtocol})
+	return parseTypedExact(raw, []NginxKeyword{NginxBlockHTTP, NginxBlockServer, NginxListenerTLS, NginxListenerQUIC, NginxValueAuto, NginxCommandGroups, NginxCommandCurves, NginxCommandMinProtocol, NginxCommandProtocol})
 }
 func ParseApacheDirective(raw string) (ApacheDirective, error) {
 	return parseTyped(raw, []ApacheDirective{ApacheInclude, ApacheIncludeOptional, ApacheServerRoot, ApacheSSLProtocol, ApacheSSLOpenSSLConfCmd, ApacheSSLCertificateFile, ApacheSSLEngine, ApacheSSLCertificateKey, ApacheSSLCipherSuite, ApacheSSLUseStapling, ApacheSSLStaplingCache, ApacheSSLVerifyClient, ApacheSSLVerifyDepth, ApacheSSLSessionCache, ApacheSSLCertificateChain, ApacheSSLOptions, ApacheSSLHonorCipherOrder, ApacheSSLCompression, ApacheSSLSessionTickets, ApacheSSLSessionTicketKey})
@@ -234,6 +234,31 @@ func parseTyped[T ~string](raw string, values []T) (T, error) {
 	}
 	var zero T
 	return zero, errors.New("unknown configuration directive or keyword")
+}
+
+func parseTypedExact[T ~string](raw string, values []T) (T, error) {
+	for _, value := range values {
+		if raw == string(value) {
+			return value, nil
+		}
+	}
+	var zero T
+	return zero, errors.New("unknown configuration directive or keyword")
+}
+
+func CanonicalKeyword(raw string, software Software) string {
+	var canonical strings.Builder
+	for _, char := range raw {
+		if char == '\\' || char == '\'' || char == '"' {
+			continue
+		}
+		canonical.WriteRune(char)
+	}
+	value := canonical.String()
+	if software != SoftwareNginx {
+		return strings.ToLower(value)
+	}
+	return value
 }
 
 func (v *NginxDirective) UnmarshalText(data []byte) error {

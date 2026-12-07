@@ -2,17 +2,20 @@
 
 package tlsconf
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
-func TestParserDirectiveAndKeywordParsersFoldCase(t *testing.T) {
+func TestParserDirectiveAndKeywordParsersUseSoftwareCaseRules(t *testing.T) {
 	cases := []struct {
 		name string
 		got  string
 		want string
 		err  error
 	}{
-		{"nginx directive", string(mustParseNginxDirective(t, "SSL_PROTOCOLS")), string(NginxSSLProtocols), nil},
-		{"nginx keyword", string(mustParseNginxKeyword(t, "SERVER")), string(NginxBlockServer), nil},
+		{"nginx directive", string(mustParseNginxDirective(t, string(NginxSSLProtocols))), string(NginxSSLProtocols), nil},
+		{"nginx keyword", string(mustParseNginxKeyword(t, string(NginxBlockServer))), string(NginxBlockServer), nil},
 		{"apache directive", string(mustParseApacheDirective(t, "sslprotocol")), string(ApacheSSLProtocol), nil},
 		{"apache keyword", string(mustParseApacheKeyword(t, "virtualhost")), string(ApacheTagVirtualHost), nil},
 		{"haproxy directive", string(mustParseHAProxyDirective(t, "SSL-DEFAULT-BIND-CURVES")), string(HAProxySSLDefaultBindCurves), nil},
@@ -23,6 +26,14 @@ func TestParserDirectiveAndKeywordParsersFoldCase(t *testing.T) {
 	for _, tc := range cases {
 		if tc.got != tc.want {
 			t.Errorf("%s parsed %q; want %q", tc.name, tc.got, tc.want)
+		}
+	}
+	for _, raw := range []string{strings.ToUpper(string(NginxSSLProtocols)), strings.ToUpper(string(NginxBlockServer))} {
+		if _, err := ParseNginxDirective(raw); err == nil && raw == strings.ToUpper(string(NginxSSLProtocols)) {
+			t.Errorf("case-variant NGINX directive accepted: %q", raw)
+		}
+		if _, err := ParseNginxKeyword(raw); err == nil && raw == strings.ToUpper(string(NginxBlockServer)) {
+			t.Errorf("case-variant NGINX keyword accepted: %q", raw)
 		}
 	}
 }

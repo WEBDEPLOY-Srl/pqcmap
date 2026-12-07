@@ -40,3 +40,4 @@
 ./discover FuzzOpenDKIMConfig
 ./discover FuzzStalwartTOML
 ./cli FuzzTXTStrings
+./local/nginxconfig FuzzNginxConfig

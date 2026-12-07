@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("server {\nssl_protocols TLSv1.3;\nssl_ecdh_curve X25519MLKEM768;\n}")
