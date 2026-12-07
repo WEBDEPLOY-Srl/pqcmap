@@ -143,11 +143,17 @@ func (c Client) queryTCP(ctx context.Context, packet []byte, name string, typ RR
 
 // ResolverFromFile parses at most three numeric nameserver entries.
 func ResolverFromFile(data []byte) ([]string, error) {
+	servers, _, err := ResolverFromFileDetailed(data)
+	return servers, err
+}
+
+func ResolverFromFileDetailed(data []byte) ([]string, []string, error) {
 	if len(data) > 64*1024 {
-		return nil, ErrResolverConfigCap
+		return nil, nil, ErrResolverConfigCap
 	}
 	lines := 0
 	out := []string{}
+	notices := []string{}
 	for start := 0; start < len(data); {
 		end := start
 		for end < len(data) && data[end] != '\n' {
@@ -155,7 +161,7 @@ func ResolverFromFile(data []byte) ([]string, error) {
 		}
 		lines++
 		if lines > 1024 {
-			return nil, ErrResolverConfigCap
+			return nil, notices, ErrResolverConfigCap
 		}
 		line := string(data[start:end])
 		start = end + 1
@@ -172,17 +178,18 @@ func ResolverFromFile(data []byte) ([]string, error) {
 		if len(fields) >= 2 && fields[0] == "nameserver" {
 			ip, err := netip.ParseAddr(fields[1])
 			if err != nil {
-				return nil, fmt.Errorf("%w: invalid nameserver address", ErrResolverConfigMalformed)
+				notices = append(notices, fmt.Sprintf("resolv.conf line %d skipped: invalid nameserver address", lines))
+				continue
 			}
 			addr := net.JoinHostPort(ip.String(), "53")
 			out = append(out, addr)
 			if len(out) == 3 {
-				break
+				return out, notices, nil
 			}
 		}
 	}
 	if len(out) == 0 {
-		return nil, ErrResolverConfigMalformed
+		return nil, notices, ErrResolverConfigMalformed
 	}
-	return out, nil
+	return out, notices, nil
 }

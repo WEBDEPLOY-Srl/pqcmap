@@ -26,6 +26,7 @@ All notable changes to this project are documented here.
 - Add hand-written Debian 13 and Arch configuration fixtures with hostile parser samples.
 - Add sentinel errors for malformed SSH, target-file, stored-report, and STARTTLS inputs; cap extracted names.
 - Add bounded DNS message and DKIM record parsers with fuzz targets.
+- Add root-confined resolver selection and bounded DKIM selector metadata parsers.
 
 ### Fixed
 

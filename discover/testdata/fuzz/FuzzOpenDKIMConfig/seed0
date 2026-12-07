@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("Domain example.org\\nSelector mail\\nKeyTable file:/etc/opendkim/KeyTable\\n")

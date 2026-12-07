@@ -222,6 +222,19 @@ func TestResolverFromFileAcceptsIPv6ZoneAndCapsServers(t *testing.T) {
 	}
 }
 
+func TestResolverFromFileSkipsBadNameserverAndKeepsNotice(t *testing.T) {
+	servers, notices, err := ResolverFromFileDetailed([]byte("# managed by systemd\noptions timeout:2 attempts:3\nnameserver invalid.example\nnameserver 192.0.2.53 # fallback\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(servers) != 1 || servers[0] != "192.0.2.53:53" {
+		t.Fatalf("servers=%v", servers)
+	}
+	if len(notices) != 1 || !strings.Contains(notices[0], "line 3 skipped") {
+		t.Fatalf("notices=%v", notices)
+	}
+}
+
 func responseForQuery(q []byte, flags uint16) []byte {
 	p := 12
 	for {

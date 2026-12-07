@@ -18,6 +18,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 	_ "github.com/WEBDEPLOY-Srl/pqcmap/checks"
 	"github.com/WEBDEPLOY-Srl/pqcmap/docs"
+	dnsprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/dns"
 	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
@@ -131,10 +132,10 @@ func parseFlags(fs *flag.FlagSet, args []string, stdout, stderr io.Writer) error
 }
 
 type scanFlagOptions struct {
-	profile, format, out, sni, targets *string
-	timeout, interval                  *time.Duration
-	concurrency, maxTargets            *int
-	failOn                             *string
+	profile, format, out, sni, targets, resolver *string
+	timeout, interval                            *time.Duration
+	concurrency, maxTargets                      *int
+	failOn                                       *string
 }
 
 func newScanFlagSet(prog string) (*flag.FlagSet, scanFlagOptions) {
@@ -145,6 +146,7 @@ func newScanFlagSet(prog string) (*flag.FlagSet, scanFlagOptions) {
 		out:         fs.String(string(FlagOut), "", "write report to file"),
 		sni:         fs.String(string(FlagSNI), "", "TLS SNI name"),
 		targets:     fs.String(string(FlagTargets), "", "read targets from FILE (- for stdin)"),
+		resolver:    fs.String(string(FlagResolver), "", "numeric DNS resolver IP[:port] (default: first nameserver in /etc/resolv.conf)"),
 		timeout:     fs.Duration(string(FlagTimeout), 10*time.Second, "timeout per handshake"),
 		interval:    fs.Duration(string(FlagMinInterval), 250*time.Millisecond, "minimum delay between connections to a host"),
 		concurrency: fs.Int(string(FlagConcurrency), 4, "maximum concurrent targets"),
@@ -214,7 +216,11 @@ func scanWithScanners(prog string, args []string, out, errOut io.Writer, registr
 	profile, profileErr := catalog.ParseProfile(*options.profile)
 	format, formatErr := ParseOutputFormat(*options.format)
 	failOn, failOnErr := catalog.ParseOutcome(*options.failOn)
-	if (fs.NArg() == 0 && *options.targets == "") || (fs.NArg() > 0 && *options.targets != "") || profileErr != nil || formatErr != nil || (format != FormatAuto && format != FormatText && format != FormatJSON && format != FormatMarkdown && format != FormatPrometheus && format != FormatCBOM) || failOnErr != nil || (failOn != catalog.Fail && failOn != catalog.Warn) || *options.timeout <= 0 || *options.interval < 0 || *options.concurrency < 1 || *options.maxTargets < 1 {
+	var resolverErr error
+	if *options.resolver != "" {
+		_, resolverErr = dnsprobe.ParseResolverAddress(*options.resolver)
+	}
+	if (fs.NArg() == 0 && *options.targets == "") || (fs.NArg() > 0 && *options.targets != "") || profileErr != nil || formatErr != nil || (format != FormatAuto && format != FormatText && format != FormatJSON && format != FormatMarkdown && format != FormatPrometheus && format != FormatCBOM) || failOnErr != nil || (failOn != catalog.Fail && failOn != catalog.Warn) || *options.timeout <= 0 || *options.interval < 0 || *options.concurrency < 1 || *options.maxTargets < 1 || resolverErr != nil {
 		fmt.Fprintln(errOut, "invalid scan options or missing target")
 		return 2
 	}
@@ -236,7 +242,7 @@ func scanWithScanners(prog string, args []string, out, errOut io.Writer, registr
 			ts = append(ts, t)
 		}
 	}
-	scanOpts := scanOptions{profile: profile, timeout: *options.timeout, interval: *options.interval, concurrency: *options.concurrency, MaxTargets: *options.maxTargets}
+	scanOpts := scanOptions{profile: profile, timeout: *options.timeout, interval: *options.interval, concurrency: *options.concurrency, MaxTargets: *options.maxTargets, resolver: *options.resolver}
 	if e := targetLimitError(len(ts), scanOpts.MaxTargets); e != nil {
 		fmt.Fprintln(errOut, e)
 		return 2

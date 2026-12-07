@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"net/netip"
 	"os"
 	"strconv"
@@ -17,6 +18,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
 	"github.com/WEBDEPLOY-Srl/pqcmap/discover/names"
+	dnsprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/dns"
 	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
@@ -42,6 +44,7 @@ type discoveryDeps struct {
 	sockets    func(string) ([]discover.RawSocket, []report.Unchecked, error)
 	localAddrs func() ([]netip.Addr, error)
 	dialer     discover.Dialer
+	dnsDialer  dnsprobe.Dialer
 	clock      discover.Clock
 	stdin      io.Reader
 	hostname   func() (string, error)
@@ -56,6 +59,7 @@ func defaultDiscoveryDeps() discoveryDeps {
 		sockets:    discover.ProcSockets,
 		localAddrs: discover.InterfaceAddrs,
 		clock:      discover.SystemClock{},
+		dnsDialer:  &net.Dialer{},
 		stdin:      os.Stdin,
 		hostname:   os.Hostname,
 		scanners:   scanners,
@@ -84,6 +88,8 @@ func (l *portList) Set(v string) error {
 type discoveryFlagOptions struct {
 	format, out               *string
 	names, allowRoots         stringList
+	dkimSelectors             stringList
+	resolver                  *string
 	skipPorts                 portList
 	sniffAll                  *bool
 	sniffTimeout, minInterval *time.Duration
@@ -109,6 +115,8 @@ func newDiscoveryFlagSet(prog string, name CommandName, grading bool) (*flag.Fla
 	o.minInterval = fs.Duration(string(FlagMinInterval), discover.LocalMinInterval, "minimum delay between connections to a host (at least 250ms locally, 1s remotely)")
 	o.maxNames = fs.Int(string(FlagMaxNames), discover.DefaultMaxNames, "maximum TLS names probed per port")
 	if grading {
+		fs.Var(&o.dkimSelectors, string(FlagDKIMSelector), "DKIM selector to check (repeatable)")
+		o.resolver = fs.String(string(FlagResolver), "", "numeric DNS resolver IP[:port] (default: first nameserver in /etc/resolv.conf)")
 		o.profile = fs.String(string(FlagProfile), string(catalog.Pragmatic), fmt.Sprintf("grading profile: %s or %s", catalog.Pragmatic, catalog.CNSA))
 		o.failOn = fs.String(string(FlagFailOn), string(catalog.Fail), fmt.Sprintf("exit 1 on %s or %s", catalog.Fail, catalog.Warn))
 		o.timeout = fs.Duration(string(FlagTimeout), 10*time.Second, "timeout per handshake")
@@ -170,6 +178,20 @@ func parseDiscoveryFlags(prog string, fs *flag.FlagSet, o *discoveryFlagOptions,
 		fmt.Fprintf(errOut, "invalid %s options\n", fs.Name())
 		return run, 2
 	}
+	if o.grading {
+		if *o.resolver != "" {
+			if _, e := dnsprobe.ParseResolverAddress(*o.resolver); e != nil {
+				fmt.Fprintf(errOut, "invalid --resolver: %v\n", e)
+				return run, 2
+			}
+		}
+		for _, selector := range o.dkimSelectors {
+			if !validDNSSelector(selector) {
+				fmt.Fprintf(errOut, "invalid --dkim-selector %q\n", selector)
+				return run, 2
+			}
+		}
+	}
 	run.format = format
 	for _, raw := range o.names {
 		n, err := discover.ParseNameFlag(raw)
@@ -199,9 +221,13 @@ func parseDiscoveryFlags(prog string, fs *flag.FlagSet, o *discoveryFlagOptions,
 			return run, 2
 		}
 		run.profile, run.failOn = profile, failOn
-		run.scanOptions = scanOptions{profile: profile, timeout: *o.timeout, interval: run.interval, concurrency: *o.concurrency, MaxTargets: *o.maxTargets}
+		run.scanOptions = scanOptions{profile: profile, timeout: *o.timeout, interval: run.interval, concurrency: *o.concurrency, MaxTargets: *o.maxTargets, resolver: *o.resolver}
 	}
 	return run, 0
+}
+
+func validDNSSelector(s string) bool {
+	return discover.ValidDKIMSelector(s)
 }
 
 func allowRootError(dir string, err error) string {

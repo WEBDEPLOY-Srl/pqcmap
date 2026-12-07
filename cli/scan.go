@@ -14,8 +14,10 @@ import (
 	"time"
 
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
+	dnsprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/dns"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/sshprobe"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/starttls"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
@@ -32,6 +34,9 @@ type scanOptions struct {
 	profile                 catalog.Profile
 	timeout, interval       time.Duration
 	concurrency, MaxTargets int
+	resolver                string
+	dnsDialer               dnsprobe.Dialer
+	dnsFiles                discover.FileAccess
 }
 type scanner func(ctx context.Context, t targetArg, o scanOptions) report.Target
 type scannerEntry struct {

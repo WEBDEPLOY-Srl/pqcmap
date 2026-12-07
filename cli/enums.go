@@ -67,7 +67,7 @@ func ParseFlagName(raw string) (FlagName, error) {
 	value := FlagName(raw)
 	switch value {
 	case FlagHelpShort, FlagHelpLong, FlagProfile, FlagFormat, FlagOut, FlagSNI, FlagTimeout, FlagMinInterval, FlagConcurrency, FlagMaxTargets, FlagFailOn, FlagJSON, FlagTargets,
-		FlagTLSName, FlagSniffAll, FlagSkipPort, FlagSniffTimeout, FlagMaxNames, FlagAllowRoot, FlagFromNmap, FlagSSHDT:
+		FlagTLSName, FlagSniffAll, FlagSkipPort, FlagSniffTimeout, FlagMaxNames, FlagAllowRoot, FlagFromNmap, FlagSSHDT, FlagResolver, FlagDKIMSelector:
 		return value, nil
 	default:
 		return "", fmt.Errorf("unknown flag name %q", raw)
@@ -82,19 +82,21 @@ func (name *FlagName) UnmarshalText(data []byte) error {
 }
 
 const (
-	FlagHelpShort   FlagName = "-h"
-	FlagHelpLong    FlagName = "--help"
-	FlagProfile     FlagName = "profile"
-	FlagFormat      FlagName = "format"
-	FlagOut         FlagName = "out"
-	FlagSNI         FlagName = "sni"
-	FlagTimeout     FlagName = "timeout"
-	FlagMinInterval FlagName = "min-interval"
-	FlagConcurrency FlagName = "concurrency"
-	FlagMaxTargets  FlagName = "max-targets"
-	FlagFailOn      FlagName = "fail-on"
-	FlagJSON        FlagName = "json"
-	FlagTargets     FlagName = "targets"
+	FlagHelpShort    FlagName = "-h"
+	FlagHelpLong     FlagName = "--help"
+	FlagProfile      FlagName = "profile"
+	FlagFormat       FlagName = "format"
+	FlagOut          FlagName = "out"
+	FlagSNI          FlagName = "sni"
+	FlagTimeout      FlagName = "timeout"
+	FlagMinInterval  FlagName = "min-interval"
+	FlagConcurrency  FlagName = "concurrency"
+	FlagMaxTargets   FlagName = "max-targets"
+	FlagFailOn       FlagName = "fail-on"
+	FlagJSON         FlagName = "json"
+	FlagTargets      FlagName = "targets"
+	FlagResolver     FlagName = "resolver"
+	FlagDKIMSelector FlagName = "dkim-selector"
 )
 
 // Discovery flags (discover and check).

@@ -108,7 +108,7 @@ func (v *UncheckedKind) UnmarshalText(data []byte) error {
 	return err
 }
 func ParseUncheckedReason(raw string) (UncheckedReason, error) {
-	return parseReportEnum(raw, []UncheckedReason{UncheckedUnknownProtocol, UncheckedPlaintextOrUnknown, UncheckedSniffInconclusive, UncheckedTLSNameUnknown, UncheckedUDPNotProbeable, UncheckedRootRequired, UncheckedNoTool, UncheckedUnreachable, UncheckedSymlinkEscape, UncheckedPathOutsideRoots, UncheckedChangedDuringWalk, UncheckedNotRegularFile, UncheckedForeignKeyring, UncheckedTruncated, UncheckedDKIMSelectorUnknown, UncheckedUnsupportedPackageManager, UncheckedUnsupportedPlatform})
+	return parseReportEnum(raw, []UncheckedReason{UncheckedUnknownProtocol, UncheckedPlaintextOrUnknown, UncheckedSniffInconclusive, UncheckedTLSNameUnknown, UncheckedUDPNotProbeable, UncheckedRootRequired, UncheckedNoTool, UncheckedUnreachable, UncheckedSymlinkEscape, UncheckedPathOutsideRoots, UncheckedChangedDuringWalk, UncheckedNotRegularFile, UncheckedForeignKeyring, UncheckedTruncated, UncheckedDKIMSelectorUnknown, UncheckedValueUnresolved, UncheckedUnsupportedPackageManager, UncheckedUnsupportedPlatform})
 }
 func (v *UncheckedReason) UnmarshalText(data []byte) error {
 	parsed, err := ParseUncheckedReason(string(data))

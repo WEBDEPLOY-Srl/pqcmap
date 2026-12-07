@@ -35,3 +35,7 @@
 ./probe/dns FuzzParseDNSKEY
 ./probe/dns FuzzParseDS
 ./probe/dkim FuzzInspectKey
+./discover FuzzOpenDKIMKeyTable
+./discover FuzzRspamdUCL
+./discover FuzzOpenDKIMConfig
+./discover FuzzStalwartTOML

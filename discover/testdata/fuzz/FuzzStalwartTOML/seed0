@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("[signature.example]\\ndomain = \\\"example.org\\\"\\nselector = \\\"mail\\\"\\n")

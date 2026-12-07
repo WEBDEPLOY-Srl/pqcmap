@@ -238,6 +238,7 @@ const (
 	UncheckedForeignKeyring            UncheckedReason = "foreign_keyring"
 	UncheckedTruncated                 UncheckedReason = "truncated"
 	UncheckedDKIMSelectorUnknown       UncheckedReason = "dkim_selector_unknown"
+	UncheckedValueUnresolved           UncheckedReason = "value_unresolved"
 	UncheckedUnsupportedPackageManager UncheckedReason = "unsupported_package_manager"
 	UncheckedUnsupportedPlatform       UncheckedReason = "unsupported_platform"
 )
