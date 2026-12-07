@@ -6,6 +6,7 @@
 - [Coverage](coverage.md): discovery coverage and unchecked results.
 - [Dependencies](dependencies.md): dependency and build policy.
 - [Discovery](discovery.md): local inventory sources and limits.
+- [IKEv2 feasibility](feasibility/ikev2.md): active-probe risks and current ML-KEM draft status.
 - [Output formats](formats.md): report formats and targets-file contract.
 - [Report schema](schema/report-v1.schema.json): versioned JSON report schema.
 - [Validation example](validation/example.md): sample report validation.

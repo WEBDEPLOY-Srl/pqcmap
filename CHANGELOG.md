@@ -12,6 +12,7 @@ All notable changes to this project are documented here.
 - Add silent PostgreSQL SSLRequest probing and TLS grading.
 - Add bounded MySQL greeting parsing and SSLRequest TLS probing.
 - Run registered protocol preludes during bounded network discovery.
+- Document IKEv2 active-probe feasibility and draft ML-KEM identifier status.
 
 ### Changed
 
