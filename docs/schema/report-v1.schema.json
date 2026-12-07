@@ -319,11 +319,6 @@
                   ]
                 }
               ]
-            },
-            "local": {
-              "type": "null",
-              "additionalProperties": false,
-              "$comment": "Reserved; always null in report schema v1. Local-audit evidence is in findings[].observed."
             }
           }
         },

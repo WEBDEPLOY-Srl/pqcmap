@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 
@@ -115,7 +114,40 @@ func TestGoldenReportsValidate(t *testing.T) {
 	}
 }
 
-func TestGoldenObservationsLocalNullOrAbsent(t *testing.T) {
+func TestSchemaRejectsReservedObservationsLocal(t *testing.T) {
+	schemaBytes, err := os.ReadFile("../docs/schema/report-v1.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document any
+	if err := json.Unmarshal(schemaBytes, &document); err != nil {
+		t.Fatal(err)
+	}
+	compiler := jsonschema.NewCompiler()
+	if err := compiler.AddResource("report-v1.schema.json", document); err != nil {
+		t.Fatal(err)
+	}
+	schema, err := compiler.Compile("report-v1.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile("../testdata/golden/integration-tls13-rsa-pragmatic.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var value map[string]any
+	if err := json.Unmarshal(data, &value); err != nil {
+		t.Fatal(err)
+	}
+	targets := value["targets"].([]any)
+	observations := targets[0].(map[string]any)["observations"].(map[string]any)
+	observations["local"] = nil
+	if err := schema.Validate(value); err == nil {
+		t.Fatal("schema accepted reserved observations.local")
+	}
+}
+
+func TestGoldenObservationsLocalAbsent(t *testing.T) {
 	files, err := filepath.Glob("../testdata/golden/*.json")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("golden fixtures: %v (%d files)", err, len(files))
@@ -148,8 +180,8 @@ func TestGoldenObservationsLocalNullOrAbsent(t *testing.T) {
 					t.Errorf("targets[%d].observations have type %T", i, target["observations"])
 					continue
 				}
-				if local, exists := observations["local"]; exists && local != nil {
-					t.Errorf("targets[%d].observations.local = %T; want null or absent", i, local)
+				if _, exists := observations["local"]; exists {
+					t.Errorf("targets[%d].observations.local exists; want absent", i)
 				}
 			}
 		})
@@ -157,7 +189,11 @@ func TestGoldenObservationsLocalNullOrAbsent(t *testing.T) {
 }
 
 func TestSchemaIdentifierConstantsMatchPattern(t *testing.T) {
-	pattern := regexp.MustCompile(`^[a-z][a-z0-9-]{1,39}$`)
+	patternSource := schemaIdentifierPattern(t)
+	if cli.CatalogIdentifierPattern != patternSource {
+		t.Fatalf("CLI identifier pattern %q differs from schema %q", cli.CatalogIdentifierPattern, patternSource)
+	}
+	pattern := regexp.MustCompile(patternSource)
 	values := map[string]string{}
 	for _, value := range catalog.ToolIDs {
 		values["tool:"+string(value)] = string(value)
@@ -230,23 +266,54 @@ func TestCatalogIdentifierSetsMatchReportParsers(t *testing.T) {
 	}
 }
 
-func TestCatalogIdentifierGuardRejectsParserOnlyValues(t *testing.T) {
-	pattern := regexp.MustCompile(`^[a-z][a-z0-9-]{1,39}$`)
-	planted := "planted-source"
-	if !pattern.MatchString(planted) {
-		t.Fatalf("planted value %q must match the pattern", planted)
+func TestReportIdentifierParsersMatchExportedValues(t *testing.T) {
+	pattern := regexp.MustCompile(schemaIdentifierPattern(t))
+	tests := []struct {
+		name   string
+		values []string
+		parse  func(string) error
+	}{
+		{"socket identification", identifierStrings(report.SocketIdentifiedValues), func(value string) error { _, err := report.ParseSocketIdentified(value); return err }},
+		{"name source", identifierStrings(report.NameSourceValues), func(value string) error { _, err := report.ParseNameSource(value); return err }},
+		{"software source", identifierStrings(report.SoftwareSourceValues), func(value string) error { _, err := report.ParseSoftwareSource(value); return err }},
 	}
-	if missing := missingCatalogIdentifiers([]string{planted}, nil); !slices.Equal(missing, []string{planted}) {
-		t.Fatalf("missing catalog value = %v; want %q", missing, planted)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, value := range tc.values {
+				if err := tc.parse(value); err != nil {
+					t.Errorf("Parse(%q): %v", value, err)
+				}
+			}
+			sentinel := "parser-only-sentinel"
+			if !pattern.MatchString(sentinel) {
+				t.Fatalf("sentinel %q does not match schema pattern", sentinel)
+			}
+			if err := tc.parse(sentinel); err == nil {
+				t.Errorf("Parse(%q) accepted pattern-valid value outside exported Values", sentinel)
+			}
+		})
 	}
-	parserOnly := "parser-only"
-	if !pattern.MatchString(parserOnly) {
-		t.Fatalf("parser-only value %q must match the pattern", parserOnly)
+}
+
+func schemaIdentifierPattern(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile("../docs/schema/report-v1.schema.json")
+	if err != nil {
+		t.Fatal(err)
 	}
-	tls := string(catalog.SupportedTLS)
-	if missing := missingCatalogIdentifiers([]string{tls, parserOnly}, []string{tls}); !slices.Equal(missing, []string{parserOnly}) {
-		t.Fatalf("parser-only value missing = %v; want %q", missing, parserOnly)
+	var schema struct {
+		Defs map[string]struct {
+			Pattern string `json:"pattern"`
+		} `json:"$defs"`
 	}
+	if err := json.Unmarshal(data, &schema); err != nil {
+		t.Fatal(err)
+	}
+	pattern := schema.Defs["coverageSource"].Pattern
+	if pattern == "" {
+		t.Fatal("schema coverageSource pattern missing")
+	}
+	return pattern
 }
 
 func identifierStrings[T ~string](values []T) []string {

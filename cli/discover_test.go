@@ -561,40 +561,48 @@ func TestCheckEndToEndWithRealProbes(t *testing.T) {
 func TestDiscoveryFlagErrors(t *testing.T) {
 	dir := t.TempDir()
 	fifo := filepath.Join(dir, "fifo")
-	createFIFOOrSkip(t, fifo, 0o644)
 	writable := filepath.Join(dir, "gw")
 	if err := os.Mkdir(writable, 0o775); err != nil {
 		t.Fatal(err)
 	}
 	_ = os.Chmod(writable, 0o775)
-	for _, tc := range []struct {
+	tests := []struct {
 		args []string
 		want string
 	}{
 		{[]string{"--" + string(FlagTLSName), "not a name"}, "invalid --name"},
 		{[]string{"--" + string(FlagTLSName), "example.org:2019"}, "port 2019 (Caddy admin API) is never probed"},
 		{[]string{"--" + string(FlagSkipPort), "0"}, "port must be in 1..65535"},
-		{[]string{"--" + string(FlagAllowRoot), fifo}, "--allow-root " + fifo + ": not a directory"},
 		{[]string{"--" + string(FlagAllowRoot), writable}, "unsafe --allow-root " + writable + ": "},
 		{[]string{"--" + string(FlagAllowRoot), "relative/dir"}, "invalid path"},
 		{[]string{"--" + string(FlagFormat), string(FormatMarkdown)}, "invalid check options"},
 		{[]string{"extra-argument"}, "invalid check options"},
-	} {
-		done := make(chan struct{})
-		var code int
-		var stderr string
-		go func() {
-			defer close(done)
-			code, _, _, stderr = runDiscoveryCLI(t, runCheck, tc.args, discoveryDeps{})
-		}()
-		select {
-		case <-done:
-		case <-time.After(time.Second):
-			t.Fatalf("%v did not return within 1s", tc.args)
-		}
-		if code != 2 || !strings.Contains(stderr, tc.want) {
-			t.Errorf("%v: exit %d stderr %q; want %q", tc.args, code, stderr, tc.want)
-		}
+	}
+	for _, tc := range tests {
+		t.Run(strings.Join(tc.args, " "), func(t *testing.T) { assertDiscoveryFlagError(t, tc.args, tc.want) })
+	}
+	t.Run("FIFO allow-root", func(t *testing.T) {
+		createFIFOOrSkip(t, fifo, 0o644)
+		assertDiscoveryFlagError(t, []string{"--" + string(FlagAllowRoot), fifo}, "--allow-root "+fifo+": not a directory")
+	})
+}
+
+func assertDiscoveryFlagError(t *testing.T, args []string, want string) {
+	t.Helper()
+	done := make(chan struct{})
+	var code int
+	var stderr string
+	go func() {
+		defer close(done)
+		code, _, _, stderr = runDiscoveryCLI(t, runCheck, args, discoveryDeps{})
+	}()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatalf("%v did not return within 1s", args)
+	}
+	if code != 2 || !strings.Contains(stderr, want) {
+		t.Errorf("%v: exit %d stderr %q; want %q", args, code, stderr, want)
 	}
 }
 

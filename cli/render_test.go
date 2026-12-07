@@ -168,6 +168,80 @@ func TestRenderExplainsToolFromNewerCatalog(t *testing.T) {
 	}
 }
 
+func TestRenderExplainsEveryOpenCatalogIdentifierField(t *testing.T) {
+	tests := []struct {
+		name, field, value string
+		data               any
+	}{
+		{"targets[].tool", string(storedFieldTool), "future-tool", map[string]any{"targets": []any{map[string]any{"tool": "future-tool"}}}},
+		{"targets[].findings[].check", "finding.check", "future.check", map[string]any{"targets": []any{map[string]any{"findings": []any{map[string]any{"check": "future.check"}}}}}},
+		{"targets[].findings[].reason", "finding.reason", "future.reason_code", map[string]any{"targets": []any{map[string]any{"findings": []any{map[string]any{"reason": "future.reason_code"}}}}}},
+		{"coverage.sourcesExamined[]", "coverage source", "future-source", map[string]any{"coverage": map[string]any{"sourcesExamined": []any{"future-source"}}}},
+		{"coverage.sourcesSkipped[].source", "coverage source", "future-source", map[string]any{"coverage": map[string]any{"sourcesSkipped": []any{map[string]any{"source": "future-source"}}}}},
+		{"coverage.protocolsSupported[]", "supported protocol", "future-protocol", map[string]any{"coverage": map[string]any{"protocolsSupported": []any{"future-protocol"}}}},
+		{"coverage.protocolsNotSupported[].protocol", "coverage protocol", "future-protocol", map[string]any{"coverage": map[string]any{"protocolsNotSupported": []any{map[string]any{"protocol": "future-protocol"}}}}},
+		{"inventory.sockets[].identified", "socket identification", "future-service", map[string]any{"inventory": map[string]any{"sockets": []any{map[string]any{"identified": "future-service"}}}}},
+		{"inventory.names.sources[]", "name source", "future-source", map[string]any{"inventory": map[string]any{"names": map[string]any{"sources": []any{"future-source"}}}}},
+		{"inventory.software[].source", "software source", "future-source", map[string]any{"inventory": map[string]any{"software": []any{map[string]any{"source": "future-source"}}}}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := json.Marshal(tc.data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = decodeStoredReport(data)
+			want := `report uses ` + tc.field + ` "` + tc.value + `" from a newer catalog; upgrade pqcmap to render it`
+			if err == nil || err.Error() != want {
+				t.Fatalf("decode error = %v; want %q", err, want)
+			}
+		})
+	}
+}
+
+func TestRenderNewerCatalogWalkIgnoresNestedObservedValues(t *testing.T) {
+	data, err := json.Marshal(map[string]any{"targets": []any{map[string]any{"findings": []any{map[string]any{"observed": map[string]any{"tool": "future-tool", "check": "future.check", "reason": "future.reason"}}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := explainNewerCatalogIdentifiers(data); err != nil {
+		t.Fatalf("nested observed value produced newer-catalog error: %v", err)
+	}
+}
+
+func TestRenderNewerCatalogWalkUsesStableFieldOrder(t *testing.T) {
+	data, err := json.Marshal(map[string]any{"targets": []any{map[string]any{"tool": "future-tool"}}, "coverage": map[string]any{"sourcesExamined": []any{"future-source"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `report uses coverage source "future-source" from a newer catalog; upgrade pqcmap to render it`
+	for range 20 {
+		err := explainNewerCatalogIdentifiers(data)
+		if err == nil || err.Error() != want {
+			t.Fatalf("walk error = %v; want %q", err, want)
+		}
+	}
+}
+
+func TestRenderChecksSchemaVersionBeforeNewerCatalogIdentifiers(t *testing.T) {
+	data, err := json.Marshal(map[string]any{"schemaVersion": "pqcmap-report/v2", "targets": []any{map[string]any{"tool": "future-tool"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = decodeStoredReport(data)
+	if err == nil || err.Error() != `unknown schemaVersion "pqcmap-report/v2"` {
+		t.Fatalf("decode error = %v; want unknown schemaVersion first", err)
+	}
+}
+
+func TestRenderRejectsReservedObservationsLocal(t *testing.T) {
+	data := []byte(`{"schemaVersion":"pqcmap-report/v1","targets":[{"observations":{"local":null}}]}`)
+	_, err := decodeStoredReport(data)
+	if err == nil || !strings.Contains(err.Error(), `unknown field "local"`) {
+		t.Fatalf("decode error = %v; want unknown field local", err)
+	}
+}
+
 func TestDecodeStoredReportValidatesRequiredFieldsAndRendererBounds(t *testing.T) {
 	stored := report.New(catalog.Pragmatic, "test", "test-sha")
 	stored.Targets = []report.Target{{

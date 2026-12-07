@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -19,7 +20,16 @@ import (
 
 type storedReportField string
 
-var catalogIdentifierPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{1,39}$`)
+// CatalogIdentifierPattern is the report-v1 format for open catalog identifiers.
+const CatalogIdentifierPattern = `^[a-z][a-z0-9-]{1,39}$`
+
+var catalogIdentifierPattern = regexp.MustCompile(CatalogIdentifierPattern)
+var checkReasonIdentifierPattern = regexp.MustCompile(`^[a-z][a-z0-9._-]*$`)
+
+type reportPathSegment struct {
+	field   storedReportField
+	indexed bool
+}
 
 const (
 	storedFieldSchemaVersion         storedReportField = "schemaVersion"
@@ -275,6 +285,17 @@ func readStoredReport(path string) ([]byte, error) {
 }
 
 func decodeStoredReport(data []byte) (report.Report, error) {
+	var header map[string]json.RawMessage
+	if err := json.Unmarshal(data, &header); err == nil {
+		if raw, ok := header[string(storedFieldSchemaVersion)]; ok {
+			var schemaVersion string
+			if json.Unmarshal(raw, &schemaVersion) == nil {
+				if _, err := report.ParseReportSchemaVersion(schemaVersion); err != nil {
+					return report.Report{}, fmt.Errorf("unknown schemaVersion %q", schemaVersion)
+				}
+			}
+		}
+	}
 	if err := explainNewerCatalogIdentifiers(data); err != nil {
 		return report.Report{}, err
 	}
@@ -316,7 +337,11 @@ func explainNewerCatalogIdentifiers(data []byte) error {
 		if identifier, ok := value.(string); ok {
 			field, parse := openCatalogIdentifierParser(path)
 			if parse != nil {
-				if err := parse(identifier); err != nil && catalogIdentifierPattern.MatchString(identifier) {
+				format := catalogIdentifierPattern
+				if field == "finding.check" || field == "finding.reason" {
+					format = checkReasonIdentifierPattern
+				}
+				if err := parse(identifier); err != nil && format.MatchString(identifier) {
 					return fmt.Errorf("report uses %s %q from a newer catalog; upgrade pqcmap to render it", field, identifier)
 				}
 			}
@@ -324,7 +349,13 @@ func explainNewerCatalogIdentifiers(data []byte) error {
 		}
 		switch node := value.(type) {
 		case map[string]any:
-			for key, child := range node {
+			keys := make([]string, 0, len(node))
+			for key := range node {
+				keys = append(keys, key)
+			}
+			sort.Strings(keys)
+			for _, key := range keys {
+				child := node[key]
 				childPath := key
 				if path != "" {
 					childPath = path + "." + key
@@ -347,25 +378,61 @@ func explainNewerCatalogIdentifiers(data []byte) error {
 
 func openCatalogIdentifierParser(path string) (string, func(string) error) {
 	switch {
-	case strings.HasPrefix(path, "targets[") && strings.HasSuffix(path, "].tool"):
+	case indexedReportPath(path, []reportPathSegment{{storedFieldTargets, true}, {storedFieldTool, false}}):
 		return string(storedFieldTool), func(value string) error { _, err := catalog.ParseToolID(value); return err }
-	case strings.HasPrefix(path, "coverage.sourcesExamined["):
+	case indexedReportPath(path, []reportPathSegment{{storedFieldCoverage, false}, {storedFieldSourcesExamined, true}}):
 		return "coverage source", func(value string) error { _, err := catalog.ParseCoverageSource(value); return err }
-	case strings.HasPrefix(path, "coverage.sourcesSkipped[") && strings.HasSuffix(path, "].source"):
+	case indexedReportPath(path, []reportPathSegment{{storedFieldCoverage, false}, {storedFieldSourcesSkipped, true}, {storedFieldSource, false}}):
 		return "coverage source", func(value string) error { _, err := catalog.ParseCoverageSource(value); return err }
-	case strings.HasPrefix(path, "coverage.protocolsSupported["):
+	case indexedReportPath(path, []reportPathSegment{{storedFieldCoverage, false}, {storedFieldProtocolsSupported, true}}):
 		return "supported protocol", func(value string) error { _, err := catalog.ParseSupportedProtocol(value); return err }
-	case strings.HasPrefix(path, "coverage.protocolsNotSupported[") && strings.HasSuffix(path, "].protocol"):
+	case indexedReportPath(path, []reportPathSegment{{storedFieldCoverage, false}, {storedFieldProtocolsNotSupported, true}, {storedFieldProtocol, false}}):
 		return "coverage protocol", func(value string) error { _, err := catalog.ParseCoverageProtocol(value); return err }
-	case strings.HasPrefix(path, "inventory.sockets[") && strings.HasSuffix(path, "].identified"):
+	case indexedReportPath(path, []reportPathSegment{{storedFieldInventory, false}, {storedFieldSockets, true}, {storedFieldIdentified, false}}):
 		return "socket identification", func(value string) error { _, err := report.ParseSocketIdentified(value); return err }
-	case strings.HasPrefix(path, "inventory.names.sources["):
+	case indexedReportPath(path, []reportPathSegment{{storedFieldInventory, false}, {storedFieldNames, false}, {storedFieldSources, true}}):
 		return "name source", func(value string) error { _, err := report.ParseNameSource(value); return err }
-	case strings.HasPrefix(path, "inventory.software[") && strings.HasSuffix(path, "].source"):
+	case indexedReportPath(path, []reportPathSegment{{storedFieldInventory, false}, {storedFieldSoftware, true}, {storedFieldSource, false}}):
 		return "software source", func(value string) error { _, err := report.ParseSoftwareSource(value); return err }
+	case indexedReportPath(path, []reportPathSegment{{storedFieldTargets, true}, {storedFieldFindings, true}, {storedFieldCheck, false}}):
+		return "finding.check", func(value string) error { _, err := catalog.ParseCheckID(value); return err }
+	case indexedReportPath(path, []reportPathSegment{{storedFieldTargets, true}, {storedFieldFindings, true}, {storedFieldReason, false}}):
+		return "finding.reason", func(value string) error { _, err := catalog.ParseReason(value); return err }
 	default:
 		return "", nil
 	}
+}
+
+func indexedReportPath(path string, segments []reportPathSegment) bool {
+	position := 0
+	for index, segment := range segments {
+		if index > 0 {
+			if position >= len(path) || path[position] != '.' {
+				return false
+			}
+			position++
+		}
+		field := string(segment.field)
+		if !strings.HasPrefix(path[position:], field) {
+			return false
+		}
+		position += len(field)
+		if segment.indexed {
+			if position >= len(path) || path[position] != '[' {
+				return false
+			}
+			position++
+			digitStart := position
+			for position < len(path) && path[position] >= '0' && path[position] <= '9' {
+				position++
+			}
+			if position == digitStart || position >= len(path) || path[position] != ']' {
+				return false
+			}
+			position++
+		}
+	}
+	return position == len(path)
 }
 
 func validateStoredReport(data []byte, stored report.Report) error {
