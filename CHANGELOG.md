@@ -12,6 +12,7 @@ All notable changes to this project are documented here.
 - Restrict DNS and QUIC probe socket calls to injected dialers at exact paths.
 - Add typed catalog sources and maintenance guidance.
 - Fuzz phase 2 parsers with allocation budgets and fixture-derived corpora.
+- Run parser fuzz targets serially in Woodpecker.
 - Add hand-written Debian 13 and Arch configuration fixtures with hostile parser samples.
 - Add sentinel errors for malformed SSH, target-file, stored-report, and STARTTLS inputs; cap extracted names.
 
