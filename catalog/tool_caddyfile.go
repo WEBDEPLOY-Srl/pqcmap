@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+
 package catalog
 
 var caddyTLSCheck = check(CheckCaddyTLS, "Caddy TLS configuration", []int{1, 2, 3, 5},

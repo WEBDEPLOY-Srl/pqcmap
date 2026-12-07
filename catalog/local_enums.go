@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+
 package catalog
 
 // Check ids, reasons and evidence keys of the local audit tools. They live in

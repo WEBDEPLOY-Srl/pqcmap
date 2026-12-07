@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+
 package catalog
 
 // With returns a copy of the check with matching reason rows replaced.

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+
 package catalog
 
 var startTLSOfferedCheck = check(CheckSTARTTLSOffered, "STARTTLS availability", []int{2},

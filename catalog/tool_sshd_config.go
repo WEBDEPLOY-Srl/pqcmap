@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+
 package catalog
 
 var sshdConfigCheck = check(CheckSSHDConfig, "OpenSSH server configuration evidence", []int{1, 2, 6},

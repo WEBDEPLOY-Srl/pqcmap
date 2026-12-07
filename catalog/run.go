@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+
 package catalog
 
 // RunChecks runs every bound check of the tool on the observations, in the

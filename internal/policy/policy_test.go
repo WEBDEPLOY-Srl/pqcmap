@@ -168,6 +168,9 @@ func scanTree(root string) []violation {
 			if !strings.HasPrefix(content, "// SPDX-License-Identifier: Apache-2.0") {
 				add(rel, "missing-spdx")
 			}
+			if !strings.HasSuffix(rel, "_test.go") && strings.HasPrefix(content, "// SPDX-License-Identifier: Apache-2.0") && !strings.HasPrefix(content, "// SPDX-License-Identifier: Apache-2.0\n\n") {
+				add(rel, "spdx-package-separator")
+			}
 			if strings.Contains(content, "Insecure"+"SkipVerify") && rel != allowedTLS {
 				add(rel, "tls-verification-bypass")
 			}
@@ -649,11 +652,12 @@ func TestPublicDomainAllowlist(t *testing.T) {
 func TestScanTreeReportsPolicyViolations(t *testing.T) {
 	root := t.TempDir()
 	files := map[string]string{
-		"domain.txt": "service.example." + "dev",
-		"shared.txt": "100." + "64.1.2",
-		"ula.txt":    "fd" + "00::1",
-		"no-spdx.go": "package bad\n",
-		"command.go": "// SPDX-License-Identifier: Apache-2.0\npackage bad\nimport " + "\"os/" + "exec\"",
+		"domain.txt":           "service.example." + "dev",
+		"shared.txt":           "100." + "64.1.2",
+		"ula.txt":              "fd" + "00::1",
+		"no-spdx.go":           "package bad\n",
+		"command.go":           "// SPDX-License-Identifier: Apache-2.0\npackage bad\nimport " + "\"os/" + "exec\"",
+		"no-spdx-separator.go": "// SPDX-License-Identifier: Apache-2.0\npackage bad\n",
 		"tools/schema/cyclonedx/bom-1.6.schema.json": "reference vendor.example." + "dev",
 		"tools/schema/cyclonedx/README.md":           "reference readme.example." + "dev",
 	}
@@ -671,6 +675,7 @@ func TestScanTreeReportsPolicyViolations(t *testing.T) {
 		"shared.txt:private-address":                         false,
 		"ula.txt:private-address":                            false,
 		"no-spdx.go:missing-spdx":                            false,
+		"no-spdx-separator.go:spdx-package-separator":        false,
 		"command.go:exec-import-outside-local":               false,
 	}
 	for _, result := range scanTree(root) {

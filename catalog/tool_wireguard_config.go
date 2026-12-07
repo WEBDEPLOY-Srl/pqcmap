@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+
 package catalog
 
 var wireGuardPSKCheck = check(CheckWireGuardPSK, "WireGuard preshared keys", []int{2, 6},

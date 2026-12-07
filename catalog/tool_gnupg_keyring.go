@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+
 package catalog
 
 var gnupgKeysCheck = check(CheckGnuPGKeys, "GnuPG key algorithms", []int{1, 3, 4},
