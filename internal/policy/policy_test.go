@@ -22,7 +22,7 @@ import (
 
 var privateIPv4 = regexp.MustCompile(`(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3})`)
 var privateIPv6 = regexp.MustCompile(`(?i)\bfd[0-9a-f]{2}(?::[0-9a-f]{0,4}){1,7}\b`)
-var domainToken = regexp.MustCompile(`\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:it|org|com|net|io|eu|dev|app|cloud)\b`)
+var domainToken = regexp.MustCompile(`\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:it|org|com|net|io|eu|dev|app|cloud|gov)\b`)
 
 type violation struct {
 	path    string
@@ -161,6 +161,12 @@ func scanTree(root string) []violation {
 				for _, rule := range checkOpenPolicy(rel, data) {
 					add(rel, rule)
 				}
+				for _, rule := range checkProbeSocketPolicy(rel, data) {
+					add(rel, rule)
+				}
+				for _, rule := range checkProbeSocketPolicy(rel, data) {
+					add(rel, rule)
+				}
 				for _, rule := range checkSyscallPolicy(rel, data) {
 					add(rel, rule)
 				}
@@ -262,6 +268,13 @@ var allowedFileOpenPaths = map[string]bool{
 	"cli/input_unix.go":         true, // Final-component O_NOFOLLOW, fstat regular, bounded read.
 	"cli/input_windows.go":      true, // FILE_FLAG_OPEN_REPARSE_POINT, handle stat, regular-file check, bounded read.
 	"cli/input_other.go":        true, // Lstat, SameFile, regular-file check, bounded read.
+}
+
+// These exact files may call the injected dialer interface value named dialer.
+// File opens remain forbidden in both probe packages.
+var allowedProbeSocketDialPaths = map[string]bool{
+	"probe/dns/dial.go":  true,
+	"probe/quic/dial.go": true,
 }
 
 func checkExecPolicy(path string, source []byte) []string {
@@ -369,6 +382,79 @@ func checkOpenPolicy(sourcePath string, source []byte) []string {
 			if !allowedFileOpenPaths[filepath.ToSlash(sourcePath)] && !isDiscoveryPathsFile(sourcePath) {
 				violations = append(violations, "file-open-outside-approved-helper")
 			}
+		}
+		return true
+	})
+	return violations
+}
+
+func checkProbeSocketPolicy(sourcePath string, source []byte) []string {
+	rel := filepath.ToSlash(sourcePath)
+	if !strings.HasPrefix(rel, "probe/dns/") && !strings.HasPrefix(rel, "probe/quic/") {
+		return nil
+	}
+	f, err := parser.ParseFile(token.NewFileSet(), sourcePath, source, 0)
+	if err != nil {
+		return []string{"parse-error"}
+	}
+	aliases := map[string]bool{}
+	dotImport := false
+	for _, imp := range f.Imports {
+		value, _ := strconv.Unquote(imp.Path.Value)
+		if value != "net" {
+			continue
+		}
+		if imp.Name != nil && imp.Name.Name == "." {
+			dotImport = true
+			continue
+		}
+		name := "net"
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		aliases[name] = true
+	}
+	var parents = map[ast.Node]ast.Node{}
+	var stack []ast.Node
+	ast.Inspect(f, func(node ast.Node) bool {
+		if node == nil {
+			stack = stack[:len(stack)-1]
+			return false
+		}
+		if len(stack) > 0 {
+			parents[node] = stack[len(stack)-1]
+		}
+		stack = append(stack, node)
+		return true
+	})
+	var violations []string
+	if dotImport {
+		violations = append(violations, "net-dot-import")
+	}
+	forbiddenNetNames := map[string]bool{
+		"Dialer": true, "ListenConfig": true, "Resolver": true, "DefaultResolver": true,
+		"FileConn": true, "FilePacketConn": true, "FileListener": true,
+	}
+	ast.Inspect(f, func(node ast.Node) bool {
+		selector, ok := node.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		name := selector.Sel.Name
+		pkg, isPackage := selector.X.(*ast.Ident)
+		if isPackage && aliases[pkg.Name] {
+			if strings.HasPrefix(name, "Dial") || strings.HasPrefix(name, "Listen") || forbiddenNetNames[name] {
+				violations = append(violations, "net-socket-api")
+			}
+			return true
+		}
+		if !strings.HasPrefix(name, "Dial") && !strings.HasPrefix(name, "Listen") {
+			return true
+		}
+		call, called := parents[selector].(*ast.CallExpr)
+		receiver, injected := selector.X.(*ast.Ident)
+		if !allowedProbeSocketDialPaths[rel] || !called || call.Fun != selector || !injected || receiver.Name != "dialer" {
+			violations = append(violations, "non-injected-socket-dial")
 		}
 		return true
 	})
@@ -604,7 +690,13 @@ func publicDomainAllowed(domain string) bool {
 			return true
 		}
 	}
-	for _, allowed := range []string{"webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org", "www.sitemaps.org", "www.contributor-covenant.org", "creativecommons.org"} {
+	for _, allowed := range []string{
+		"webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org",
+		"www.sitemaps.org", "www.contributor-covenant.org", "creativecommons.org",
+		"words.filippo.io",  // Valsorda source cited by the current catalog.
+		"media.defense.gov", // NSA advisory PDF cited by the current catalog.
+		"www.cnss.gov",      // CNSS policies index cited by the current catalog.
+	} {
 		if domain == allowed {
 			return true
 		}
@@ -637,12 +729,12 @@ var closedLiteralExemptions = map[string]string{
 }
 
 func TestPublicDomainAllowlist(t *testing.T) {
-	for _, domain := range []string{"example.org", "api.example.com", "host.invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "www.apache.org", "cyclonedx.org", "api.cyclonedx.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org", "webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org", "www.sitemaps.org", "www.contributor-covenant.org", "creativecommons.org"} {
+	for _, domain := range []string{"example.org", "api.example.com", "host.invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "www.apache.org", "cyclonedx.org", "api.cyclonedx.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org", "webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org", "www.sitemaps.org", "www.contributor-covenant.org", "creativecommons.org", "words.filippo.io", "media.defense.gov", "www.cnss.gov"} {
 		if !publicDomainAllowed(domain) {
 			t.Errorf("approved domain rejected: %s", domain)
 		}
 	}
-	for _, domain := range []string{"service.example." + "dev", "host.private.test", "sub." + "webdeploy.it", "host." + "webdeploy.it", "evil." + "pqcmap.org", "other." + "w3." + "org", "other." + "inwd." + "org", "other." + "schema." + "org", "other." + "sitemaps." + "org", "other." + "contributor-covenant." + "org", "contributor-covenant." + "org", "sub." + "creativecommons." + "org"} {
+	for _, domain := range []string{"service.example." + "dev", "host.private.test", "sub." + "webdeploy.it", "host." + "webdeploy.it", "evil." + "pqcmap.org", "other." + "w3." + "org", "other." + "inwd." + "org", "other." + "schema." + "org", "other." + "sitemaps." + "org", "other." + "contributor-covenant." + "org", "contributor-covenant." + "org", "sub." + "creativecommons." + "org", "sub." + "media.defense.gov", "sub." + "www.cnss.gov", "filippo." + "io"} {
 		if publicDomainAllowed(domain) {
 			t.Errorf("unapproved domain accepted: %s", domain)
 		}
@@ -707,6 +799,62 @@ func TestDomainTokenIsCaseSensitiveAndTLDRestricted(t *testing.T) {
 		if match := domainToken.FindString(text); match == "" {
 			t.Errorf("domain regex missed %q", text)
 		}
+	}
+	govHost := "agency." + "gov"
+	if match := domainToken.FindString(govHost); match != govHost {
+		t.Fatalf("domain regex missed .gov host: %q", match)
+	}
+}
+
+func TestProbeSocketPolicyAllowsOnlyInjectedDialerMethods(t *testing.T) {
+	for _, sourcePath := range []string{"probe/dns/dial.go", "probe/quic/dial.go"} {
+		source := []byte("package probe\ntype dialer interface { DialContext() }\nfunc f(dialer dialer) { dialer.DialContext() }\n")
+		if got := checkProbeSocketPolicy(sourcePath, source); len(got) != 0 {
+			t.Errorf("injected dialer rejected at %s: %v", sourcePath, got)
+		}
+		fileOpen := []byte("package probe\nimport \"os\"\nfunc f() { _, _ = os.Open(\"/etc/passwd\") }\n")
+		if got := checkOpenPolicy(sourcePath, fileOpen); len(got) == 0 {
+			t.Errorf("file open accepted at %s", sourcePath)
+		}
+	}
+	interfaceCall := []byte("package probe\ntype dialer interface { DialContext() }\nfunc f(dialer dialer) { dialer.DialContext() }\n")
+	if got := checkProbeSocketPolicy("probe/dns/probe.go", interfaceCall); len(got) == 0 {
+		t.Fatal("injected dialer call accepted outside dial.go")
+	}
+	for _, tc := range []struct{ name, body string }{
+		{"Dial", `var _ = net.Dial`},
+		{"DialContext", `var _ = net.DialContext`},
+		{"DialTimeout", `var _ = net.DialTimeout`},
+		{"DialTCP", `var _ = net.DialTCP`},
+		{"DialUDP", `var _ = net.DialUDP`},
+		{"DialIP", `var _ = net.DialIP`},
+		{"DialUnix", `var _ = net.DialUnix`},
+		{"Listen", `var _ = net.Listen`},
+		{"ListenPacket", `var _ = net.ListenPacket`},
+		{"ListenTCP", `var _ = net.ListenTCP`},
+		{"ListenUDP", `var _ = net.ListenUDP`},
+		{"ListenIP", `var _ = net.ListenIP`},
+		{"ListenMulticastUDP", `var _ = net.ListenMulticastUDP`},
+		{"Dialer composite", `var _ = net.Dialer{}`},
+		{"Dialer method call", `func f() { (&net.Dialer{}).DialContext(nil, "tcp", "example.org:443") }`},
+		{"ListenConfig", `var _ = net.ListenConfig{}`},
+		{"Resolver", `var _ = net.Resolver{}`},
+		{"DefaultResolver", `func f() { _, _ = net.DefaultResolver.LookupNS(nil, "example.org") }`},
+		{"Resolver method", `func f() { _, _ = (&net.Resolver{}).LookupNS(nil, "example.org") }`},
+		{"FileConn", `var _ = net.FileConn`},
+		{"FilePacketConn", `var _ = net.FilePacketConn`},
+		{"FileListener", `var _ = net.FileListener`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := []byte("package probe\nimport \"net\"\n" + tc.body + "\n")
+			if got := checkProbeSocketPolicy("probe/quic/dial.go", source); len(got) == 0 {
+				t.Fatalf("net API form accepted: %s", tc.name)
+			}
+		})
+	}
+	dotImport := []byte("package probe\nimport . \"net\"\nfunc f() { DialContext() }\n")
+	if got := checkProbeSocketPolicy("probe/dns/dial.go", dotImport); len(got) == 0 {
+		t.Fatal("dot-imported net API accepted")
 	}
 }
 

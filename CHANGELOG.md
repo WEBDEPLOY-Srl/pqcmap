@@ -9,6 +9,7 @@ All notable changes to this project are documented here.
 - Derive supported protocols and open coverage gaps from registered tool metadata.
 - Register local audit runners from per-tool initialization files.
 - Add typed preludes and metadata-driven UDP discovery with shared socket gates.
+- Restrict DNS and QUIC probe socket calls to injected dialers at exact paths.
 
 ### Fixed
 
