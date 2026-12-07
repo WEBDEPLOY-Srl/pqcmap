@@ -120,10 +120,41 @@ func TestMailNegativeAndDroppedUpgradeExitCodes(t *testing.T) {
 			}
 			target := targetArg{raw: string(tc.scheme) + "://mail.example:" + tc.port, address: "mail.example:" + tc.port, name: "mail.example"}
 			got := scanSTARTTLS(context.Background(), target, scanOptions{profile: catalog.Pragmatic}, tc.tool, dropped)
-			if len(got.Findings) != 1 || got.Findings[0].Reason != catalog.ReasonSTARTTLSOfferedInconclusive || scanExitCode(report.Report{Targets: []report.Target{got}}, catalog.Fail) != 3 {
+			if len(got.Findings) != 1 || got.Findings[0].Reason != catalog.ReasonSTARTTLSOfferedInconclusive || got.Verdict != catalog.Error || scanExitCode(report.Report{Targets: []report.Target{got}}, catalog.Fail) != 3 {
 				t.Fatalf("dropped result=%+v exit=%d", got, scanExitCode(report.Report{Targets: []report.Target{got}}, catalog.Fail))
 			}
 		})
+	}
+}
+
+func TestPreludeParseErrorDoesNotPassTargetOrGradeTLS(t *testing.T) {
+	target := targetArg{raw: "ldap://directory.example:389", address: "directory.example:389", name: "directory.example"}
+	badPrelude := func(context.Context, starttls.Options) starttls.Observation {
+		return starttls.Observation{Protocol: catalog.UpgradeLDAP, Outcome: starttls.OfferInconclusive, ErrorCode: codes.CodeParseError, ErrorStage: codes.StagePrelude}
+	}
+	got := scanPreludeTarget(context.Background(), target, scanOptions{profile: catalog.Pragmatic}, catalog.ToolLDAPSTARTTLS, badPrelude)
+	if got.Verdict != catalog.Error {
+		t.Fatalf("capped prelude verdict = %q; want error", got.Verdict)
+	}
+	if got.Observations.TLS != nil || got.Observations.STARTTLS != nil {
+		t.Fatalf("capped prelude retained TLS observation: %+v", got.Observations)
+	}
+	for _, finding := range got.Findings {
+		if finding.Check != catalog.CheckSTARTTLSOffered {
+			t.Fatalf("capped prelude emitted graded TLS finding: %+v", finding)
+		}
+	}
+}
+
+func TestPreludeFailureWithAcceptedBaselineKeepsWarnVerdict(t *testing.T) {
+	baseTLS := tlsprobe.Observation{Baseline: tlsprobe.Baseline{Result: tlsprobe.Accepted, Version: tlsprobe.TLSVersion13, SelectedGroup: "X25519MLKEM768"}, TLS12: &tlsprobe.Probe{Result: tlsprobe.Accepted}, Probes: []tlsprobe.Probe{}, HybridAccepted: []string{}, ClassicalAccepted: []string{}, Rejected: []string{}, Inconclusive: []tlsprobe.Probe{}}
+	failedSession := func(context.Context, starttls.Options) starttls.Observation {
+		return starttls.Observation{Protocol: catalog.UpgradeMySQL, Outcome: starttls.OfferYes, Offered: true, TLS: &baseTLS, ErrorCode: codes.CodeProtocol, ErrorStage: codes.StagePrelude}
+	}
+	target := targetArg{raw: "mysql://database.example:3306", address: "database.example:3306", name: "database.example"}
+	got := scanPreludeTarget(context.Background(), target, scanOptions{profile: catalog.Pragmatic}, catalog.ToolMySQLTLS, failedSession)
+	if got.Verdict != catalog.Warn || got.Observations.TLS == nil {
+		t.Fatalf("partial MySQL result = %+v; want retained TLS evidence and warning verdict", got)
 	}
 }
 

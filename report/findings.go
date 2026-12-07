@@ -29,14 +29,16 @@ func (t *Target) AppendFindings(findings []catalog.Finding, profile catalog.Prof
 	}
 }
 
-// OutcomeSeverity orders outcomes for a target's verdict: fail over warn
-// over pass; info, skipped and error do not raise it.
+// OutcomeSeverity orders outcomes for a target's verdict: fail > warn >
+// error > pass; info and skipped do not raise it.
 func OutcomeSeverity(o catalog.Outcome) int {
 	switch o {
 	case catalog.Fail:
 		return 4
 	case catalog.Warn:
 		return 3
+	case catalog.Error:
+		return 2
 	case catalog.Pass:
 		return 1
 	}

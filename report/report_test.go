@@ -309,6 +309,14 @@ func TestTextOrdersEveryOutcomeBySeverityThenReason(t *testing.T) {
 	}
 }
 
+func TestAppendFindingsMarksInconclusiveTargetAsError(t *testing.T) {
+	target := Target{Tool: catalog.ToolSMTPSTARTTLS, Verdict: catalog.Pass}
+	target.AppendFindings([]catalog.Finding{{Check: catalog.CheckSTARTTLSOffered, Reason: catalog.ReasonSTARTTLSOfferedInconclusive}}, catalog.Pragmatic, nil)
+	if target.Verdict != catalog.Error {
+		t.Fatalf("inconclusive target verdict = %q; want error", target.Verdict)
+	}
+}
+
 func TestTextPluralizesMultipleTargets(t *testing.T) {
 	r := Report{Targets: []Target{
 		{ID: reportTargetID(catalog.SchemeTLS, "example.org:443"), Address: "example.org:443", Name: "example.org", Verdict: catalog.Pass},

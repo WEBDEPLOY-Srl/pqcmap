@@ -27,6 +27,8 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- Raise inconclusive protocol verdicts to error without masking fail or warn.
+
 - Validate name-only targets and reject host-port targets with an empty host.
 
 ## [0.2.0] - 2026-12-07

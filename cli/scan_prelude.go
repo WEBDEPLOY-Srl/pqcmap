@@ -40,6 +40,9 @@ func scanPreludeTarget(ctx context.Context, target targetArg, options scanOption
 		output.Errors = append(output.Errors, report.Error{Stage: stage, Code: result.ErrorCode, Message: "protocol prelude or TLS baseline was inconclusive"})
 	}
 	appendReportFindings(&output, catalog.RunChecks(tool, observations), options.profile)
+	if (result.Outcome == starttls.OfferInconclusive || result.ErrorStage == codes.StagePrelude) && report.OutcomeSeverity(catalog.Error) > report.OutcomeSeverity(output.Verdict) {
+		output.Verdict = catalog.Error
+	}
 	output.DurationMS = time.Since(started).Milliseconds()
 	return output
 }
