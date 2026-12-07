@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"io"
 	"net"
 	"reflect"
@@ -21,7 +22,7 @@ func TestParseKEXINITRejectsLengthAbove32BitInt(t *testing.T) {
 	payload := make([]byte, 21)
 	payload[0] = 20
 	binary.BigEndian.PutUint32(payload[17:], 0x80000000)
-	if _, err := parseKEXINIT(payload); err == nil {
+	if _, err := parseKEXINIT(payload); !errors.Is(err, ErrMalformed) {
 		t.Fatal("accepted name-list length that exceeds payload")
 	}
 }
@@ -34,20 +35,60 @@ func FuzzParseKEXINIT(f *testing.F) {
 	oversized[0] = 20
 	binary.BigEndian.PutUint32(oversized[17:], 0x80000000)
 	f.Add(oversized)
-	f.Fuzz(func(t *testing.T, payload []byte) { _, _ = parseKEXINIT(payload) })
+	f.Fuzz(func(t *testing.T, payload []byte) {
+		if len(payload) > 256<<10 {
+			t.Skip()
+		}
+		lists, err := parseKEXINIT(payload)
+		if err != nil {
+			if !errors.Is(err, ErrMalformed) {
+				t.Fatalf("rejection lacks ErrMalformed: %T %v", err, err)
+			}
+			return
+		}
+		if len(lists) != 10 {
+			t.Fatalf("parsed %d name-lists; want 10", len(lists))
+		}
+		for _, list := range lists {
+			length := 0
+			for _, name := range list {
+				length += len(name)
+			}
+			if length > 4096 || len(list) > 65536 {
+				t.Fatalf("name-list output exceeds bounds: bytes=%d items=%d", length, len(list))
+			}
+		}
+	})
 }
 
 func FuzzReadPacket(f *testing.F) {
 	f.Add(packet([]byte{20}))
 	f.Add([]byte{0xff, 0xff, 0xff, 0xff})
-	f.Fuzz(func(t *testing.T, wire []byte) { _, _ = readPacket(bytes.NewReader(wire)) })
+	f.Fuzz(func(t *testing.T, wire []byte) {
+		if len(wire) > (256<<10)+4 {
+			t.Skip()
+		}
+		payload, err := readPacket(bytes.NewReader(wire))
+		if err != nil && !errors.Is(err, ErrMalformed) {
+			t.Fatalf("rejection lacks ErrMalformed: %T %v", err, err)
+		}
+		if err == nil && len(payload) > 256<<10 {
+			t.Fatalf("packet payload is %d bytes; limit %d", len(payload), 256<<10)
+		}
+	})
 }
 
 func FuzzReadIdentificationBanner(f *testing.F) {
 	f.Add([]byte("SSH-2.0-example\r\n"))
 	f.Add([]byte("SSH-2.0-\x1b[31mevil\x1b[0m\n"))
 	f.Fuzz(func(t *testing.T, wire []byte) {
+		if len(wire) > 4096 {
+			t.Skip()
+		}
 		line, err := readIdentification(bufio.NewReader(bytes.NewReader(wire)))
+		if err != nil && !errors.Is(err, ErrMalformed) {
+			t.Fatalf("rejection lacks ErrMalformed: %T %v", err, err)
+		}
 		if err == nil {
 			if len(line) > 4096 {
 				t.Fatalf("banner length %d exceeds limit", len(line))

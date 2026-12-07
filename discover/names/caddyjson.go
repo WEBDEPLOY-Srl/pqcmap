@@ -58,7 +58,9 @@ func CaddyJSON(op Opener, includeAutosave bool) Result {
 		}
 		for _, policy := range cfg.Apps.TLS.Automation.Policies {
 			for _, s := range policy.Subjects {
-				res.addHost(s, []int{HTTPSPort})
+				if !res.addHost(s, []int{HTTPSPort}) {
+					return
+				}
 			}
 		}
 		for _, server := range cfg.Apps.HTTP.Servers {
@@ -66,7 +68,9 @@ func CaddyJSON(op Opener, includeAutosave bool) Result {
 			for _, route := range server.Routes {
 				for _, m := range route.Match {
 					for _, h := range m.Host {
-						res.addHost(h, ports)
+						if !res.addHost(h, ports) {
+							return
+						}
 					}
 				}
 			}
@@ -74,21 +78,31 @@ func CaddyJSON(op Opener, includeAutosave bool) Result {
 	}
 	for _, f := range files {
 		read(f, CaddyJSONRoots)
+		if res.OmittedNames > 0 {
+			break
+		}
 	}
-	if includeAutosave {
+	if includeAutosave && res.OmittedNames == 0 {
 		read(CaddyAutosavePath, CaddyAutosaveRoot)
 	}
 	return res
 }
 
-func (r *Result) addHost(host string, ports []int) {
+func (r *Result) addHost(host string, ports []int) bool {
 	if len(host) > 0 && host[0] == '*' {
-		r.Wildcards = append(r.Wildcards, host)
-		return
+		return r.addWildcard(host)
+	}
+	clean, ok := Clean(host)
+	if !ok {
+		return true
 	}
 	for _, port := range ports {
-		r.add(host, port, report.NameSourceCaddyJSON)
+		if !r.reserveName() {
+			return false
+		}
+		r.Names = append(r.Names, Name{Name: clean, Port: port, Source: report.NameSourceCaddyJSON})
 	}
+	return true
 }
 
 // listenPorts returns the non-HTTP ports of Caddy listener addresses such as

@@ -185,6 +185,30 @@ func TestCaddyJSON(t *testing.T) {
 	}
 }
 
+func TestCaddyJSONCapsNameCandidatesAcrossPorts(t *testing.T) {
+	var data strings.Builder
+	data.WriteString(`{"apps":{"http":{"servers":{"s":{"listen":[`)
+	for i := 0; i < 66; i++ {
+		if i > 0 {
+			data.WriteByte(',')
+		}
+		fmt.Fprintf(&data, "%q", fmt.Sprintf(":%d", 1000+i))
+	}
+	data.WriteString(`],"routes":[`)
+	for i := 0; i < 66; i++ {
+		if i > 0 {
+			data.WriteByte(',')
+		}
+		fmt.Fprintf(&data, `{"match":[{"host":["name-%d.example.invalid"]}]}`, i)
+	}
+	data.WriteString(`]}}}}}`)
+	op := &fakeOpener{files: map[string]string{"/etc/caddy/fuzz.json": data.String()}}
+	result := CaddyJSON(op, false)
+	if len(result.Names) != maxNameCandidates || result.OmittedNames == 0 {
+		t.Fatalf("names=%d omitted=%d; want cap %d and truncation", len(result.Names), result.OmittedNames, maxNameCandidates)
+	}
+}
+
 func TestNginxServerNames(t *testing.T) {
 	op := &fakeOpener{files: map[string]string{
 		"/etc/nginx/nginx.conf":            "http { include conf.d/*.conf; }\n",

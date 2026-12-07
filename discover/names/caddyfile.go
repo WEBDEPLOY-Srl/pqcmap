@@ -198,7 +198,7 @@ func (p *caddyParser) address(addr string) {
 		return
 	}
 	if strings.Contains(host, string(wildcardNamePattern)) {
-		p.res.Wildcards = append(p.res.Wildcards, host)
+		p.res.addWildcard(host)
 		return
 	}
 	p.res.add(host, port, report.NameSourceCaddyfile)

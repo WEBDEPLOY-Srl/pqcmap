@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -54,7 +55,7 @@ func TestParseTargetsFileRejectsUnknownKeyPort2019ControlsAndBadUTF8(t *testing.
 		"host=bad\x01 tls://mail.example\n",
 		"tls://mail.\xffexample\n",
 	} {
-		if _, err := parseTargets(strings.NewReader(input), 256); err == nil {
+		if _, err := parseTargets(strings.NewReader(input), 256); !errors.Is(err, ErrInvalidTargetsFile) {
 			t.Errorf("accepted %q", input)
 		}
 	}
@@ -75,14 +76,14 @@ func TestParseTargetsFileBoundsLinesAndScanTargets(t *testing.T) {
 	for i := 0; i < 1001; i++ {
 		lines.WriteString("# ignored\n")
 	}
-	if _, err := parseTargets(strings.NewReader(lines.String()), 2000); err == nil {
+	if _, err := parseTargets(strings.NewReader(lines.String()), 2000); !errors.Is(err, ErrInvalidTargetsFile) {
 		t.Fatal("accepted more than 1000 lines")
 	}
 	lines.Reset()
 	for i := 0; i < 257; i++ {
 		lines.WriteString("ssh://mail.example\n")
 	}
-	if _, err := parseTargets(strings.NewReader(lines.String()), 256); err == nil || err.Error() != "more than 256 targets; raise --max-targets" {
+	if _, err := parseTargets(strings.NewReader(lines.String()), 256); !errors.Is(err, ErrInvalidTargetsFile) || err.Error() != "more than 256 targets; raise --max-targets" {
 		t.Fatalf("target cap error = %v", err)
 	}
 	if targets, err := parseTargets(strings.NewReader(strings.Repeat("ssh://mail.example\n", 257)), 300); err != nil || len(targets) != 257 {

@@ -17,6 +17,25 @@ import (
 
 type targetFileKey string
 
+var ErrInvalidTargetsFile = errors.New("invalid targets file")
+
+type targetFileError struct{ cause error }
+
+func (err targetFileError) Error() string        { return err.cause.Error() }
+func (err targetFileError) Unwrap() error        { return err.cause }
+func (err targetFileError) Is(target error) bool { return target == ErrInvalidTargetsFile }
+
+func invalidTargetsFile(err error) error {
+	if err == nil || errors.Is(err, ErrInvalidTargetsFile) {
+		return err
+	}
+	return targetFileError{cause: err}
+}
+
+func invalidTargetsFilef(format string, args ...any) error {
+	return invalidTargetsFile(fmt.Errorf(format, args...))
+}
+
 const (
 	targetFileKeyHost      targetFileKey = "host"
 	targetFileKeySNI       targetFileKey = "sni"
@@ -31,7 +50,7 @@ func parseTargetFileKey(raw string) (targetFileKey, error) {
 	case targetFileKeyHost, targetFileKeySNI:
 		return key, nil
 	default:
-		return "", fmt.Errorf("unknown targets-file key %q", raw)
+		return "", invalidTargetsFilef("unknown targets-file key %q", raw)
 	}
 }
 
@@ -47,21 +66,21 @@ func parseTargetsWithSNI(input io.Reader, maxTargets int, defaultSNI string) ([]
 	for scanner.Scan() {
 		lineNumber++
 		if lineNumber > maxTargetFileLines {
-			return nil, fmt.Errorf("targets file has more than %d lines", maxTargetFileLines)
+			return nil, invalidTargetsFilef("targets file has more than %d lines", maxTargetFileLines)
 		}
 		line := scanner.Text()
 		if strings.HasSuffix(line, "\r") {
 			line = strings.TrimSuffix(line, "\r")
 		}
 		if len(line) > maxTargetFileLineBytes {
-			return nil, fmt.Errorf("targets file line %d exceeds %d bytes", lineNumber, maxTargetFileLineBytes)
+			return nil, invalidTargetsFilef("targets file line %d exceeds %d bytes", lineNumber, maxTargetFileLineBytes)
 		}
 		if !utf8.ValidString(line) {
-			return nil, fmt.Errorf("targets file line %d is not valid UTF-8", lineNumber)
+			return nil, invalidTargetsFilef("targets file line %d is not valid UTF-8", lineNumber)
 		}
 		for _, character := range line {
 			if unicode.IsControl(character) {
-				return nil, fmt.Errorf("targets file line %d contains a control character", lineNumber)
+				return nil, invalidTargetsFilef("targets file line %d contains a control character", lineNumber)
 			}
 		}
 		trimmed := strings.TrimSpace(line)
@@ -73,7 +92,7 @@ func parseTargetsWithSNI(input io.Reader, maxTargets int, defaultSNI string) ([]
 		var targetURL string
 		for _, field := range fields {
 			if targetURL != "" {
-				return nil, fmt.Errorf("targets file line %d must contain one target URL", lineNumber)
+				return nil, invalidTargetsFilef("targets file line %d must contain one target URL", lineNumber)
 			}
 			keyRaw, value, isPair := strings.Cut(field, "=")
 			if !isPair {
@@ -82,21 +101,21 @@ func parseTargetsWithSNI(input io.Reader, maxTargets int, defaultSNI string) ([]
 			}
 			key, err := parseTargetFileKey(keyRaw)
 			if err != nil {
-				return nil, fmt.Errorf("targets file line %d: %w", lineNumber, err)
+				return nil, invalidTargetsFile(fmt.Errorf("targets file line %d: %w", lineNumber, err))
 			}
 			if value == "" {
-				return nil, fmt.Errorf("targets file line %d has an empty %s value", lineNumber, key)
+				return nil, invalidTargetsFilef("targets file line %d has an empty %s value", lineNumber, key)
 			}
 			if _, exists := values[key]; exists {
-				return nil, fmt.Errorf("targets file line %d repeats key %s", lineNumber, key)
+				return nil, invalidTargetsFilef("targets file line %d repeats key %s", lineNumber, key)
 			}
 			if utf8.RuneCountInString(value) > 253 {
-				return nil, fmt.Errorf("targets file line %d has a %s value longer than 253 characters", lineNumber, key)
+				return nil, invalidTargetsFilef("targets file line %d has a %s value longer than 253 characters", lineNumber, key)
 			}
 			values[key] = value
 		}
 		if targetURL == "" {
-			return nil, fmt.Errorf("targets file line %d is missing a target URL", lineNumber)
+			return nil, invalidTargetsFilef("targets file line %d is missing a target URL", lineNumber)
 		}
 		sni := defaultSNI
 		if value, ok := values[targetFileKeySNI]; ok {
@@ -104,7 +123,7 @@ func parseTargetsWithSNI(input io.Reader, maxTargets int, defaultSNI string) ([]
 		}
 		target, err := parseTarget(targetURL, sni)
 		if err != nil {
-			return nil, fmt.Errorf("targets file line %d: %w", lineNumber, err)
+			return nil, invalidTargetsFile(fmt.Errorf("targets file line %d: %w", lineNumber, err))
 		}
 		if host, ok := values[targetFileKeyHost]; ok {
 			target.host = &host
@@ -112,11 +131,11 @@ func parseTargetsWithSNI(input io.Reader, maxTargets int, defaultSNI string) ([]
 		target.source = report.TargetSourceTargetsFile
 		targets = append(targets, target)
 		if err := targetLimitError(len(targets), maxTargets); err != nil {
-			return nil, err
+			return nil, invalidTargetsFile(err)
 		}
 	}
 	if err := scanner.Err(); err != nil {
-		return nil, fmt.Errorf("targets file line exceeds %d bytes or could not be read", maxTargetFileLineBytes)
+		return nil, invalidTargetsFilef("targets file line exceeds %d bytes or could not be read", maxTargetFileLineBytes)
 	}
 	return targets, nil
 }
@@ -142,10 +161,10 @@ func loadTargetsFileWithSNI(path string, maxTargets int, defaultSNI string) ([]t
 		}
 	}
 	if errors.Is(err, ErrInputTooLarge) {
-		return nil, errors.New("targets file larger than 1 MiB")
+		return nil, invalidTargetsFile(errors.New("targets file larger than 1 MiB"))
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read targets file: %w", err)
+		return nil, invalidTargetsFile(fmt.Errorf("read targets file: %w", err))
 	}
 	return parseTargetsWithSNI(bytes.NewReader(content), maxTargets, defaultSNI)
 }

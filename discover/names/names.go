@@ -19,7 +19,10 @@ const HTTPSPort = 443
 // MaxLineBytes bounds one configuration line; longer lines are skipped.
 const MaxLineBytes = 64 << 10
 
-const maxNameBytes = 253
+const (
+	maxNameBytes      = 253
+	maxNameCandidates = 4096
+)
 
 type namePatternWildcard string
 
@@ -50,12 +53,38 @@ type Result struct {
 	// OmittedImports counts Caddyfile import directives that were not
 	// followed (per-file and total-file caps).
 	OmittedImports int
+	// OmittedNames counts valid name candidates beyond the per-source cap.
+	OmittedNames int
 }
 
-func (r *Result) add(name string, port int, source report.NameSource) {
+func (r *Result) atNameLimit() bool {
+	return len(r.Names)+len(r.Wildcards) >= maxNameCandidates
+}
+
+func (r *Result) reserveName() bool {
+	if r.atNameLimit() {
+		r.OmittedNames++
+		return false
+	}
+	return true
+}
+
+func (r *Result) add(name string, port int, source report.NameSource) bool {
 	if clean, ok := Clean(name); ok {
+		if !r.reserveName() {
+			return false
+		}
 		r.Names = append(r.Names, Name{Name: clean, Port: port, Source: source})
 	}
+	return true
+}
+
+func (r *Result) addWildcard(name string) bool {
+	if !r.reserveName() {
+		return false
+	}
+	r.Wildcards = append(r.Wildcards, name)
+	return true
 }
 
 // Clean validates a DNS name for SNI use: lowercase letters, digits, hyphens

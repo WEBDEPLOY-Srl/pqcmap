@@ -525,9 +525,16 @@ type SSHDT struct {
 	HostKeys          []string
 }
 
+var ErrMalformedSSHDT = errors.New("malformed sshd -T output")
+
 // ParseSSHDT reads "sshd -T" output: one lower-case keyword and its value per
 // line. ok is false when neither algorithm list is present.
 func ParseSSHDT(data []byte) (SSHDT, bool) {
+	parsed, err := parseSSHDT(data)
+	return parsed, err == nil
+}
+
+func parseSSHDT(data []byte) (SSHDT, error) {
 	var out SSHDT
 	for _, raw := range strings.Split(string(data), "\n") {
 		keyword, args, err := splitLine(strings.TrimSuffix(raw, "\r"))
@@ -553,7 +560,10 @@ func ParseSSHDT(data []byte) (SSHDT, bool) {
 			}
 		}
 	}
-	return out, out.KexAlgorithms != nil && out.HostKeyAlgorithms != nil
+	if out.KexAlgorithms == nil || out.HostKeyAlgorithms == nil {
+		return out, fmt.Errorf("%w: required algorithm list missing", ErrMalformedSSHDT)
+	}
+	return out, nil
 }
 
 // Observation is what the sshd.config check grades. Paths are sanitized by

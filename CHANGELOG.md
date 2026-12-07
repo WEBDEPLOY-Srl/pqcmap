@@ -13,6 +13,7 @@ All notable changes to this project are documented here.
 - Add typed catalog sources and maintenance guidance.
 - Inventory parser fuzz targets and add a disabled CI fuzz step.
 - Add hand-written Debian 13 and Arch configuration fixtures with hostile parser samples.
+- Add sentinel errors for malformed SSH, target-file, stored-report, and STARTTLS inputs; cap extracted names.
 
 ### Fixed
 

@@ -27,6 +27,14 @@ const CatalogIdentifierPattern = `^[a-z][a-z0-9-]{1,39}$`
 var catalogIdentifierPattern = regexp.MustCompile(CatalogIdentifierPattern)
 var checkReasonIdentifierPattern = regexp.MustCompile(`^[a-z][a-z0-9._-]*$`)
 
+var ErrInvalidStoredReport = errors.New("invalid stored report")
+
+type storedReportError struct{ cause error }
+
+func (err storedReportError) Error() string        { return err.cause.Error() }
+func (err storedReportError) Unwrap() error        { return err.cause }
+func (err storedReportError) Is(target error) bool { return target == ErrInvalidStoredReport }
+
 type reportPathSegment struct {
 	field   storedReportField
 	indexed bool
@@ -288,6 +296,14 @@ func readStoredReport(path string) ([]byte, error) {
 }
 
 func decodeStoredReport(data []byte) (report.Report, error) {
+	stored, err := decodeStoredReportData(data)
+	if err != nil {
+		return report.Report{}, storedReportError{cause: err}
+	}
+	return stored, nil
+}
+
+func decodeStoredReportData(data []byte) (report.Report, error) {
 	var header map[string]json.RawMessage
 	if err := json.Unmarshal(data, &header); err == nil {
 		if raw, ok := header[string(storedFieldSchemaVersion)]; ok {

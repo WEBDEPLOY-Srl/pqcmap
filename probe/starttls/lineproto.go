@@ -23,6 +23,20 @@ const (
 var errLineTooLong = errors.New("protocol line exceeds 1024 bytes")
 var errTooManyLines = errors.New("protocol reply exceeds 64 lines")
 var errInvalidLineEnding = errors.New("protocol line must end with CRLF")
+var ErrMalformedReply = errors.New("malformed STARTTLS reply")
+
+type malformedReplyError struct{ cause error }
+
+func (err malformedReplyError) Error() string        { return err.cause.Error() }
+func (err malformedReplyError) Unwrap() error        { return err.cause }
+func (err malformedReplyError) Is(target error) bool { return target == ErrMalformedReply }
+
+func malformedReply(err error) error {
+	if err == nil || errors.Is(err, ErrMalformedReply) {
+		return err
+	}
+	return malformedReplyError{cause: err}
+}
 
 type lineReader struct{ reader *bufio.Reader }
 
@@ -54,11 +68,11 @@ type smtpReply struct {
 func readSMTPReply(reader *lineReader) (smtpReply, error) {
 	first, err := reader.read()
 	if err != nil {
-		return smtpReply{}, err
+		return smtpReply{}, malformedReply(err)
 	}
 	code, separator, err := parseSMTPStatus(first)
 	if err != nil {
-		return smtpReply{}, err
+		return smtpReply{}, malformedReply(err)
 	}
 	reply := smtpReply{code: code, lines: []string{first}}
 	if separator != '-' {
@@ -67,30 +81,30 @@ func readSMTPReply(reader *lineReader) (smtpReply, error) {
 	for len(reply.lines) < maxReplyLines {
 		line, readErr := reader.read()
 		if readErr != nil {
-			return smtpReply{}, readErr
+			return smtpReply{}, malformedReply(readErr)
 		}
 		nextCode, nextSeparator, parseErr := parseSMTPStatus(line)
 		if parseErr != nil || nextCode != code {
-			return smtpReply{}, errors.New("invalid SMTP continuation")
+			return smtpReply{}, malformedReply(errors.New("invalid SMTP continuation"))
 		}
 		reply.lines = append(reply.lines, line)
 		if nextSeparator == ' ' {
 			return reply, nil
 		}
 		if nextSeparator != '-' {
-			return smtpReply{}, errors.New("invalid SMTP separator")
+			return smtpReply{}, malformedReply(errors.New("invalid SMTP separator"))
 		}
 	}
-	return smtpReply{}, errTooManyLines
+	return smtpReply{}, malformedReply(errTooManyLines)
 }
 
 func parseSMTPStatus(line string) (SMTPReplyCode, byte, error) {
 	if len(line) < 4 || line[0] < '0' || line[0] > '9' || line[1] < '0' || line[1] > '9' || line[2] < '0' || line[2] > '9' || (line[3] != '-' && line[3] != ' ') {
-		return 0, 0, errors.New("invalid SMTP reply")
+		return 0, 0, malformedReply(errors.New("invalid SMTP reply"))
 	}
 	code, err := strconv.Atoi(line[:3])
 	if err != nil {
-		return 0, 0, errors.New("invalid SMTP reply code")
+		return 0, 0, malformedReply(errors.New("invalid SMTP reply code"))
 	}
 	return SMTPReplyCode(code), line[3], nil
 }

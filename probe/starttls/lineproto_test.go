@@ -3,6 +3,7 @@ package starttls
 
 import (
 	"bufio"
+	"errors"
 	"net"
 	"strings"
 	"testing"
@@ -50,7 +51,7 @@ func TestSMTPReplyRejectsMoreThan64Lines(t *testing.T) {
 	}()
 	_, err := readSMTPReply(newLineReader(client))
 	_ = client.Close()
-	if err != errTooManyLines {
+	if !errors.Is(err, errTooManyLines) || !errors.Is(err, ErrMalformedReply) {
 		t.Fatalf("error = %v, want %v", err, errTooManyLines)
 	}
 }

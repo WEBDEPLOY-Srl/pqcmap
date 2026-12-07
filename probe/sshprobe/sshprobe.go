@@ -38,6 +38,21 @@ type Options struct {
 	Resolver      *net.Resolver
 }
 
+var ErrMalformed = errors.New("malformed SSH input")
+
+type malformedError struct{ cause error }
+
+func (err malformedError) Error() string        { return err.cause.Error() }
+func (err malformedError) Unwrap() error        { return err.cause }
+func (err malformedError) Is(target error) bool { return target == ErrMalformed }
+
+func malformed(err error) error {
+	if err == nil || errors.Is(err, ErrMalformed) {
+		return err
+	}
+	return malformedError{cause: err}
+}
+
 func Scan(ctx context.Context, address string, timeout time.Duration) (Observation, error) {
 	return ScanWithOptions(ctx, Options{Address: address, Timeout: timeout})
 }
@@ -76,7 +91,7 @@ func ScanWithOptions(ctx context.Context, opt Options) (Observation, error) {
 		}
 	}
 	if banner == "" {
-		return Observation{ErrorCode: codes.CodeBannerInvalid}, errors.New("SSH identification banner not found")
+		return Observation{ErrorCode: codes.CodeBannerInvalid}, malformed(errors.New("SSH identification banner not found"))
 	}
 	packet, consumed, e := readPacketProgress(reader)
 	if e != nil {
@@ -175,14 +190,14 @@ func readIdentification(r *bufio.Reader) (string, error) {
 	for i := 0; i < 4096; i++ {
 		c, e := r.ReadByte()
 		if e != nil {
-			return "", e
+			return "", malformed(e)
 		}
 		b.WriteByte(c)
 		if c == '\n' {
 			return b.String(), nil
 		}
 	}
-	return "", errors.New("SSH identification line exceeds parser bound")
+	return "", malformed(errors.New("SSH identification line exceeds parser bound"))
 }
 func readPacket(r io.Reader) ([]byte, error) {
 	packet, _, err := readPacketProgress(r)
@@ -193,23 +208,23 @@ func readPacketProgress(r io.Reader) ([]byte, int, error) {
 	var head [4]byte
 	headRead, e := io.ReadFull(r, head[:])
 	if e != nil {
-		return nil, headRead, e
+		return nil, headRead, malformed(e)
 	}
 	n := binary.BigEndian.Uint32(head[:])
 	if n < 6 || n > 256<<10 {
-		return nil, 4, fmt.Errorf("invalid SSH packet length %d", n)
+		return nil, 4, malformed(fmt.Errorf("invalid SSH packet length %d", n))
 	}
 	if (uint64(n)+4)%8 != 0 {
-		return nil, 4, fmt.Errorf("SSH packet length %d is not block aligned", n)
+		return nil, 4, malformed(fmt.Errorf("SSH packet length %d is not block aligned", n))
 	}
 	b := make([]byte, int(n))
 	bodyRead, e := io.ReadFull(r, b)
 	if e != nil {
-		return nil, 4 + bodyRead, e
+		return nil, 4 + bodyRead, malformed(e)
 	}
 	pad := int(b[0])
 	if pad < 4 || pad+1 >= len(b) {
-		return nil, 4 + bodyRead, errors.New("invalid SSH packet padding")
+		return nil, 4 + bodyRead, malformed(errors.New("invalid SSH packet padding"))
 	}
 	return b[1 : len(b)-pad], 4 + bodyRead, nil
 }
@@ -223,19 +238,19 @@ func packetErrorCode(err error) codes.ErrorCode {
 }
 func parseKEXINIT(p []byte) ([][]string, error) {
 	if len(p) < 17 || p[0] != 20 {
-		return nil, errors.New("expected SSH_MSG_KEXINIT")
+		return nil, malformed(errors.New("expected SSH_MSG_KEXINIT"))
 	}
 	off := 17
 	out := make([][]string, 10)
 	for i := range out {
 		if off+4 > len(p) {
-			return nil, errors.New("truncated SSH name-list")
+			return nil, malformed(errors.New("truncated SSH name-list"))
 		}
 		n := binary.BigEndian.Uint32(p[off:])
 		off += 4
 		remaining := len(p) - off
 		if uint64(n) > uint64(remaining) {
-			return nil, errors.New("invalid SSH name-list length")
+			return nil, malformed(errors.New("invalid SSH name-list length"))
 		}
 		end := off + int(n)
 		raw := p[off:end]
@@ -246,7 +261,7 @@ func parseKEXINIT(p []byte) ([][]string, error) {
 		}
 		parts := strings.Split(string(raw), ",")
 		if len(parts) > 65536 {
-			return nil, errors.New("too many SSH algorithms")
+			return nil, malformed(errors.New("too many SSH algorithms"))
 		}
 		used := 0
 		for _, s := range parts {
@@ -259,7 +274,7 @@ func parseKEXINIT(p []byte) ([][]string, error) {
 		}
 	}
 	if off+5 > len(p) {
-		return nil, errors.New("truncated SSH KEXINIT trailer")
+		return nil, malformed(errors.New("truncated SSH KEXINIT trailer"))
 	}
 	return out, nil
 }

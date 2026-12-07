@@ -493,6 +493,18 @@ func Local(ctx context.Context, opt Options) Result {
 		if res.OmittedImports > 0 {
 			nameNotes = append(nameNotes, NewUnchecked(report.UncheckedKindFile, names.CaddyfilePath, report.UncheckedTruncated, omittedDetail(res.OmittedImports)+" import directives"))
 		}
+		if res.OmittedNames > 0 {
+			path := names.CaddyfilePath
+			switch src {
+			case catalog.SourceCaddyJSON:
+				path = names.CaddyJSONGlob
+			case catalog.SourceNginx:
+				path = names.NginxFiles[0]
+			case catalog.SourcePostfix:
+				path = names.PostfixMainCF
+			}
+			nameNotes = append(nameNotes, NewUnchecked(report.UncheckedKindFile, path, report.UncheckedTruncated, omittedDetail(res.OmittedNames)+" name candidates"))
+		}
 		for _, n := range res.Names {
 			ns.add(n)
 		}

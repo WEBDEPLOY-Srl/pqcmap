@@ -50,7 +50,7 @@ func (r *Result) nginxFile(data []byte) {
 			switch {
 			case w == "_", strings.HasPrefix(w, "~"), strings.HasPrefix(w, "$"):
 			case strings.HasPrefix(w, string(wildcardNamePattern)) || strings.HasPrefix(w, ".") || strings.HasSuffix(w, ".*"):
-				r.Wildcards = append(r.Wildcards, w)
+				r.addWildcard(w)
 			default:
 				r.add(w, HTTPSPort, report.NameSourceNginx)
 			}

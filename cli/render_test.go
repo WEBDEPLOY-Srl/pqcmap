@@ -4,6 +4,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -141,6 +142,12 @@ func TestDecodeStoredReportRejectsUnknownFields(t *testing.T) {
 	}
 	if _, err := decodeStoredReport(data); err == nil {
 		t.Fatal("unknown report field accepted")
+	}
+}
+
+func TestDecodeStoredReportRejectsWithTypedError(t *testing.T) {
+	if _, err := decodeStoredReport([]byte("{")); !errors.Is(err, ErrInvalidStoredReport) {
+		t.Fatalf("decode error = %v; want ErrInvalidStoredReport", err)
 	}
 }
 

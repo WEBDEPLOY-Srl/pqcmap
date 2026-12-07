@@ -2,11 +2,22 @@
 package sshdconfig
 
 import (
+	"errors"
 	"math/rand"
 	"path"
 	"strings"
 	"testing"
 )
+
+func TestParseSSHDTRejectsMissingAlgorithmListsWithSentinel(t *testing.T) {
+	_, err := parseSSHDT([]byte("hostkey /etc/ssh/ssh_host_ed25519_key\n"))
+	if !errors.Is(err, ErrMalformedSSHDT) {
+		t.Fatalf("parse error = %v; want ErrMalformedSSHDT", err)
+	}
+	if _, ok := ParseSSHDT([]byte("hostkey /etc/ssh/ssh_host_ed25519_key\n")); ok {
+		t.Fatal("ParseSSHDT accepted output without both algorithm lists")
+	}
+}
 
 // TestWildcardMatchesPathMatch compares the matcher with path.Match, which
 // has the same "*" and "?" semantics for names without "/", "[" or "\\".
