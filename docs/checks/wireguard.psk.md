@@ -13,7 +13,7 @@ The parser follows the `wg(8)` and `wg-quick(8)` format: `[Interface]` and `[Pee
 
 ## Why it matters
 
-Traffic protected only by X25519 can be recorded now and decrypted once a cryptographically relevant quantum computer exists. A preshared key on every peer keeps the session keys out of reach of that attacker as long as the preshared key itself stays secret. Anchors: PP-26-4956 actions 2 and 6 (local policy rows, decision 4); CNSA 2.0 does not recognise a preshared key as a key-establishment mechanism.
+Traffic protected only by X25519 can be recorded now and decrypted once a cryptographically relevant quantum computer exists. A preshared key on every peer keeps the session keys out of reach of that attacker as long as the preshared key itself stays secret. Anchors: PP-26-4956 actions 2 and 6 (local policy rows); CNSA 2.0 does not recognise a preshared key as a key-establishment mechanism.
 
 ## What to do
 

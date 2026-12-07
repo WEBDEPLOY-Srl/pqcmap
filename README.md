@@ -1,8 +1,10 @@
 # pqcmap
 
-`pqcmap` is an open-source Go CLI and importable library for grading TLS, SSH, SMTP STARTTLS, and IMAP STARTTLS against NSA advisory PP-26-4956 and the pragmatic and CNSA profiles. It records what a server selects or offers, applies closed reason codes and outcomes, and emits text, Markdown, Prometheus, or versioned JSON reports.
+`pqcmap` helps operators and security teams check post-quantum readiness on hosts they own or are authorised to test.
 
-The project is developed at `git.webdeploy.it` and mirrored to GitHub. Issues are welcome on GitHub.
+**Status:** pre-release; first public release planned as `0.2.0`.
+
+`pqcmap` is an open-source Go CLI and importable library for grading TLS, SSH, SMTP STARTTLS, and IMAP STARTTLS against NSA advisory PP-26-4956 and the pragmatic and CNSA profiles. It records what a server selects or offers, applies closed reason codes and outcomes, and emits text, Markdown, Prometheus, versioned JSON, and CycloneDX 1.6 CBOM reports.
 
 ## Install
 
@@ -11,6 +13,8 @@ Requires Go 1.27.0 or later. Install the latest published version:
 ```sh
 go install github.com/WEBDEPLOY-Srl/pqcmap/cmd/pqcmap@latest
 ```
+
+This command works after `v0.2.0` is tagged. Until then, [build from source](#building).
 
 ## Building
 
@@ -25,6 +29,31 @@ The binary builds on Windows. `scan` with explicit targets works there; `discove
 Set reported build metadata with linker flags, for example `-ldflags "-X github.com/WEBDEPLOY-Srl/pqcmap/cli.version=0.2.0 -X github.com/WEBDEPLOY-Srl/pqcmap/cli.commit=<commit>"`.
 
 ## Usage
+
+Quick start:
+
+```sh
+pqcmap scan --profile pragmatic tls://example.net:443
+```
+
+Example text output (in-process loopback fake; no live host scanned):
+
+```text
+tls://127.0.0.1:<port>  WARN  example.org
+  warn  tls.certificate.key_p256  Leaf uses ECDSA P-256 [cnsa: fail]
+                                  issuer CN: "example.org"
+  warn  tls.groups.classical_accepted_alone  X25519 or P-256 accepted alone [cnsa: fail]
+                                             accepted alone: X25519, P-256
+  warn  tls.versions.tls12_accepted  TLS 1.2 accepted
+  pass  tls.groups.default_hybrid  Post-quantum hybrid selected
+                                   selected: X25519MLKEM768
+  info  tls.groups.no_interim_fallback  P-384 and P-521 both rejected alone
+                                        P-384: rejected, P-521: rejected
+Run "pqcmap explain <reason>" for what it means and how to fix it.
+Summary: 1 target, 0 pass, 1 warn, 0 fail, 0 error
+```
+
+See [pqcmap.org](https://pqcmap.org) for the project site and [docs/README.md](docs/README.md) for the documentation index.
 
 ```sh
 pqcmap --help
@@ -110,4 +139,4 @@ Precedence: `2 > 4 > 1 > 3 > 0`. Default threshold: `--fail-on fail`; set `--fai
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. Copyright 2026 WEBDEPLOY Srl. See [LICENSE](LICENSE).
