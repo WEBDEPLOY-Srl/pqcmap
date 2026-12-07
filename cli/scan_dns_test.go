@@ -590,20 +590,67 @@ func TestScanDNSSECDeadFirstResolverMovesBehindWorkingResolver(t *testing.T) {
 	target := targetArg{raw: discover.NameTargetID(catalog.SchemeDNSSEC, "example.org"), scheme: catalog.SchemeDNSSEC, name: "example.org", address: "example.org"}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*queryTimeout)
 	defer cancel()
-	start := time.Now()
 	out := scanDNSSEC(ctx, target, scanOptions{profile: catalog.Pragmatic, timeout: queryTimeout, dnsClients: clients, dnsState: newDNSResolverState()})
-	if len(out.Errors) != 0 || time.Since(start) >= 3*queryTimeout {
-		t.Fatalf("DNSSEC scan exceeded target budget: duration=%s target=%+v", time.Since(start), out)
+	if len(out.Errors) != 0 {
+		t.Fatalf("DNSSEC scan errors=%+v", out.Errors)
 	}
-	_ = dead.SetReadDeadline(time.Now().Add(20 * time.Millisecond))
+	_ = dead.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
 	buf := make([]byte, 2048)
-	if _, _, err := dead.ReadFrom(buf); err != nil {
-		t.Fatalf("dead resolver received no initial query: %v", err)
+	deadQueries := 0
+	for {
+		_, _, err := dead.ReadFrom(buf)
+		if err != nil {
+			var networkError net.Error
+			if errors.As(err, &networkError) && networkError.Timeout() {
+				break
+			}
+			t.Fatalf("reading dead resolver query: %v", err)
+		}
+		deadQueries++
 	}
-	_ = dead.SetReadDeadline(time.Now().Add(20 * time.Millisecond))
-	if _, _, err := dead.ReadFrom(buf); err == nil {
-		t.Fatal("timed-out resolver remained first for subsequent queries")
+	if deadQueries != 1 {
+		t.Fatalf("dead resolver queries=%d, want 1", deadQueries)
 	}
+}
+
+func TestQueryDNSExpiredTargetContextDoesNotDemoteResolver(t *testing.T) {
+	resolver := "127.0.0.1:53"
+	state := newDNSResolverState()
+	state.preferred = resolver
+	client := dnsprobe.Client{Socket: &scanDNSDialer{allow: resolver}, Resolver: resolver, Timeout: time.Second}
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Millisecond))
+	defer cancel()
+	if _, err := queryDNS(ctx, []dnsprobe.Client{client}, state, "example.org", dnsprobe.TypeSOA); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("query error=%v, want context deadline exceeded", err)
+	}
+	state.mu.Lock()
+	preferred, timedOut := state.preferred, state.timedOut[resolver]
+	state.mu.Unlock()
+	if preferred != resolver || timedOut {
+		t.Fatalf("target budget expiry changed resolver state: preferred=%q timedOut=%v", preferred, timedOut)
+	}
+}
+
+func TestDNSResolverStateConcurrentOrderAndObserve(t *testing.T) {
+	state := newDNSResolverState()
+	clients := []dnsprobe.Client{{Resolver: "192.0.2.1:53"}, {Resolver: "192.0.2.2:53"}}
+	var workers sync.WaitGroup
+	for i := 0; i < 64; i++ {
+		workers.Add(1)
+		go func(i int) {
+			defer workers.Done()
+			server := clients[i%len(clients)].Resolver
+			if i%4 == 0 {
+				state.observe(server, context.DeadlineExceeded)
+			} else {
+				state.observe(server, nil)
+			}
+			if ordered := state.order(clients); len(ordered) != len(clients) {
+				t.Errorf("ordered resolver count=%d, want %d", len(ordered), len(clients))
+			}
+		}(i)
+	}
+	workers.Wait()
 }
 
 func hasReason(findings []report.Finding, reason catalog.Reason) bool {

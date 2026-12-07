@@ -123,7 +123,9 @@ func queryDNS(ctx context.Context, clients []dnsprobe.Client, state *dnsResolver
 	var last error
 	for _, c := range state.order(clients) {
 		m, e := c.Query(ctx, name, typ)
-		state.observe(c.Resolver, e)
+		if ctx.Err() == nil || e == nil {
+			state.observe(c.Resolver, e)
+		}
 		if e == nil {
 			return m, nil
 		}

@@ -7,7 +7,7 @@ Finds the zone apex for a DNSSEC name and reports whether the apex publishes DNS
 
 ## How it checks it
 
-The client walks toward the apex with SOA queries, bounded to 8 labels and 8 queries per candidate. It accepts an SOA owner only when it is the queried name or a label-wise ancestor; root and top-level SOAs are rejected. NXDOMAIN at the original name is inconclusive; its authority SOA is never treated as the candidate zone apex. This avoids grading a CNAME target or an unrelated CDN zone. Reaching a root or top-level boundary produces dnssec.zone.inconclusive. The resolved apex is queried for DNSKEY and DS. Results are observations only: the client does not validate signatures or the chain of trust.
+The client walks toward the apex with SOA queries, bounded to 8 labels and 8 queries per candidate. It accepts an SOA owner only when it is the queried name or a label-wise ancestor; root and top-level SOAs are rejected. NXDOMAIN at any apex-walk step is inconclusive; its authority SOA is never treated as the candidate zone apex. This avoids grading a CNAME target or an unrelated CDN zone. Reaching a root or top-level boundary produces dnssec.zone.inconclusive. The resolved apex is queried for DNSKEY and DS. Results are observations only: the client does not validate signatures or the chain of trust.
 
 ## Why it matters
 
@@ -62,7 +62,7 @@ The parent-side DS exists but the apex query returned no DNSKEY. Verify that the
 ### dnssec.zone.inconclusive
 Catalog: dnssec-zone pragmatic=error@none; cnsa=error@none
 
-The apex could not be established or the DNS query was inconclusive, including NXDOMAIN at the original name. Check the configured resolver, authoritative SOA answers, network reachability, and the supplied zone name. The tool withholds DNSSEC grades for this target.
+The apex could not be established or the DNS query was inconclusive, including NXDOMAIN at any apex-walk step. Check the configured resolver, authoritative SOA answers, network reachability, and the supplied zone name. The tool withholds DNSSEC grades for this target.
 
 ## References
 

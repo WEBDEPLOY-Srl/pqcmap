@@ -138,8 +138,10 @@ func DiscoverDKIMSelectorDetails(files FileAccess) DKIMSelectorDiscovery {
 			addSelector(found, domain, defaultSelector)
 		}
 	}
-	if hasDynamicValue(defaultSelector) || (defaultSelector != "" && !validSelector(defaultSelector)) {
+	if hasDynamicValue(defaultSelector) {
 		addIssue("/etc/opendkim.conf", report.UncheckedValueUnresolved, "OpenDKIM Selector uses a dynamic value")
+	} else if defaultSelector != "" && !validSelector(defaultSelector) {
+		addIssue("/etc/opendkim.conf", report.UncheckedValueUnresolved, "OpenDKIM Selector is invalid")
 	}
 	if keyTable != "" {
 		if strings.HasPrefix(strings.ToLower(keyTable), "dsn:") || strings.HasPrefix(strings.ToLower(keyTable), "ldap:") {
@@ -236,8 +238,12 @@ func DiscoverDKIMSelectorDetails(files FileAccess) DKIMSelectorDiscovery {
 }
 
 func parseOpenDKIMDomains(raw string) ([]string, bool) {
-	if strings.TrimSpace(raw) == "" {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
 		return nil, false
+	}
+	if strings.HasPrefix(strings.ToLower(raw), "csl:") {
+		raw = raw[len("csl:"):]
 	}
 	if isIndirectDomain(raw) {
 		return nil, raw != ""
@@ -246,6 +252,9 @@ func parseOpenDKIMDomains(raw string) ([]string, bool) {
 	unresolved := false
 	for _, item := range strings.Split(raw, ",") {
 		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
 		if isIndirectDomain(item) || hasDynamicValue(item) {
 			unresolved = true
 			continue
@@ -277,7 +286,7 @@ func OpenDKIMConfig(data []byte) (domain, selector, keyTable string, err error) 
 		}
 		switch strings.ToLower(f[0]) {
 		case "domain":
-			domain = unquote(f[1])
+			domain = unquote(strings.Join(f[1:], ""))
 		case "selector":
 			selector = unquote(f[1])
 		case "keytable":
@@ -534,7 +543,7 @@ func isIndirectDomain(s string) bool {
 }
 
 func hasDynamicValue(s string) bool {
-	return strings.Contains(s, "%{") || strings.Contains(s, "}%") || strings.Contains(s, "${") || strings.Contains(s, "$")
+	return strings.Contains(s, "%{") || strings.Contains(s, "}%") || strings.Contains(s, "$")
 }
 
 func openDKIMTablePath(spec string) (string, bool) {

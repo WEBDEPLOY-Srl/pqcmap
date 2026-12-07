@@ -138,6 +138,40 @@ func TestOpenDKIMDomainCommaListKeepsValidEntriesBesideDynamicValue(t *testing.T
 	}
 }
 
+func TestOpenDKIMDomainCSLCommaListAllowsSpacesAndTrailingComma(t *testing.T) {
+	dir := t.TempDir()
+	configPath := filepath.Join(dir, "etc/opendkim.conf")
+	if err := os.MkdirAll(filepath.Dir(configPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(configPath, []byte("Domain csl:a.example.org, b.example.org,\nSelector mail\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	discovery := DiscoverDKIMSelectorDetails(&selectorFixtureFiles{dir: dir})
+	want := []DKIMSelector{{Domain: "a.example.org", Selector: "mail"}, {Domain: "b.example.org", Selector: "mail"}}
+	if len(discovery.Selectors) != len(want) || discovery.Selectors[0] != want[0] || discovery.Selectors[1] != want[1] {
+		t.Fatalf("selectors=%+v, want %+v", discovery.Selectors, want)
+	}
+	if len(discovery.Domains) != 2 || discovery.Domains[0] != "a.example.org" || discovery.Domains[1] != "b.example.org" || len(discovery.Issues) != 0 {
+		t.Fatalf("domains=%v issues=%+v", discovery.Domains, discovery.Issues)
+	}
+}
+
+func TestOpenDKIMSelectorInvalidValueHasAccurateNote(t *testing.T) {
+	dir := t.TempDir()
+	configPath := filepath.Join(dir, "etc/opendkim.conf")
+	if err := os.MkdirAll(filepath.Dir(configPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(configPath, []byte("Domain example.org\nSelector s..1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	discovery := DiscoverDKIMSelectorDetails(&selectorFixtureFiles{dir: dir})
+	if len(discovery.Issues) != 1 || discovery.Issues[0].Reason != report.UncheckedValueUnresolved || discovery.Issues[0].Detail != "OpenDKIM Selector is invalid" {
+		t.Fatalf("issues=%+v", discovery.Issues)
+	}
+}
+
 func TestDKIMSelectorDiscoveryPreservesWalkReason(t *testing.T) {
 	conf := filepath.Join(t.TempDir(), "opendkim.conf")
 	if err := os.WriteFile(conf, []byte("Domain example.org\nSelector mail\nKeyTable file:/etc/opendkim/KeyTable\n"), 0o600); err != nil {

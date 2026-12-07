@@ -47,7 +47,7 @@ The query ID comes from `crypto/rand`. Queries set EDNS0 size 1232 and clear the
 
 ## DNSSEC zone scan
 
-`dnssec-zone` walks SOA answers toward a zone apex, bounded to 8 labels and 8 queries per name. An SOA owner is accepted only when it equals the queried name or is a label-wise ancestor, and is not root or a top-level domain. NXDOMAIN at the original name is inconclusive; the authority SOA in a negative response is never graded as the candidate zone apex. An unrelated SOA owner, including a CDN zone, is ignored while the walk continues. Reaching root or a top-level domain makes the scan inconclusive; `check` also adds an unchecked note. Single-label names are not DNSSEC candidates.
+`dnssec-zone` walks SOA answers toward a zone apex, bounded to 8 labels and 8 queries per name. An SOA owner is accepted only when it equals the queried name or is a label-wise ancestor, and is not root or a top-level domain. NXDOMAIN at any apex-walk step is inconclusive; the authority SOA in a negative response is never graded as the candidate zone apex. An unrelated SOA owner, including a CDN zone, is ignored while the walk continues. Reaching root or a top-level domain makes the scan inconclusive; `check` also adds an unchecked note. Single-label names are not DNSSEC candidates.
 
 The apex's DNSKEY and DS answers are filtered by owner name. DNSKEYs without the ZONE flag are ignored. Keys with REVOKE are recorded as evidence and are not graded as active keys. RSA DNSKEY modulus sizes follow RFC 3110. DS digest types are checked against their registered digest lengths before classification.
 
