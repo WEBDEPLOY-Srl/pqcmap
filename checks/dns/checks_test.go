@@ -22,6 +22,7 @@ func TestZoneRendersRSAEvidenceOnlyForRSAAndChecksDigestLengths(t *testing.T) {
 			{DigestType: dnsprobe.DigestSHA256, Digest: make([]byte, 31)},
 			{DigestType: dnsprobe.DigestGOST94, Digest: make([]byte, 32)},
 		},
+		RevokedKeyTags: []uint16{30},
 	})
 	var nonRSA, rsa bool
 	var dsSHA256, dsUnknown, dsGOST bool
@@ -40,6 +41,11 @@ func TestZoneRendersRSAEvidenceOnlyForRSAAndChecksDigestLengths(t *testing.T) {
 				rsa = true
 				if !hasBits || finding.Observed[string(catalog.EvidenceDNSRSABits)] != 3072 {
 					t.Fatalf("RSA row lost key size: %+v", finding.Observed)
+				}
+			}
+			if got := finding.Observed[string(catalog.EvidenceDNSRevokedKeyTags)]; got != nil {
+				if tags, ok := got.([]uint16); !ok || len(tags) != 1 || tags[0] != 30 {
+					t.Fatalf("revoked key tags=%#v", got)
 				}
 			}
 		case catalog.CheckDNSSECDS:
@@ -70,4 +76,13 @@ func TestDKIMTestingFlagUsesTypedValue(t *testing.T) {
 		}
 	}
 	t.Fatal("missing testing row")
+}
+
+func TestDKIMNonRSARowsDoNotReportRSAZeroBits(t *testing.T) {
+	findings := DKIM(dkimprobe.Observation{Keys: []dkimprobe.Key{{Type: dkimprobe.KeyEd25519, Encoding: dkimprobe.EncodingRaw}}})
+	for _, finding := range findings {
+		if _, exists := finding.Observed[string(catalog.EvidenceDKIMRSABits)]; exists {
+			t.Fatalf("non-RSA evidence includes RSA bits: %+v", finding.Observed)
+		}
+	}
 }

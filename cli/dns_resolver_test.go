@@ -3,11 +3,14 @@
 package cli
 
 import (
+	"context"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
 	"github.com/WEBDEPLOY-Srl/pqcmap/report"
@@ -86,4 +89,50 @@ func TestDNSResolversNamesResolverFlagOutsideLinux(t *testing.T) {
 	if err != nil || len(selection.servers) != 1 {
 		t.Fatalf("explicit resolver selection=%+v err=%v", selection, err)
 	}
+}
+
+func TestDNSResolverConfigOpensOnceForMultipleTargets(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "resolv.conf")
+	if err := os.WriteFile(path, []byte("nameserver 192.0.2.53\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files := &countingResolverFiles{path: path}
+	options, selection := configureDNSClients(scanOptions{timeout: time.Second}, files, &net.Dialer{}, "/srv/custom-resolver")
+	if len(selection.servers) != 1 || files.opens != 1 {
+		t.Fatalf("selection=%+v opens=%d", selection, files.opens)
+	}
+	allowed := false
+	for _, root := range files.roots {
+		allowed = allowed || root == "/srv/custom-resolver"
+	}
+	if !allowed {
+		t.Fatalf("--allow-root was not applied to resolv.conf: roots=%v", files.roots)
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := dnsClient(context.Background(), options); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if files.opens != 1 {
+		t.Fatalf("resolv.conf opened per target: %d opens", files.opens)
+	}
+}
+
+type countingResolverFiles struct {
+	path  string
+	opens int
+	roots []string
+}
+
+func (f *countingResolverFiles) Open(path string, roots []string) (*os.File, string, discover.Reason, error) {
+	if path != "/etc/resolv.conf" {
+		return nil, "", discover.ReasonNotFound, os.ErrNotExist
+	}
+	f.opens++
+	f.roots = append([]string(nil), roots...)
+	file, err := os.Open(f.path)
+	return file, f.path, discover.ReasonNone, err
+}
+func (*countingResolverFiles) Glob(string, []string) discover.GlobResult {
+	return discover.GlobResult{}
 }

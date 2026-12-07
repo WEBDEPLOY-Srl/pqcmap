@@ -245,6 +245,7 @@ const (
 	EvidenceDNSAlgorithm            EvidenceKey = "dnsAlgorithm"
 	EvidenceDNSFlags                EvidenceKey = "dnsFlags"
 	EvidenceDNSKeyTags              EvidenceKey = "dnsKeyTags"
+	EvidenceDNSRevokedKeyTags       EvidenceKey = "dnsRevokedKeyTags"
 	EvidenceDNSRSABits              EvidenceKey = "dnsRSABits"
 	EvidenceDNSDigestType           EvidenceKey = "dnsDigestType"
 	EvidenceDNSKeyTag               EvidenceKey = "dnsKeyTag"
@@ -530,7 +531,7 @@ var EvidenceKeys = []EvidenceKey{
 	EvidenceInterimResults, EvidenceIssuerCommonName, EvidenceLeaf, EvidenceModulusObserved, EvidenceOriginalBytes, EvidenceProbes, EvidenceRejectedAlone,
 	EvidenceRemote, EvidenceRSASizeObserved, EvidenceSelectedGroup, EvidenceSelectionNote, EvidenceServerOrder,
 	EvidenceSHA256, EvidenceSignatureAlgorithm, EvidenceTLS12, EvidenceTruncated, EvidenceVerifiedWithSystemRoots,
-	EvidenceDNSAlgorithm, EvidenceDNSFlags, EvidenceDNSKeyTags, EvidenceDNSRSABits, EvidenceDNSDigestType, EvidenceDNSKeyTag, EvidenceDNSApex, EvidenceDNSInconclusive,
+	EvidenceDNSAlgorithm, EvidenceDNSFlags, EvidenceDNSKeyTags, EvidenceDNSRevokedKeyTags, EvidenceDNSRSABits, EvidenceDNSDigestType, EvidenceDNSKeyTag, EvidenceDNSApex, EvidenceDNSInconclusive,
 	EvidenceDKIMEncoding, EvidenceDKIMRSABits, EvidenceDKIMRecordCount, EvidenceDKIMInvalid, EvidenceDKIMHashAlgorithms, EvidenceDKIMFlags, EvidenceDKIMRevoked,
 }
 

@@ -164,9 +164,6 @@ func scanTree(root string) []violation {
 				for _, rule := range checkProbeSocketPolicy(rel, data) {
 					add(rel, rule)
 				}
-				for _, rule := range checkProbeSocketPolicy(rel, data) {
-					add(rel, rule)
-				}
 				for _, rule := range checkSyscallPolicy(rel, data) {
 					add(rel, rule)
 				}

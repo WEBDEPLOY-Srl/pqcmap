@@ -227,8 +227,12 @@ func TestNginxServerNames(t *testing.T) {
 
 func TestPostfixMyHostname(t *testing.T) {
 	op := &fakeOpener{files: map[string]string{PostfixMainCF: "# myhostname = commented.example.org\nmyhostname = mail.example.org\nmydomain = example.org\nmyorigin = $mydomain\n"}}
-	if got := render(Postfix(op).Names); got != "mail.example.org:25/postfix mail.example.org:465/postfix mail.example.org:587/postfix" {
+	result := Postfix(op)
+	if got := render(result.Names); got != "mail.example.org:25/postfix mail.example.org:465/postfix mail.example.org:587/postfix" {
 		t.Fatalf("names %s", got)
+	}
+	if strings.Join(result.MailDomains, ",") != "example.org" {
+		t.Fatalf("mail domains %v", result.MailDomains)
 	}
 	op = &fakeOpener{files: map[string]string{PostfixMainCF: "myhostname = host.$mydomain\n"}}
 	if res := Postfix(op); len(res.Names) != 0 || !res.Read {

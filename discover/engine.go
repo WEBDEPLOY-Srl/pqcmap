@@ -89,12 +89,14 @@ type Candidate struct {
 
 // Result is the outcome of one discovery run.
 type Result struct {
-	Privilege  report.Privilege
-	Inventory  *report.Inventory
-	Unchecked  []report.Unchecked
-	Coverage   report.Coverage
-	Candidates []Candidate
-	Notices    []string
+	Privilege   report.Privilege
+	Inventory   *report.Inventory
+	Unchecked   []report.Unchecked
+	Coverage    report.Coverage
+	Candidates  []Candidate
+	Notices     []string
+	DNSZones    []string
+	MailDomains []string
 }
 
 // ParseNameFlag parses a --name value: a DNS name with an optional port.
@@ -120,6 +122,32 @@ func ParseNameFlag(raw string) (names.Name, error) {
 // TargetID renders a network target id as parseTarget does.
 func TargetID(scheme catalog.Scheme, host string, port int) string {
 	return fmt.Sprintf("%s://%s", scheme, net.JoinHostPort(host, strconv.Itoa(port)))
+}
+
+// NameTargetID renders a target whose authority has no port.
+func NameTargetID(scheme catalog.Scheme, name string) string {
+	return fmt.Sprintf("%s://%s", scheme, name)
+}
+
+// DNSZoneCandidates normalizes, deduplicates, sorts, and caps one DNS zone list.
+func DNSZoneCandidates(rawNames []string) ([]string, int) {
+	set := map[string]bool{}
+	for _, raw := range rawNames {
+		if clean, ok := names.Clean(raw); ok && strings.Contains(clean, ".") {
+			set[clean] = true
+		}
+	}
+	zones := make([]string, 0, len(set))
+	for zone := range set {
+		zones = append(zones, zone)
+	}
+	sort.Strings(zones)
+	omitted := 0
+	if len(zones) > 32 {
+		omitted = len(zones) - 32
+		zones = zones[:32]
+	}
+	return zones, omitted
 }
 
 // AuditTargetID renders a local audit target id: audit://<tool><path>.
@@ -505,8 +533,21 @@ func Local(ctx context.Context, opt Options) Result {
 	}
 
 	ns := newNameSet(opt.MaxNames)
+	var dnsZones, mailDomains []string
+	zoneInputs := make([]string, 0)
+	mailSet := map[string]bool{}
+	addZone := func(raw string) {
+		zoneInputs = append(zoneInputs, raw)
+	}
+	addMailDomain := func(raw string) {
+		if clean, ok := names.Clean(raw); ok && strings.Contains(clean, ".") {
+			mailSet[clean] = true
+			zoneInputs = append(zoneInputs, clean)
+		}
+	}
 	for _, n := range opt.Names {
 		ns.add(n)
+		addZone(n.Name)
 	}
 	var nameNotes []report.Unchecked
 	addSource := func(src catalog.CoverageSource, res names.Result) {
@@ -528,6 +569,13 @@ func Local(ctx context.Context, opt Options) Result {
 		}
 		for _, n := range res.Names {
 			ns.add(n)
+			switch src {
+			case catalog.SourceCaddyfile, catalog.SourceCaddyJSON, catalog.SourceNginx, catalog.SourcePostfix:
+				addZone(n.Name)
+			}
+		}
+		for _, domain := range res.MailDomains {
+			addMailDomain(domain)
 		}
 		for _, w := range res.Wildcards {
 			nameNotes = append(nameNotes, NewUnchecked(report.UncheckedKindName, w, report.UncheckedTLSNameUnknown, "wildcard"))
@@ -537,6 +585,13 @@ func Local(ctx context.Context, opt Options) Result {
 	addSource(catalog.SourceCaddyJSON, names.CaddyJSON(rec.reading(catalog.SourceCaddyJSON), isRoot))
 	addSource(catalog.SourceNginx, names.Nginx(rec.reading(catalog.SourceNginx)))
 	addSource(catalog.SourcePostfix, names.Postfix(rec.reading(catalog.SourcePostfix)))
+	if opt.Schemes[catalog.SchemeDNSSEC] {
+		hostNames := names.Hostname(rec.reading(catalog.SourceHostname))
+		cov.source(catalog.SourceHostname, hostNames.Read)
+		for _, n := range hostNames.Names {
+			addZone(n.Name)
+		}
+	}
 	rec.reading("")
 
 	assigned := map[netip.Addr]bool{}
@@ -734,6 +789,25 @@ func Local(ctx context.Context, opt Options) Result {
 	}
 
 	candidates := tb.capTargets(opt.MaxTargets, log)
+	if opt.Schemes[catalog.SchemeDNSSEC] {
+		zoneNames, omitted := DNSZoneCandidates(zoneInputs)
+		if omitted > 0 {
+			nameNotes = append(nameNotes, NewUnchecked(report.UncheckedKindName, "DNSSEC zone candidates", report.UncheckedTruncated, omittedDetail(omitted)))
+		}
+		for _, name := range zoneNames {
+			if len(candidates) >= opt.MaxTargets {
+				nameNotes = append(nameNotes, NewUnchecked(report.UncheckedKindName, "DNSSEC zone candidates", report.UncheckedTruncated, "--max-targets reached"))
+				break
+			}
+			candidates = append(candidates, Candidate{ID: NameTargetID(catalog.SchemeDNSSEC, name), Scheme: catalog.SchemeDNSSEC, Source: report.TargetSourceDiscovery})
+		}
+		dnsZones = append([]string(nil), zoneNames...)
+	}
+	mailDomains = make([]string, 0, len(mailSet))
+	for domain := range mailSet {
+		mailDomains = append(mailDomains, domain)
+	}
+	sort.Strings(mailDomains)
 	kept := map[string]bool{}
 	for _, c := range candidates {
 		kept[c.ID] = true
@@ -766,12 +840,14 @@ func Local(ctx context.Context, opt Options) Result {
 	unchecked = append(unchecked, nameNotes...)
 	unchecked = append(unchecked, log.unchecked...)
 	return Result{
-		Privilege:  Tier(opt.Privilege),
-		Inventory:  inv,
-		Unchecked:  CapUnchecked(unchecked),
-		Coverage:   cov.build(),
-		Candidates: candidates,
-		Notices:    log.notices,
+		Privilege:   Tier(opt.Privilege),
+		Inventory:   inv,
+		Unchecked:   CapUnchecked(unchecked),
+		Coverage:    cov.build(),
+		Candidates:  candidates,
+		Notices:     log.notices,
+		DNSZones:    dnsZones,
+		MailDomains: mailDomains,
 	}
 }
 

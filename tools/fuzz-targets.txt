@@ -39,3 +39,4 @@
 ./discover FuzzRspamdUCL
 ./discover FuzzOpenDKIMConfig
 ./discover FuzzStalwartTOML
+./cli FuzzTXTStrings

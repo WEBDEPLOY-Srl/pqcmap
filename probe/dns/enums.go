@@ -18,6 +18,7 @@ type Transport string
 
 var ErrResolverSERVFAIL = errors.New("DNS resolver returned SERVFAIL")
 var ErrResolverREFUSED = errors.New("DNS resolver returned REFUSED")
+var ErrResolverRCODE = errors.New("DNS resolver returned unsupported RCODE")
 
 const (
 	TypeCNAME  RRType = 5
@@ -91,7 +92,7 @@ func ParseRRType(raw string) (RRType, error) {
 		return 0, e
 	}
 	switch v {
-	case TypeSOA, TypeTXT, TypeDS, TypeDNSKEY, TypeOPT:
+	case TypeCNAME, TypeSOA, TypeTXT, TypeDS, TypeDNSKEY, TypeOPT:
 		return v, nil
 	}
 	return 0, fmt.Errorf("unknown DNS RR type %q", raw)

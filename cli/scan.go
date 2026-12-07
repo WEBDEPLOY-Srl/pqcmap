@@ -37,6 +37,11 @@ type scanOptions struct {
 	resolver                string
 	dnsDialer               dnsprobe.Dialer
 	dnsFiles                discover.FileAccess
+	dnsClients              []dnsprobe.Client
+	dnsResolverErr          error
+	dnsResolverNotices      []string
+	dnsResolverUnchecked    []report.Unchecked
+	dnsState                *dnsResolverState
 }
 type scanner func(ctx context.Context, t targetArg, o scanOptions) report.Target
 type scannerEntry struct {
@@ -139,7 +144,19 @@ func runTargetsWithScanners(ctx context.Context, ts []targetArg, o scanOptions, 
 			}
 			mu.Unlock()
 			fn := registry[t.scheme].fn
-			targets[i] = g.run(o.interval, func() report.Target { return safeTargetScan(t, func() report.Target { return fn(ctx, t, o) }) })
+			targets[i] = g.run(o.interval, func() report.Target {
+				scanCtx := ctx
+				cancel := func() {}
+				if t.scheme == catalog.SchemeDNSSEC || t.scheme == catalog.SchemeDKIM {
+					budget := o.timeout
+					if budget <= 0 {
+						budget = 5 * time.Second
+					}
+					scanCtx, cancel = context.WithTimeout(ctx, 3*budget)
+				}
+				defer cancel()
+				return safeTargetScan(t, func() report.Target { return fn(scanCtx, t, o) })
+			})
 		}()
 	}
 	wg.Wait()

@@ -19,7 +19,7 @@ type dnsResolverSelection struct {
 	unchecked []report.Unchecked
 }
 
-func dnsResolvers(explicit string, files discover.FileAccess) (dnsResolverSelection, error) {
+func dnsResolvers(explicit string, files discover.FileAccess, extraRoots ...string) (dnsResolverSelection, error) {
 	if explicit != "" {
 		server, err := dnsprobe.ParseResolverAddress(explicit)
 		if err != nil {
@@ -30,7 +30,8 @@ func dnsResolvers(explicit string, files discover.FileAccess) (dnsResolverSelect
 	if files == nil {
 		files = discover.WalkAccess{}
 	}
-	f, _, reason, err := files.Open("/etc/resolv.conf", dnsResolverRoots)
+	roots := append(append([]string(nil), dnsResolverRoots...), extraRoots...)
+	f, _, reason, err := files.Open("/etc/resolv.conf", roots)
 	if err != nil {
 		if reason == discover.ReasonUnsupportedPlatform {
 			return dnsResolverSelection{}, fmt.Errorf("cannot read /etc/resolv.conf on this platform; set --%s", FlagResolver)

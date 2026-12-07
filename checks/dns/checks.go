@@ -56,6 +56,8 @@ func Zone(o dnsprobe.ZoneObservation) []catalog.Finding {
 			flags = append(flags, uint16(k.Flags))
 			tags = append(tags, k.KeyTag)
 		}
+		sort.Slice(flags, func(i, j int) bool { return flags[i] < flags[j] })
+		sort.Slice(tags, func(i, j int) bool { return tags[i] < tags[j] })
 		observed := map[string]any{string(catalog.EvidenceDNSAlgorithm): uint8(alg), string(catalog.EvidenceDNSFlags): flags, string(catalog.EvidenceDNSKeyTags): tags}
 		if alg == dnsprobe.AlgorithmRSASHA256 || alg == dnsprobe.AlgorithmRSASHA512 {
 			observed[string(catalog.EvidenceDNSRSABits)] = minBits
@@ -71,8 +73,23 @@ func Zone(o dnsprobe.ZoneObservation) []catalog.Finding {
 	if len(o.Delegations) == 0 && len(o.Keys) > 0 {
 		out = append(out, finding(catalog.CheckDNSSECDS, catalog.ReasonDS_Missing, map[string]any{string(catalog.EvidenceDNSApex): o.Apex}))
 	}
-	for _, d := range o.Delegations {
+	delegations := append([]dnsprobe.DS(nil), o.Delegations...)
+	sort.Slice(delegations, func(i, j int) bool {
+		if delegations[i].DigestType == delegations[j].DigestType {
+			return delegations[i].KeyTag < delegations[j].KeyTag
+		}
+		return delegations[i].DigestType < delegations[j].DigestType
+	})
+	for _, d := range delegations {
 		out = append(out, finding(catalog.CheckDNSSECDS, digestReason(d), map[string]any{string(catalog.EvidenceDNSDigestType): uint8(d.DigestType), string(catalog.EvidenceDNSKeyTag): d.KeyTag}))
+	}
+	if len(o.RevokedKeyTags) > 0 {
+		tags := append([]uint16(nil), o.RevokedKeyTags...)
+		sort.Slice(tags, func(i, j int) bool { return tags[i] < tags[j] })
+		if len(out) == 0 {
+			out = append(out, finding(catalog.CheckDNSSECZone, catalog.ReasonZoneUnsigned, map[string]any{string(catalog.EvidenceDNSApex): o.Apex}))
+		}
+		out[0].Observed[string(catalog.EvidenceDNSRevokedKeyTags)] = tags
 	}
 	return out
 }
@@ -158,7 +175,11 @@ func DKIM(o dkimprobe.Observation) []catalog.Finding {
 		} else {
 			r = catalog.ReasonDKIMRSASmall
 		}
-		out = append(out, finding(catalog.CheckDKIMKey, r, map[string]any{string(catalog.EvidenceDKIMEncoding): k.Encoding.String(), string(catalog.EvidenceDKIMRSABits): k.RSABits}))
+		observed := map[string]any{string(catalog.EvidenceDKIMEncoding): k.Encoding.String()}
+		if k.Type == dkimprobe.KeyRSA {
+			observed[string(catalog.EvidenceDKIMRSABits)] = k.RSABits
+		}
+		out = append(out, finding(catalog.CheckDKIMKey, r, observed))
 	}
 	return out
 }

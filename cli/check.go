@@ -7,8 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sort"
+	"strings"
 
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
+	"github.com/WEBDEPLOY-Srl/pqcmap/discover/names"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
 	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
@@ -57,12 +61,31 @@ func runCheck(prog string, args []string, out, errOut io.Writer, deps discoveryD
 	} else {
 		res = discover.Local(ctx, deps.localOptions(o, run, *o.maxTargets))
 	}
-	printNotices(prog, res.Notices, errOut)
+	var discoveredSelectors []discover.DKIMSelector
+	var selectorDomains []string
+	var selectorIssues []discover.DKIMSelectorIssue
+	selectorTruncated := false
+	if _, ok := deps.scanners[catalog.SchemeDKIM]; ok {
+		discovery := discover.DiscoverDKIMSelectorDetails(deps.files)
+		discoveredSelectors, selectorDomains = discovery.Selectors, discovery.Domains
+		selectorIssues, selectorTruncated = discovery.Issues, discovery.Truncated
+	}
+	appendDNSCheckCandidates(&res, run, o.dkimSelectors, discoveredSelectors, selectorDomains, selectorIssues, selectorTruncated, deps.scanners)
 	targets, err := candidateTargets(res.Candidates)
 	if err != nil {
 		fmt.Fprintln(errOut, err)
 		return 2
 	}
+	for _, target := range targets {
+		if target.scheme == catalog.SchemeDNSSEC || target.scheme == catalog.SchemeDKIM {
+			var selection dnsResolverSelection
+			run.scanOptions, selection = configureDNSClients(run.scanOptions, deps.files, deps.dnsDialer, run.allowRoots...)
+			res.Unchecked = append(res.Unchecked, selection.unchecked...)
+			res.Notices = append(res.Notices, selection.notices...)
+			break
+		}
+	}
+	printNotices(prog, res.Notices, errOut)
 	targets, ctx, audits := prepareAudits(ctx, targets, run.allowRoots, deps.privilege, deps.files)
 	r := report.New(run.profile, version, commit)
 	applyDiscovery(&r, report.ModeCheck, res)
@@ -70,6 +93,15 @@ func runCheck(prog string, args []string, out, errOut io.Writer, deps discoveryD
 	if err != nil {
 		fmt.Fprintln(errOut, err)
 		return 2
+	}
+	graded = dedupeDNSSECZoneTargets(graded)
+	for _, target := range graded {
+		for _, finding := range target.Findings {
+			if finding.Reason == catalog.ReasonZoneInconclusive {
+				r.Unchecked = append(r.Unchecked, report.Unchecked{Kind: report.UncheckedKindName, Subject: target.Name, Reason: report.UncheckedUnreachable, Detail: "DNSSEC apex resolution was inconclusive; no zone grade emitted"})
+				break
+			}
+		}
 	}
 	r.Targets, r.Unchecked = audits.apply(graded, r.Unchecked)
 	r.Recount()
@@ -81,6 +113,144 @@ func runCheck(prog string, args []string, out, errOut io.Writer, deps discoveryD
 		return 3
 	}
 	return exit
+}
+
+func appendDNSCheckCandidates(res *discover.Result, run discoveryRun, selectors []string, discovered []discover.DKIMSelector, selectorDomains []string, selectorIssues []discover.DKIMSelectorIssue, selectorTruncated bool, registry map[catalog.Scheme]scannerEntry) {
+	_, dnssecRegistered := registry[catalog.SchemeDNSSEC]
+	_, dkimRegistered := registry[catalog.SchemeDKIM]
+	if selectorTruncated {
+		res.Unchecked = append(res.Unchecked, report.Unchecked{Kind: report.UncheckedKindName, Subject: "DKIM selector discovery", Reason: report.UncheckedTruncated, Detail: "configuration input cap exceeded"})
+	}
+	for _, issue := range selectorIssues {
+		res.Unchecked = append(res.Unchecked, report.Unchecked{Kind: report.UncheckedKindFile, Subject: issue.Subject, Reason: issue.Reason, Detail: issue.Detail})
+	}
+	seen := map[string]bool{}
+	for _, candidate := range res.Candidates {
+		seen[candidate.ID] = true
+	}
+	maxTargets := run.scanOptions.MaxTargets
+	if maxTargets < 1 {
+		maxTargets = 256
+	}
+	omitted := 0
+	addCandidate := func(c discover.Candidate) {
+		if seen[c.ID] {
+			return
+		}
+		if len(res.Candidates) >= maxTargets {
+			omitted++
+			return
+		}
+		res.Candidates = append(res.Candidates, c)
+		seen[c.ID] = true
+	}
+	normalizeDomain := func(raw string) string {
+		clean, ok := names.Clean(raw)
+		if !ok || !strings.Contains(clean, ".") {
+			return ""
+		}
+		return clean
+	}
+	if dnssecRegistered {
+		zoneInputs := append([]string(nil), res.DNSZones...)
+		for _, name := range run.names {
+			zoneInputs = append(zoneInputs, name.Name)
+		}
+		for _, candidate := range res.Candidates {
+			if candidate.Scheme == catalog.SchemeTLS && candidate.SNI != "" {
+				zoneInputs = append(zoneInputs, candidate.SNI)
+			}
+			if candidate.Scheme == catalog.SchemeDNSSEC {
+				prefix := string(catalog.SchemeDNSSEC) + "://"
+				if domain, ok := strings.CutPrefix(candidate.ID, prefix); ok {
+					zoneInputs = append(zoneInputs, domain)
+				}
+			}
+		}
+		zones, omittedZones := discover.DNSZoneCandidates(zoneInputs)
+		if omittedZones > 0 {
+			res.Unchecked = append(res.Unchecked, report.Unchecked{Kind: report.UncheckedKindName, Subject: "DNSSEC zone candidates", Reason: report.UncheckedTruncated, Detail: fmt.Sprintf("%d zone candidate(s) beyond cap 32", omittedZones)})
+		}
+		for _, domain := range zones {
+			addCandidate(discover.Candidate{ID: discover.NameTargetID(catalog.SchemeDNSSEC, domain), Scheme: catalog.SchemeDNSSEC, Source: report.TargetSourceDiscovery})
+		}
+	}
+	if dkimRegistered {
+		mailSet := map[string]bool{}
+		for _, raw := range res.MailDomains {
+			if domain := normalizeDomain(raw); domain != "" {
+				mailSet[domain] = true
+			}
+		}
+		for _, raw := range selectorDomains {
+			if domain := normalizeDomain(raw); domain != "" {
+				mailSet[domain] = true
+			}
+		}
+		for _, found := range discovered {
+			if domain := normalizeDomain(found.Domain); domain != "" && validDNSSelector(found.Selector) {
+				mailSet[domain] = true
+			}
+		}
+		domains := make([]string, 0, len(mailSet))
+		for domain := range mailSet {
+			domains = append(domains, domain)
+		}
+		sort.Strings(domains)
+		for _, domain := range domains {
+			candidateSelectors := map[string]bool{}
+			for _, selector := range selectors {
+				if validDNSSelector(selector) {
+					candidateSelectors[strings.ToLower(selector)] = true
+				}
+			}
+			for _, found := range discovered {
+				if strings.EqualFold(found.Domain, domain) && validDNSSelector(found.Selector) {
+					candidateSelectors[strings.ToLower(found.Selector)] = true
+				}
+			}
+			if len(candidateSelectors) == 0 {
+				res.Unchecked = append(res.Unchecked, report.Unchecked{Kind: report.UncheckedKindName, Subject: domain, Reason: report.UncheckedDKIMSelectorUnknown, Detail: "pass --dkim-selector"})
+				continue
+			}
+			ordered := make([]string, 0, len(candidateSelectors))
+			for selector := range candidateSelectors {
+				ordered = append(ordered, selector)
+			}
+			sort.Strings(ordered)
+			for _, selector := range ordered {
+				name := selector + "._domainkey." + domain
+				addCandidate(discover.Candidate{ID: discover.NameTargetID(catalog.SchemeDKIM, name), Scheme: catalog.SchemeDKIM, Source: report.TargetSourceDiscovery})
+			}
+		}
+	}
+	if omitted > 0 {
+		res.Unchecked = append(res.Unchecked, report.Unchecked{Kind: report.UncheckedKindName, Subject: "DNS check candidates", Reason: report.UncheckedTruncated, Detail: fmt.Sprintf("%d candidate(s) beyond --max-targets", omitted)})
+	}
+}
+
+func dedupeDNSSECZoneTargets(targets []report.Target) []report.Target {
+	seen := map[string]bool{}
+	out := make([]report.Target, 0, len(targets))
+	for _, target := range targets {
+		if target.Tool != catalog.ToolDNSSECZone {
+			out = append(out, target)
+			continue
+		}
+		name := strings.TrimSuffix(strings.ToLower(target.Name), ".")
+		if name == "" {
+			name = target.ID
+		}
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		target.ID = discover.NameTargetID(catalog.SchemeDNSSEC, name)
+		target.Name = name
+		target.Address = name
+		out = append(out, target)
+	}
+	return out
 }
 
 // readNmapInput reads --from-nmap. Only "-" (stdin) is wired here.

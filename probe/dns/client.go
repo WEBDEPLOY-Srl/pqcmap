@@ -89,12 +89,14 @@ func (c Client) Query(ctx context.Context, name string, typ RRType) (Message, er
 
 func rcodeError(m Message) error {
 	switch RCode(m.Flags & 0x000f) {
+	case RCodeSuccess, RCodeNameError:
+		return nil
 	case RCodeServerFailure:
 		return ErrResolverSERVFAIL
 	case RCodeRefused:
 		return ErrResolverREFUSED
 	default:
-		return nil
+		return fmt.Errorf("%w: %d", ErrResolverRCODE, m.Flags&0x000f)
 	}
 }
 
@@ -116,8 +118,11 @@ func (c Client) queryTCP(ctx context.Context, packet []byte, name string, typ RR
 			_, e = io.ReadFull(conn, h[:])
 		}
 		n := int(binary.BigEndian.Uint16(h[:]))
-		if e == nil && (n > MaxMessage || n < 12) {
-			e = fmt.Errorf("DNS TCP message length outside bounds")
+		if e == nil && n > MaxMessage {
+			e = fmt.Errorf("%w: DNS TCP message length outside bounds", ErrCapExceeded)
+		}
+		if e == nil && n < 12 {
+			e = fmt.Errorf("%w: DNS TCP message length outside bounds", ErrMalformed)
 		}
 		var b []byte
 		if e == nil {

@@ -46,6 +46,9 @@ type Name struct {
 // Result is the output of one name source.
 type Result struct {
 	Names []Name
+	// MailDomains are normalized domains used for mail identity and DKIM
+	// selector discovery. They never enter the TLS name set.
+	MailDomains []string
 	// Wildcards are wildcard site addresses, reported as tls_name_unknown.
 	Wildcards []string
 	// Read is true when at least one input file of the source was read.

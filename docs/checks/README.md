@@ -15,8 +15,8 @@ Each check guide documents what is checked, the probe or parse method, why the r
 | wireguard.psk | WireGuard preshared keys | wireguard-config | 2, 6 | Checks that every WireGuard peer has a preshared key. | [Guide](wireguard.psk.md) |
 | caddy.tls | Caddy TLS configuration | caddyfile | 1, 2, 3, 5 | Grades Caddy's curves, minimum TLS version and certificate key type per site. | [Guide](caddy.tls.md) |
 | gnupg.keys | GnuPG key algorithms | gnupg-keyring | 1, 3, 4 | Grades the algorithm of each key in the effective user's GnuPG keyring. | [Guide](gnupg.keys.md) |
-| dnssec.keys | DNSSEC signing algorithms | dnssec-zone | 1 | Grades DNSKEY signing algorithms and RSA modulus sizes; IANA status is evidence. | [Guide](dnssec.keys.md) |
-| dnssec.ds | DNSSEC delegation digests | dnssec-zone | 1 | Grades published DS digest types and reports absent DS records. | [Guide](dnssec.ds.md) |
-| dnssec.zone | DNSSEC zone state | dnssec-zone | 1 | Reports unsigned zones, inconsistent DS/DNSKEY publication, and inconclusive queries. | [Guide](dnssec.zone.md) |
-| dkim.key | DKIM public keys | dkim-record | 1 | Grades supported DKIM RSA and Ed25519 public keys. | [Guide](dkim.key.md) |
-| dkim.record | DKIM record properties | dkim-record | 1 | Reports SHA-1 permission, revoked or testing keys, missing records, and invalid or multiple records. | [Guide](dkim.record.md) |
+| dnssec.keys | DNSSEC signing algorithms | dnssec-zone | 1, 3 | Grades DNSKEY signing algorithms and RSA modulus sizes; IANA status is evidence. | [Guide](dnssec.keys.md) |
+| dnssec.ds | DNSSEC delegation digests | dnssec-zone | none | Grades published DS digest types and reports absent DS records. | [Guide](dnssec.ds.md) |
+| dnssec.zone | DNSSEC zone state | dnssec-zone | none | Reports unsigned zones, inconsistent DS/DNSKEY publication, and inconclusive queries. | [Guide](dnssec.zone.md) |
+| dkim.key | DKIM public keys | dkim-record | 1, 3 | Grades supported DKIM RSA and Ed25519 public keys. | [Guide](dkim.key.md) |
+| dkim.record | DKIM record properties | dkim-record | none | Reports SHA-1 permission, revoked or testing keys, missing records, and invalid or multiple records. | [Guide](dkim.record.md) |

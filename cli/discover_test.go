@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,6 +29,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	dnsprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/dns"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/pgwire"
 	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
@@ -482,6 +485,8 @@ func TestCheckEndToEndWithRealProbes(t *testing.T) {
 	tlsAddr := tlsServer(t, caddyLikeTLS(t))
 	ssh := sshServer(t, "SSH-2.0-OpenSSH_10.0", makeKEXINIT("mlkem768x25519-sha256,curve25519-sha256", "ssh-ed25519"))
 	smtp := smtpServer(t)
+	dnsAddress, closeDNS := servfailDNSResolver(t)
+	defer closeDNS()
 	port := func(a string) int {
 		_, p, _ := net.SplitHostPort(a)
 		n, _ := strconv.Atoi(p)
@@ -503,11 +508,12 @@ func TestCheckEndToEndWithRealProbes(t *testing.T) {
 		localAddrs: noLocalAddrs,
 		dialer:     &routeDialer{route: route},
 		clock:      stillClock{},
+		dnsDialer:  &routeDialer{route: map[string]string{dnsAddress: dnsAddress}},
 		hostname:   func() (string, error) { return "testhost", nil },
 		scanners:   registry,
 		tools:      append(append([]catalog.Tool{}, catalog.Default.Tools...), auditTool),
 	}
-	args := []string{"--" + string(FlagFormat), string(FormatJSON), "--" + string(FlagTimeout) + "=2s", "--" + string(FlagSniffTimeout) + "=500ms", "--" + string(FlagTLSName), "example.org:" + strconv.Itoa(pTLS)}
+	args := []string{"--" + string(FlagFormat), string(FormatJSON), "--" + string(FlagTimeout) + "=2s", "--" + string(FlagSniffTimeout) + "=500ms", "--" + string(FlagTLSName), "example.org:" + strconv.Itoa(pTLS), "--" + string(FlagResolver), dnsAddress}
 	code, r, _, stderr := runDiscoveryCLI(t, runCheck, args, deps)
 	if stderr != "" {
 		t.Fatalf("stderr %q", stderr)
@@ -522,7 +528,15 @@ func TestCheckEndToEndWithRealProbes(t *testing.T) {
 	auditID := "audit://x509-file/etc/ssl/certs/web.pem"
 	// The real caddyfile audit is registered and grades the fixture Caddyfile.
 	caddyID := discover.AuditTargetID(catalog.ToolCaddyfile, "/etc/caddy/Caddyfile")
-	if len(r.Targets) != 5 || byID[tlsID].Address != "127.0.0.1:"+strconv.Itoa(pTLS) || byID[sshID].Address != "127.0.0.1:"+strconv.Itoa(pSSH) || byID[smtpID].Address != "127.0.0.1:"+strconv.Itoa(pSMTP) || byID[auditID].Tool != catalog.ToolX509File || byID[caddyID].Tool != catalog.ToolCaddyfile {
+	dnsIDs := []string{discover.NameTargetID(catalog.SchemeDNSSEC, "example.org"), discover.NameTargetID(catalog.SchemeDNSSEC, "www.example.org")}
+	badDNS := false
+	for _, id := range dnsIDs {
+		target := byID[id]
+		if target.Tool != catalog.ToolDNSSECZone || len(target.Errors) != 1 || target.Errors[0].Code != codes.CodeDNS {
+			badDNS = true
+		}
+	}
+	if len(r.Targets) != 7 || badDNS || byID[tlsID].Address != "127.0.0.1:"+strconv.Itoa(pTLS) || byID[sshID].Address != "127.0.0.1:"+strconv.Itoa(pSSH) || byID[smtpID].Address != "127.0.0.1:"+strconv.Itoa(pSMTP) || byID[auditID].Tool != catalog.ToolX509File || byID[caddyID].Tool != catalog.ToolCaddyfile {
 		t.Fatalf("targets %+v", r.Targets)
 	}
 	wantCaddy := map[catalog.Reason]catalog.Outcome{
@@ -577,12 +591,317 @@ func TestCheckEndToEndWithRealProbes(t *testing.T) {
 	if r.Coverage == nil || len(r.Coverage.ProtocolsNotSupported) != len(catalog.OpenGaps()) {
 		t.Fatalf("coverage %+v", r.Coverage)
 	}
-	if code != 1 || r.Summary.Warn != 3 || r.Summary.Pass != 1 || r.Summary.Fail != 1 || r.Summary.Targets != 5 {
+	if code != 1 || r.Summary.Warn != 3 || r.Summary.Pass != 1 || r.Summary.Fail != 1 || r.Summary.Error != 2 || r.Summary.Targets != 7 {
 		t.Fatalf("exit %d summary %+v", code, r.Summary)
 	}
 	if deps.dialer.(*routeDialer).count("127.0.0.1:2019") != 0 {
 		t.Fatal("dialed 2019")
 	}
+}
+
+func TestRegisteredDNSChecksDoNotChangeTLSSANFallback(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("local discovery is Linux-only")
+	}
+	tlsAddress := tlsServer(t, caddyLikeTLS(t))
+	dnsAddress, closeDNS := servfailDNSResolver(t)
+	defer closeDNS()
+	_, portText, err := net.SplitHostPort(tlsAddress)
+	if err != nil {
+		t.Fatal(err)
+	}
+	port, err := strconv.Atoi(portText)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deps := discoveryDeps{
+		privilege: testPrivilege{euid: 1000},
+		files:     fixtureFiles{base: t.TempDir()},
+		sockets: func(string) ([]discover.RawSocket, []report.Unchecked, error) {
+			return []discover.RawSocket{{Proto: report.SocketTCP, Addr: netip.MustParseAddr("127.0.0.1"), Port: port, NetNS: string(discover.NetNSHost)}}, nil, nil
+		},
+		localAddrs: noLocalAddrs,
+		dialer:     &routeDialer{route: map[string]string{tlsAddress: tlsAddress}},
+		dnsDialer:  &routeDialer{route: map[string]string{dnsAddress: dnsAddress}},
+		clock:      stillClock{},
+		hostname:   func() (string, error) { return "testhost", nil },
+		scanners:   scanners,
+		tools:      catalog.Default.Tools,
+	}
+	args := []string{"--" + string(FlagFormat), string(FormatJSON), "--" + string(FlagTimeout) + "=2s", "--" + string(FlagSniffTimeout) + "=500ms", "--" + string(FlagResolver), dnsAddress}
+	_, result, _, stderr := runDiscoveryCLI(t, runCheck, args, deps)
+	if stderr != "" {
+		t.Fatalf("stderr=%q", stderr)
+	}
+	tlsID := string(catalog.SchemeTLS) + "://example.org:" + portText
+	if len(result.Targets) == 0 {
+		t.Fatal("no check targets")
+	}
+	if result.Targets[0].ID == "" {
+		t.Fatalf("target IDs missing: %+v", result.Targets)
+	}
+	var gotTLS, gotDNS bool
+	for _, target := range result.Targets {
+		if target.ID == tlsID {
+			gotTLS = true
+		}
+		if target.ID == string(catalog.SchemeTLS)+"://testhost:"+portText {
+			t.Fatalf("hostname entered TLS fallback despite certificate SAN: %+v", target)
+		}
+		if target.Tool == catalog.ToolDNSSECZone {
+			gotDNS = true
+		}
+	}
+	if !gotTLS || !gotDNS {
+		t.Fatalf("DNS registration changed service fallback or missed DNS target: %+v", result.Targets)
+	}
+}
+
+func TestCheckDKIMSelectorFlagUsesPostfixMailDomains(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("local discovery is Linux-only")
+	}
+	base := checkFixture(t)
+	postfix := base + "/etc/postfix/main.cf"
+	if err := os.MkdirAll(filepath.Dir(postfix), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(postfix, []byte("myhostname = smtp.mail.example.org\nmydomain = example.org\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resolver, closeResolver := scanFakeDNS(t, func(query []byte, name string, typ dnsprobe.RRType) []byte {
+		switch typ {
+		case dnsprobe.TypeSOA:
+			return scanDNSResponse(query, 0, typ, nil, [][]byte{scanRR("example.org", dnsprobe.TypeSOA, scanSOAData())})
+		case dnsprobe.TypeTXT:
+			record := "v=DKIM1; k=ed25519; p=" + base64.StdEncoding.EncodeToString(make([]byte, 32))
+			return scanDNSResponse(query, 0, typ, [][]byte{scanRR(name, typ, scanTXTData(record))}, nil)
+		default:
+			return scanDNSResponse(query, 0, typ, nil, nil)
+		}
+	})
+	defer closeResolver()
+	deps := discoveryDeps{
+		privilege: testPrivilege{euid: 1000},
+		files:     fixtureFiles{base: base},
+		sockets: func(string) ([]discover.RawSocket, []report.Unchecked, error) {
+			return nil, nil, nil
+		},
+		localAddrs: noLocalAddrs,
+		dnsDialer:  &scanDNSDialer{allow: resolver},
+		clock:      stillClock{},
+		hostname:   func() (string, error) { return "testhost", nil },
+		scanners:   scanners,
+		tools:      catalog.Default.Tools,
+	}
+	args := []string{"--" + string(FlagFormat), string(FormatJSON), "--" + string(FlagTimeout) + "=1s", "--" + string(FlagSniffTimeout) + "=100ms", "--" + string(FlagResolver), resolver, "--" + string(FlagDKIMSelector), "s1.prod"}
+	_, result, _, stderr := runDiscoveryCLI(t, runCheck, args, deps)
+	if stderr != "" {
+		t.Fatalf("stderr=%q", stderr)
+	}
+	got := map[string]report.Target{}
+	for _, target := range result.Targets {
+		got[target.ID] = target
+	}
+	for _, domain := range []string{"example.org", "mail.example.org"} {
+		id := discover.NameTargetID(catalog.SchemeDKIM, "s1.prod._domainkey."+domain)
+		if target, ok := got[id]; !ok || target.Tool != catalog.ToolDKIMRecord || len(target.Errors) != 0 {
+			t.Errorf("missing DKIM target %s: %+v", id, target)
+		}
+	}
+	if _, ok := got[discover.NameTargetID(catalog.SchemeDKIM, "s1.prod._domainkey.www.example.org")]; ok {
+		t.Fatal("web site name became a DKIM candidate")
+	}
+	for _, unchecked := range result.Unchecked {
+		if unchecked.Reason == report.UncheckedDKIMSelectorUnknown && (unchecked.Subject == "www.example.org" || unchecked.Subject == "example.org") {
+			t.Fatalf("DKIM selector unknown escaped mail-domain set: %+v", unchecked)
+		}
+	}
+}
+
+func TestCheckReportsInconclusiveZoneAndUncheckedRootBoundary(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("local discovery is Linux-only")
+	}
+	base := checkFixture(t)
+	resolver, closeResolver := scanFakeDNS(t, func(query []byte, name string, typ dnsprobe.RRType) []byte {
+		if typ != dnsprobe.TypeSOA {
+			return scanDNSResponse(query, 0, typ, nil, nil)
+		}
+		owner := "org"
+		if name == "org" {
+			owner = ""
+		}
+		return scanDNSResponse(query, 0, typ, nil, [][]byte{scanRR(owner, typ, scanSOAData())})
+	})
+	defer closeResolver()
+	deps := discoveryDeps{
+		privilege: testPrivilege{euid: 1000},
+		files:     fixtureFiles{base: base},
+		sockets: func(string) ([]discover.RawSocket, []report.Unchecked, error) {
+			return nil, nil, nil
+		},
+		localAddrs: noLocalAddrs,
+		dnsDialer:  &scanDNSDialer{allow: resolver},
+		clock:      stillClock{},
+		hostname:   func() (string, error) { return "testhost", nil },
+		scanners:   scanners,
+		tools:      catalog.Default.Tools,
+	}
+	args := []string{"--" + string(FlagFormat), string(FormatJSON), "--" + string(FlagTimeout) + "=1s", "--" + string(FlagSniffTimeout) + "=100ms", "--" + string(FlagResolver), resolver}
+	_, result, _, stderr := runDiscoveryCLI(t, runCheck, args, deps)
+	if stderr != "" {
+		t.Fatalf("stderr=%q", stderr)
+	}
+	var inconclusive, unchecked bool
+	for _, target := range result.Targets {
+		for _, finding := range target.Findings {
+			inconclusive = inconclusive || finding.Reason == catalog.ReasonZoneInconclusive
+		}
+	}
+	for _, entry := range result.Unchecked {
+		unchecked = unchecked || (entry.Reason == report.UncheckedUnreachable && strings.Contains(entry.Detail, "apex resolution was inconclusive"))
+	}
+	if !inconclusive || !unchecked {
+		t.Fatalf("targets=%+v unchecked=%+v", result.Targets, result.Unchecked)
+	}
+}
+
+func TestCheckNXDOMAINDoesNotGradeParentSOA(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("local discovery is Linux-only")
+	}
+	base := checkFixture(t)
+	caddy := base + "/etc/caddy/Caddyfile"
+	if err := os.WriteFile(caddy, []byte("foo.co.uk {\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resolver, closeResolver := scanFakeDNS(t, func(query []byte, _ string, typ dnsprobe.RRType) []byte {
+		if typ != dnsprobe.TypeSOA {
+			t.Fatalf("NXDOMAIN target unexpectedly queried %d", typ)
+		}
+		return scanDNSResponse(query, uint8(dnsprobe.RCodeNameError), typ, nil, [][]byte{scanRR("co.uk", typ, scanSOAData())})
+	})
+	defer closeResolver()
+	deps := discoveryDeps{
+		privilege: testPrivilege{euid: 1000},
+		files:     fixtureFiles{base: base},
+		sockets: func(string) ([]discover.RawSocket, []report.Unchecked, error) {
+			return nil, nil, nil
+		},
+		localAddrs: noLocalAddrs,
+		dnsDialer:  &scanDNSDialer{allow: resolver},
+		clock:      stillClock{},
+		hostname:   func() (string, error) { return "testhost", nil },
+		scanners:   scanners,
+		tools:      catalog.Default.Tools,
+	}
+	args := []string{"--" + string(FlagFormat), string(FormatJSON), "--" + string(FlagTimeout) + "=1s", "--" + string(FlagSniffTimeout) + "=100ms", "--" + string(FlagResolver), resolver}
+	_, result, _, stderr := runDiscoveryCLI(t, runCheck, args, deps)
+	if stderr != "" {
+		t.Fatalf("stderr=%q", stderr)
+	}
+	var targetFound, inconclusive, note bool
+	for _, target := range result.Targets {
+		if target.Tool != catalog.ToolDNSSECZone {
+			continue
+		}
+		targetFound = targetFound || target.ID == discover.NameTargetID(catalog.SchemeDNSSEC, "foo.co.uk")
+		for _, finding := range target.Findings {
+			inconclusive = inconclusive || finding.Reason == catalog.ReasonZoneInconclusive
+			if finding.Reason == catalog.ReasonZoneUnsigned || finding.Reason == catalog.ReasonZoneDSWithoutKey {
+				t.Fatal("NXDOMAIN SOA owner was graded as a zone")
+			}
+		}
+	}
+	for _, item := range result.Unchecked {
+		note = note || (item.Subject == "foo.co.uk" && item.Reason == report.UncheckedUnreachable)
+	}
+	if !targetFound || !inconclusive || !note {
+		t.Fatalf("target=%v inconclusive=%v note=%v report=%+v", targetFound, inconclusive, note, result)
+	}
+}
+
+func TestCheckGatesSelectorDiscoveryOnDKIMScanner(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("local discovery is Linux-only")
+	}
+	files := &recordingDiscoveryFiles{base: fixtureFiles{base: t.TempDir()}}
+	registry := map[catalog.Scheme]scannerEntry{catalog.SchemeDNSSEC: scanners[catalog.SchemeDNSSEC]}
+	deps := discoveryDeps{
+		privilege: testPrivilege{euid: 1000},
+		files:     files,
+		sockets: func(string) ([]discover.RawSocket, []report.Unchecked, error) {
+			return nil, nil, nil
+		},
+		localAddrs: noLocalAddrs,
+		clock:      stillClock{},
+		hostname:   func() (string, error) { return "testhost", nil },
+		scanners:   registry,
+		tools:      catalog.Default.Tools,
+	}
+	args := []string{"--" + string(FlagFormat), string(FormatJSON)}
+	_, _, _, stderr := runDiscoveryCLI(t, runCheck, args, deps)
+	if stderr != "" {
+		t.Fatalf("stderr=%q", stderr)
+	}
+	for _, path := range files.opened {
+		if path == "/etc/opendkim.conf" {
+			t.Fatal("DKIM selector configuration opened without a registered DKIM scanner")
+		}
+	}
+}
+
+type recordingDiscoveryFiles struct {
+	base   fixtureFiles
+	opened []string
+}
+
+func (f *recordingDiscoveryFiles) Open(path string, roots []string) (*os.File, string, discover.Reason, error) {
+	f.opened = append(f.opened, path)
+	return f.base.Open(path, roots)
+}
+func (f *recordingDiscoveryFiles) Glob(pattern string, roots []string) discover.GlobResult {
+	return f.base.Glob(pattern, roots)
+}
+
+func servfailDNSResolver(t *testing.T) (string, func()) {
+	t.Helper()
+	pc, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		buf := make([]byte, 2048)
+		for {
+			n, addr, e := pc.ReadFrom(buf)
+			if e != nil {
+				return
+			}
+			q := buf[:n]
+			p := 12
+			for p < len(q) {
+				l := int(q[p])
+				p++
+				if l == 0 {
+					break
+				}
+				p += l
+			}
+			if p+4 > len(q) {
+				continue
+			}
+			r := append([]byte(nil), q[:p+4]...)
+			binary.BigEndian.PutUint16(r[2:], 0x8182)
+			binary.BigEndian.PutUint16(r[6:], 0)
+			binary.BigEndian.PutUint16(r[8:], 0)
+			binary.BigEndian.PutUint16(r[10:], 0)
+			_, _ = pc.WriteTo(r, addr)
+		}
+	}()
+	return pc.LocalAddr().String(), func() { _ = pc.Close(); <-done }
 }
 
 func TestDiscoveryFlagErrors(t *testing.T) {

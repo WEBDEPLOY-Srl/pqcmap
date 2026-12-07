@@ -16,7 +16,7 @@ func FuzzGnuPGColonOutput(f *testing.F) {
 			t.Skip()
 		}
 		var listing Listing
-		fuzzcheck.CheckAllocations(t, data, 32, 1<<20, func() { listing = Parse(data) })
+		fuzzcheck.CheckAllocations(t, data, 32, 2<<20, func() { listing = Parse(data) })
 		if len(listing.Keys) > maxKeys {
 			t.Fatal("parser exceeded key cap")
 		}

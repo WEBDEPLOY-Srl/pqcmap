@@ -203,12 +203,30 @@ func TestParseMessageRejectsMismatchesAndBounds(t *testing.T) {
 	binary.BigEndian.PutUint16(labels, binary.BigEndian.Uint16(good))
 	binary.BigEndian.PutUint16(labels[2:], 0x8180)
 	binary.BigEndian.PutUint16(labels[4:], 1)
-	for i := 0; i < 128; i++ {
+	for i := 0; i < 300; i++ {
 		labels = append(labels, 1, 'a')
 	}
 	labels = append(labels, 0, 0, 16, 0, 1)
 	if _, err := ParseMessage(labels, binary.BigEndian.Uint16(labels), "example.test", TypeTXT); err == nil {
 		t.Fatal("accepted overlong label count")
+	}
+}
+
+func TestParseMessageRejectsForwardAndLoopingCompressionPointers(t *testing.T) {
+	query, _, err := BuildQuery("example.test", TypeTXT)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, offset := range map[string]byte{"loop": 0x0c, "forward": 0xff} {
+		response := responseForQuery(query, 0x8180)
+		response[12] = 0xc0
+		response[13] = offset
+		if _, err := ParseMessage(response, binary.BigEndian.Uint16(response), "example.test", TypeTXT); err == nil {
+			t.Errorf("accepted %s compression pointer", name)
+		}
+	}
+	if _, err := ParseMessage(make([]byte, 70_000), 0, "example.test", TypeTXT); err == nil {
+		t.Fatal("accepted a 70,000-byte DNS message")
 	}
 }
 

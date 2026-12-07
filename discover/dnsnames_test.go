@@ -195,6 +195,21 @@ func TestDKIMSelectorDiscoveryReportsDynamicValues(t *testing.T) {
 	}
 }
 
+func TestDKIMSelectorDiscoveryKeepsConfiguredDomainsWithoutSelectors(t *testing.T) {
+	dir := t.TempDir()
+	configPath := filepath.Join(dir, "etc/opendkim.conf")
+	if err := os.MkdirAll(filepath.Dir(configPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(configPath, []byte("Domain example.org\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	discovery := DiscoverDKIMSelectorDetails(&selectorFixtureFiles{dir: dir})
+	if len(discovery.Selectors) != 0 || len(discovery.Domains) != 1 || discovery.Domains[0] != "example.org" {
+		t.Fatalf("selector discovery=%+v", discovery)
+	}
+}
+
 type selectorReasonFiles struct {
 	reason Reason
 	conf   string

@@ -247,6 +247,14 @@ func scanWithScanners(prog string, args []string, out, errOut io.Writer, registr
 		fmt.Fprintln(errOut, e)
 		return 2
 	}
+	for _, target := range ts {
+		if target.scheme == catalog.SchemeDNSSEC || target.scheme == catalog.SchemeDKIM {
+			var selection dnsResolverSelection
+			scanOpts, selection = configureDNSClients(scanOpts, nil, nil)
+			printNotices(prog, selection.notices, errOut)
+			break
+		}
+	}
 	fmtOut := format
 	if fmtOut == FormatAuto {
 		if f, ok := out.(*os.File); ok {
@@ -269,6 +277,7 @@ func scanWithScanners(prog string, args []string, out, errOut io.Writer, registr
 		out = f
 	}
 	r := report.New(profile, version, commit)
+	r.Unchecked = append(r.Unchecked, scanOpts.dnsResolverUnchecked...)
 	targets, runErr := runTargetsWithScanners(context.Background(), ts, scanOpts, registry)
 	if runErr != nil {
 		if reportFile != nil {
