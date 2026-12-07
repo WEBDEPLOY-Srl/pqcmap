@@ -108,8 +108,9 @@ they also read root-only sources and map sockets to processes.</p>
 
 <h2 id="audit">Audit</h2>
 <p><code>pqcmap audit TOOL [PATH]</code> grades one local configuration, keyring or key file. It reads files only and
-opens no network connection. <code>check</code> runs the same audits on the configuration files that discovery finds.
-<code>audit</code> is Linux-only: on another platform the report carries <code>unsupported_platform</code> and the
+opens no network connection. <code>check</code> runs these audits only on the entry files that discovery finds: the sshd configuration, Caddyfile
+and Caddy JSON files, WireGuard configurations and certificate files. <code>gnupg-keyring</code> and
+<code>jwks-file</code> run only through <code>pqcmap audit</code>. <code>audit</code> is Linux-only: on another platform the report carries <code>unsupported_platform</code> and the
 command exits 3.</p>
 <pre tabindex="0" role="region" aria-label="Terminal example"><code>pqcmap audit TOOL [PATH] [--format text|json] [--out FILE] [--profile pragmatic|cnsa]
                    [--fail-on fail|warn] [--allow-root DIR]... [--sshd-T]</code></pre>
@@ -122,7 +123,8 @@ command exits 3.</p>
 <dt>x509-file</dt><dd>The key of a certificate file, or of a private key file when no certificate exists (as root only).</dd>
 <dt>jwks-file</dt><dd>The keys of a JSON Web Key Set. It needs a <code>PATH</code>.</dd>
 </dl>
-<p>Without <code>PATH</code> an audit reads the tool's default files. A relative <code>PATH</code> is resolved against the
+<p>Audits that accept an optional <code>PATH</code> use the tool's default files when it is omitted; <code>jwks-file</code>
+requires <code>PATH</code>. A relative <code>PATH</code> is resolved against the
 working directory, and a <code>..</code> component is a usage error. Files are opened only under the tool's approved
 directories; <code>--allow-root DIR</code> adds one more (repeatable), and a directory that is group- or other-writable
 is refused with exit status 2. A file larger than 1 MiB is not read. As an ordinary user an audit reads what the kernel
