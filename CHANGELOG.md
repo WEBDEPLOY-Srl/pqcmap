@@ -29,6 +29,7 @@ All notable changes to this project are documented here.
 - Add root-confined resolver selection and bounded DKIM selector metadata parsers.
 - Add DNSSEC and DKIM catalog rows, check functions, and grading guides.
 - Wire DNSSEC and DKIM scans into checks with bounded zone and selector candidates.
+- Document DNS resolver behavior and DNS tool contributions.
 
 ### Fixed
 

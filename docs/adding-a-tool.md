@@ -70,3 +70,30 @@ A local audit reads files or runs a fixed program on the host and grades what it
 - [ ] Golden reports regenerated with `go test ./cli -update` and the diff reviewed.
 - [ ] Acceptance commands completed for the workstream, with any unavailable command and its exact error recorded in the PR.
 - [ ] For a local audit: every file opened through the auditor (`a.read`, `a.readSecret`, `a.glob`) with the tool's approved roots, no file-open code of its own, programs only from literal paths in `SystemExec.Run`, a section in `docs/audits.md`, and no-leak tests over JSON, text, Markdown and Prometheus output.
+
+
+## Adding a DNS tool
+
+A DNS tool reads hostile resolver responses. Keep the wire client in `probe/dns/`, protocol-specific record parsing in a small package, pure reason mapping in `checks/<tool>/`, and the name-only scanner registration in `cli/`. Use typed RR types, RCODEs, algorithms, digest types, flags, transports, tags, key types, and encodings.
+
+### Wire client
+
+Route every socket through the injected `probe/dns.Dialer`; never call `net.Dial*`, `net.Listen*`, `net.Resolver`, or `net.DefaultResolver` from the probe. Read the numeric resolver selected by `--resolver` or `/etc/resolv.conf` opened through `discover.OpenUnderRoots`. Do not add DoH or DoT.
+
+Document numeric caps beside each parser. Use one query deadline across UDP and TCP, honor the parent context deadline, and bound total target work. Generate transaction IDs with `crypto/rand`; validate response ID, question, class, type, and name pointers before using answer data. Surface cap failures as `parse_error`, malformed wire as `protocol`, and silence as `timeout`.
+
+### Record parsing and grading
+
+Parsers accept bytes or strings and return typed errors. Unknown RDATA is skipped by RDLENGTH; unknown extensible tags follow their protocol's rules. Decode only public metadata needed by grading. Never include DNSKEY, DS digest, or DKIM public-key bytes in output.
+
+Keep DNSSEC publication grading separate from cryptographic DNSSEC validation. Map every row to a profile outcome and the applicable anchor. For DKIM, query TXT at `selector._domainkey.domain`, concatenate character strings before parsing, and do not validate message signatures.
+
+### Discovery and tests
+
+Read local selector configuration only through approved roots. A KeyTable path must be contained by its explicit roots; never open a configured private-key path. Preserve the reason and detail from a rejected file walk. A value that depends on a runtime macro, external lookup, or unresolved file emits `value_unresolved` and produces no guessed DNS candidate.
+
+Use an injected fake resolver on an ephemeral loopback UDP port, and an ephemeral TCP listener for truncation tests. Never listen on port 53. Add tests for both profiles, every declared reason, owner and apex containment, ID and question matching, TC fallback, RCODEs, timeouts, path roots, dynamic values, and secret-free reports.
+
+Add a fuzz target and seed corpus for every parser under `testdata/fuzz/Fuzz<Parser>/`. Use `internal/fuzzcheck.CheckAllocations` and assert that rejected input returns the parser's typed error. Append the target to `tools/fuzz-targets.txt` and run the configured fuzz duration.
+
+Add one decision-21 guide per check and update `docs/checks/README.md`. Include resolver policy, numeric caps, profile outcomes and anchors, remediation, references with titles and links, and the statement that DNSSEC signatures are not validated.
