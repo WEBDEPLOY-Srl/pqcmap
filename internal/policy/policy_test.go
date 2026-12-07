@@ -509,6 +509,12 @@ func isDiscoveryPathsFile(sourcePath string) bool {
 
 // Each entry documents free-form output, wire data, or filesystem data that must remain string-valued.
 var plainStringFieldAllowlist = map[string]string{
+	// P3-F/G: source catalog metadata is free-form bibliographic text; IDs and anchors remain typed.
+	"catalog.Source.Title":                          "human-readable source title",
+	"catalog.Source.Publisher":                      "source publisher name",
+	"catalog.Source.DocumentID":                     "source document identifier",
+	"catalog.Source.Date":                           "source publication or registry update date",
+	"catalog.Source.URL":                            "official source URL",
 	"report.Scanner.Version":                        "build release version",
 	"report.Scanner.Commit":                         "build commit identifier",
 	"report.Scanner.CatalogVersion":                 "catalog release version",
@@ -588,7 +594,7 @@ func checkPlainStringFieldPolicy(sourcePath string, source []byte) []string {
 		return []string{"parse-error"}
 	}
 	pkg := f.Name.Name
-	selectedCatalog := map[string]bool{"Detection": true, "PortHint": true, "Tool": true, "Check": true, "ReasonSpec": true, "Finding": true}
+	selectedCatalog := map[string]bool{"Detection": true, "PortHint": true, "Tool": true, "Check": true, "ReasonSpec": true, "Finding": true, "Source": true}
 	var violations []string
 	for _, decl := range f.Decls {
 		gen, ok := decl.(*ast.GenDecl)
@@ -696,6 +702,8 @@ func publicDomainAllowed(domain string) bool {
 		"words.filippo.io",  // Valsorda source cited by the current catalog.
 		"media.defense.gov", // NSA advisory PDF cited by the current catalog.
 		"www.cnss.gov",      // CNSS policies index cited by the current catalog.
+		"csrc.nist.gov",     // FIPS and CSOR records cited by the catalog.
+		"www.iana.org",      // DNSSEC and DS registries cited by the catalog.
 	} {
 		if domain == allowed {
 			return true
@@ -729,12 +737,12 @@ var closedLiteralExemptions = map[string]string{
 }
 
 func TestPublicDomainAllowlist(t *testing.T) {
-	for _, domain := range []string{"example.org", "api.example.com", "host.invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "www.apache.org", "cyclonedx.org", "api.cyclonedx.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org", "webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org", "www.sitemaps.org", "www.contributor-covenant.org", "creativecommons.org", "words.filippo.io", "media.defense.gov", "www.cnss.gov"} {
+	for _, domain := range []string{"example.org", "api.example.com", "host.invalid", "github.com", "json-schema.org", "openssh.com", "www.openssh.com", "libssh.org", "www.apache.org", "cyclonedx.org", "api.cyclonedx.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org", "webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org", "www.sitemaps.org", "www.contributor-covenant.org", "creativecommons.org", "words.filippo.io", "media.defense.gov", "www.cnss.gov", "csrc.nist.gov", "www.iana.org"} {
 		if !publicDomainAllowed(domain) {
 			t.Errorf("approved domain rejected: %s", domain)
 		}
 	}
-	for _, domain := range []string{"service.example." + "dev", "host.private.test", "sub." + "webdeploy.it", "host." + "webdeploy.it", "evil." + "pqcmap.org", "other." + "w3." + "org", "other." + "inwd." + "org", "other." + "schema." + "org", "other." + "sitemaps." + "org", "other." + "contributor-covenant." + "org", "contributor-covenant." + "org", "sub." + "creativecommons." + "org", "sub." + "media.defense.gov", "sub." + "www.cnss.gov", "filippo." + "io"} {
+	for _, domain := range []string{"service.example." + "dev", "host.private.test", "sub." + "webdeploy.it", "host." + "webdeploy.it", "evil." + "pqcmap.org", "other." + "w3." + "org", "other." + "inwd." + "org", "other." + "schema." + "org", "other." + "sitemaps." + "org", "other." + "contributor-covenant." + "org", "contributor-covenant." + "org", "sub." + "creativecommons." + "org", "sub." + "media.defense.gov", "sub." + "www.cnss.gov", "sub." + "csrc.nist.gov", "sub." + "www.iana.org", "filippo." + "io", "sub." + "openssh." + "org"} {
 		if publicDomainAllowed(domain) {
 			t.Errorf("unapproved domain accepted: %s", domain)
 		}
@@ -1042,7 +1050,7 @@ func containsPolicyViolation(violations []string, expected string) bool {
 func TestPlainStringFieldAllowlistHasNoStaleEntries(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", ".."))
 	existing := map[string]bool{}
-	selectedCatalog := map[string]bool{"Detection": true, "PortHint": true, "Tool": true, "Check": true, "ReasonSpec": true, "Finding": true}
+	selectedCatalog := map[string]bool{"Detection": true, "PortHint": true, "Tool": true, "Check": true, "ReasonSpec": true, "Finding": true, "Source": true}
 	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
 		if walkErr != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") {
 			return walkErr

@@ -105,4 +105,4 @@ The server offers SHA-1 key exchange or a flagged weak finite-field group. Pragm
 
 ## References
 
-[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [RFC 4253 section 7.1](https://www.rfc-editor.org/rfc/rfc4253#section-7.1); [RFC 10042](https://www.rfc-editor.org/rfc/rfc10042); [OpenSSH post-quantum source](https://github.com/openssh/openssh-portable).
+[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [RFC 4253 section 7.1](https://www.rfc-editor.org/rfc/rfc4253#section-7.1); [RFC 9142](https://www.rfc-editor.org/rfc/rfc9142.html); [RFC 10042](https://www.rfc-editor.org/rfc/rfc10042); [OpenSSH post-quantum guidance](https://www.openssh.com/pq.html); [OpenSSH portable source](https://github.com/openssh/openssh-portable).

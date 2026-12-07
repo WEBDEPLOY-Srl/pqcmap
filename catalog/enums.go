@@ -103,6 +103,7 @@ const (
 	AnchorAdvisory6   Anchor = "advisory-6"
 	AnchorCNSA10      Anchor = "cnsa-1.0"
 	AnchorCNSA20      Anchor = "cnsa-2.0"
+	AnchorIANADNSSEC  Anchor = "iana-dnssec"
 	AnchorLocalPolicy Anchor = "local-policy"
 	AnchorValsorda    Anchor = "valsorda"
 )

@@ -10,7 +10,7 @@ All notable changes to this project are documented here.
 - Register local audit runners from per-tool initialization files.
 - Add typed preludes and metadata-driven UDP discovery with shared socket gates.
 - Restrict DNS and QUIC probe socket calls to injected dialers at exact paths.
-- Add typed catalog sources and maintenance guidance.
+- Complete catalog source provenance, verification status, and pending citations.
 - Fuzz phase 2 parsers with allocation budgets and fixture-derived corpora.
 - Run parser fuzz targets serially in Woodpecker.
 - Add hand-written Debian 13 and Arch configuration fixtures with hostile parser samples.
