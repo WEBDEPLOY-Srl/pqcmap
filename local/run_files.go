@@ -163,12 +163,12 @@ func siblingCandidates(p string) []string {
 	if strings.Contains(base, "privkey") {
 		out = append(out, path.Join(dir, "cert.pem"), path.Join(dir, "fullchain.pem"))
 	}
-	for _, ext := range []string{".crt", ".pem", ".cer"} {
+	for _, ext := range []string{catalog.CertificateExtCRT(), catalog.CertificateExtPEM(), catalog.CertificateExtCER()} {
 		out = append(out, path.Join(dir, stem+ext))
 	}
 	if keyDirName(path.Base(dir)) == privateKeyDir {
 		certs := path.Join(path.Dir(dir), "certs")
-		out = append(out, path.Join(certs, stem+".pem"), path.Join(certs, stem+".crt"))
+		out = append(out, path.Join(certs, stem+catalog.CertificateExtPEM()), path.Join(certs, stem+catalog.CertificateExtCRT()))
 	}
 	var kept []string
 	for _, c := range out {

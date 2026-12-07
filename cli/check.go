@@ -14,6 +14,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
 	"github.com/WEBDEPLOY-Srl/pqcmap/discover/names"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/local"
 	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
@@ -104,6 +105,23 @@ func runCheck(prog string, args []string, out, errOut io.Writer, deps discoveryD
 		}
 	}
 	r.Targets, r.Unchecked = audits.apply(graded, r.Unchecked)
+	certificatePaths := excludeAuditedCertificatePaths(audits.certificatePaths(), r.Targets)
+	certificateTargets, certificateUnchecked := runCertificateReferences(ctx, certificatePaths, local.Options{
+		AllowRoots: run.allowRoots, Profile: run.profile, Privilege: deps.privilege, Files: deps.files, DocURL: checkDocURL,
+	})
+	for _, candidate := range certificateTargets {
+		duplicate := false
+		for _, existing := range r.Targets {
+			if existing.Tool == catalog.ToolX509File && existing.Address == candidate.Address {
+				duplicate = true
+				break
+			}
+		}
+		if !duplicate {
+			r.Targets = append(r.Targets, candidate)
+		}
+	}
+	r.Unchecked = mergeUnchecked(r.Unchecked, certificateUnchecked)
 	r.Recount()
 	if code := writeDiscoveryReport(r, run.format, *o.out, out, errOut); code != 0 {
 		return code

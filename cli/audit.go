@@ -244,14 +244,19 @@ func runAudit(prog string, args []string, out, errOut io.Writer, deps auditDeps)
 		r.Unchecked = append(r.Unchecked, skipped...)
 	}
 	ctx := context.Background()
+	var certificatePaths []string
 	for _, entry := range entries {
 		opt.Path = entry
 		res := runner(ctx, opt)
 		r.Unchecked = append(r.Unchecked, res.Unchecked...)
+		certificatePaths = append(certificatePaths, res.CertificatePaths...)
 		if res.Target != nil {
 			r.Targets = append(r.Targets, *res.Target)
 		}
 	}
+	certificateTargets, certificateUnchecked := runCertificateReferences(ctx, certificatePaths, opt)
+	r.Targets = append(r.Targets, certificateTargets...)
+	r.Unchecked = append(r.Unchecked, certificateUnchecked...)
 	r.Unchecked = discover.CapUnchecked(r.Unchecked)
 	r.Recount()
 	if code := writeDiscoveryReport(r, format, *o.out, out, errOut); code != 0 {
@@ -264,12 +269,82 @@ func runAudit(prog string, args []string, out, errOut io.Writer, deps auditDeps)
 // approved operator roots, the privilege, the file layer and the unchecked
 // entries the audits report.
 type auditRun struct {
-	mu         sync.Mutex
-	allowRoots []string
-	privilege  discover.Privilege
-	files      discover.FileAccess
-	unchecked  []report.Unchecked
-	dropped    map[string]bool
+	mu           sync.Mutex
+	allowRoots   []string
+	privilege    discover.Privilege
+	files        discover.FileAccess
+	unchecked    []report.Unchecked
+	dropped      map[string]bool
+	certificates []string
+}
+
+func (r *auditRun) addCertificates(paths []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.certificates = append(r.certificates, paths...)
+}
+
+func (r *auditRun) certificatePaths() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	seen := map[string]bool{}
+	paths := make([]string, 0, len(r.certificates))
+	for _, p := range r.certificates {
+		if !seen[p] {
+			seen[p] = true
+			paths = append(paths, p)
+		}
+	}
+	sort.Strings(paths)
+	return paths
+}
+
+func excludeAuditedCertificatePaths(paths []string, targets []report.Target) []string {
+	seen := map[string]bool{}
+	for _, target := range targets {
+		if target.Tool == catalog.ToolX509File {
+			seen[target.Address] = true
+		}
+	}
+	out := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func runCertificateReferences(ctx context.Context, paths []string, opt local.Options) ([]report.Target, []report.Unchecked) {
+	seen := map[string]bool{}
+	unique := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if !seen[p] {
+			seen[p] = true
+			unique = append(unique, p)
+		}
+	}
+	sort.Strings(unique)
+	var unchecked []report.Unchecked
+	if len(unique) > 64 {
+		omitted := len(unique) - 64
+		unchecked = append(unchecked, discover.NewUnchecked(report.UncheckedKindFile, "configuration certificate references", report.UncheckedTruncated, fmt.Sprintf("%d certificate references omitted past the cap of 64", omitted)))
+		unique = unique[:64]
+	}
+	runner := local.Runners[catalog.ToolX509File]
+	var targets []report.Target
+	for _, p := range unique {
+		opt.Path = p
+		opt.Source = report.TargetSourceArgument
+		res := runner(ctx, opt)
+		unchecked = append(unchecked, res.Unchecked...)
+		if res.Target != nil {
+			targets = append(targets, *res.Target)
+		}
+	}
+	return targets, unchecked
 }
 
 type auditRunKey struct{}
@@ -376,6 +451,7 @@ func auditScannerWith(tool catalog.ToolID, runner local.Runner) scanner {
 		}
 		res := runner(ctx, opt)
 		run.add(res.Unchecked)
+		run.addCertificates(res.CertificatePaths)
 		if res.Target != nil {
 			return *res.Target
 		}

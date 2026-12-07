@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -72,8 +73,12 @@ func fixtureBase(t *testing.T) string {
 
 func testAuditDeps(base string, euid int, ex *fakeExec) auditDeps {
 	return auditDeps{
-		privilege:    testPrivilege{euid: euid},
-		files:        fixtureFiles{base: base},
+		privilege: testPrivilege{euid: euid},
+		files:     fixtureFiles{base: base},
+		openDir: func(p string, roots []string) (*os.File, []discover.ChainStat, discover.Reason, error) {
+			ff := fixtureFiles{base: base}
+			return discover.OpenDirChainUnderRoots(base+p, ff.roots(roots))
+		},
 		exec:         ex,
 		runners:      local.Runners,
 		validateRoot: func(dir string) (string, error) { return dir, nil },
@@ -161,12 +166,30 @@ func TestAuditGoldens(t *testing.T) {
 		{"audit-jwks-file.json", []string{string(catalog.ToolJWKSFile), "/srv/jwks/keys.json"}, 1000, map[string]string{
 			"/srv/jwks/keys.json": `{"keys":[{"kty":"EC","kid":"signing-2026","crv":"P-256","x":"AA","y":"AA"},{"kty":"AKP","kid":"pq-2026","alg":"ML-DSA-87","pub":"AA"}]}`,
 		}, 0},
+		{"audit-nginx-config.json", []string{string(catalog.ToolNginxConfig)}, 1000, map[string]string{
+			"/etc/nginx/nginx.conf": "ssl_protocols TLSv1.3;\nssl_ecdh_curve X25519MLKEM768:secp384r1;\n",
+		}, 0},
+		{"audit-apache-config.json", []string{string(catalog.ToolApacheConfig)}, 1000, map[string]string{
+			"/etc/apache2/apache2.conf": "SSLProtocol -all +TLSv1.3\nSSLOpenSSLConfCmd Groups X25519MLKEM768:secp384r1\n",
+		}, 0},
+		{"audit-haproxy-config.json", []string{string(catalog.ToolHAProxyConfig)}, 1000, map[string]string{
+			"/etc/haproxy/haproxy.cfg": "frontend tls\n bind :443 ssl crt /etc/haproxy/cert.pem curves X25519MLKEM768:secp384r1 ssl-min-ver TLSv1.3\n",
+		}, 0},
+		{"audit-openssl-cnf.json", []string{string(catalog.ToolOpenSSLCNF)}, 1000, map[string]string{
+			"/etc/ssl/openssl.cnf": "openssl_conf = init\n[init]\nssl_conf = ssl\n[ssl]\nsystem_default = system_default\n[system_default]\nMinProtocol = TLSv1.3\nGroups = X25519MLKEM768:secp384r1\n",
+		}, 0},
 	} {
 		t.Run(tc.golden, func(t *testing.T) {
 			base := fixtureBase(t)
 			files := tc.files
 			if tc.golden == "audit-x509-file.json" {
 				files = map[string]string{"/etc/letsencrypt/live/example.org/cert.pem": selfSignedP384(t)}
+			}
+			if tc.golden == "audit-haproxy-config.json" {
+				files = map[string]string{
+					"/etc/haproxy/haproxy.cfg": "frontend tls\n bind :443 ssl crt /etc/haproxy/cert.pem curves X25519MLKEM768:secp384r1 ssl-min-ver TLSv1.3\n",
+					"/etc/haproxy/cert.pem":    selfSignedP384(t),
+				}
 			}
 			writeFixture(t, base, files)
 			ex := &fakeExec{out: []byte(auditGnuPGColons)}
@@ -199,6 +222,62 @@ func TestAuditGoldens(t *testing.T) {
 			}
 			writeOrCompareIntegrationGolden(t, tc.golden, output)
 		})
+	}
+}
+
+func TestConfigAuditHandsReferencedCertificatesToX509(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("local audits are Linux-only")
+	}
+	for _, tc := range []struct {
+		tool, root, cert, config string
+	}{
+		{string(catalog.ToolNginxConfig), "/etc/nginx/nginx.conf", "/etc/nginx/ssl/site.crt", "server { ssl_certificate /etc/nginx/ssl/site.crt; ssl_protocols TLSv1.3; ssl_ecdh_curve X25519MLKEM768; }"},
+		{string(catalog.ToolHAProxyConfig), "/etc/haproxy/haproxy.cfg", "/etc/haproxy/certs/site.pem", "frontend tls\n bind :443 ssl crt /etc/haproxy/certs/site.pem curves X25519MLKEM768"},
+	} {
+		t.Run(tc.tool, func(t *testing.T) {
+			base := fixtureBase(t)
+			writeFixture(t, base, map[string]string{tc.root: tc.config, tc.cert: selfSignedP384(t)})
+			code, report, _, errText := runAuditCLI(t, []string{tc.tool}, testAuditDeps(base, 1000, &fakeExec{}))
+			if code != 0 || errText != "" {
+				t.Fatalf("audit code=%d err=%q", code, errText)
+			}
+			for _, target := range report.Targets {
+				if target.Tool == catalog.ToolX509File && target.Address == tc.cert {
+					if len(target.Findings) == 0 {
+						t.Fatalf("referenced certificate was not graded: %+v", target)
+					}
+					return
+				}
+			}
+			t.Fatalf("x509-file target for referenced certificate missing: %+v", report.Targets)
+		})
+	}
+}
+
+func TestCertificateReferenceHandoffDeduplicatesAndCapsAt64(t *testing.T) {
+	base := fixtureBase(t)
+	cert := selfSignedP384(t)
+	paths := make([]string, 0, 66)
+	for i := 0; i < 65; i++ {
+		p := "/etc/nginx/ssl/cert" + strconv.Itoa(i) + catalog.CertificateExtCRT()
+		writeFixture(t, base, map[string]string{p: cert})
+		paths = append(paths, p)
+	}
+	paths = append(paths, paths[0])
+	opt := local.Options{Profile: catalog.Pragmatic, Privilege: testPrivilege{euid: 1000}, Files: fixtureFiles{base: base}, DocURL: checkDocURL}
+	targets, unchecked := runCertificateReferences(context.Background(), paths, opt)
+	if len(targets) != 64 || len(unchecked) != 1 || unchecked[0].Reason != report.UncheckedTruncated {
+		t.Fatalf("certificate handoff targets=%d unchecked=%+v; want 64 and truncated", len(targets), unchecked)
+	}
+}
+
+func TestCertificateReferenceHandoffSkipsExistingX509Target(t *testing.T) {
+	paths := []string{"/etc/nginx/ssl/site.crt", "/etc/nginx/ssl/other.crt"}
+	targets := []report.Target{{Tool: catalog.ToolX509File, Address: paths[0]}}
+	got := excludeAuditedCertificatePaths(paths, targets)
+	if len(got) != 1 || got[0] != paths[1] {
+		t.Fatalf("existing X.509 target was not excluded: %v", got)
 	}
 }
 
