@@ -1,0 +1,8 @@
+# Hand-written Arch Caddy package default shape.
+{
+	admin localhost:2019
+}
+
+:80 {
+	respond "Caddy is running"
+}

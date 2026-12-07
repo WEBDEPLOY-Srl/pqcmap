@@ -1,0 +1,5 @@
+# Hand-written Arch-style OpenSSH defaults; package drop-ins remain enabled.
+Include /etc/ssh/sshd_config.d/*.conf
+PermitRootLogin prohibit-password
+PasswordAuthentication yes
+Subsystem sftp /usr/lib/ssh/sftp-server

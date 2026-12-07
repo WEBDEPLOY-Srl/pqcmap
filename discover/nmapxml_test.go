@@ -66,6 +66,20 @@ func TestNmapXMLTypicalDocument(t *testing.T) {
 	}
 }
 
+func TestNmapXMLAllDTDElementsFixture(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "testdata", "fixtures", "nmap-samples", "all-elements.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	scan, err := ReadNmapXML(strings.NewReader(string(data)))
+	if err != nil {
+		t.Fatalf("hand-written all-elements fixture rejected: %v", err)
+	}
+	if len(scan.Hosts) != 1 || len(scan.Hosts[0].Ports) != 1 {
+		t.Fatalf("fixture produced unexpected scan: %+v", scan)
+	}
+}
+
 func TestNmapXMLEmptyAndInvalid(t *testing.T) {
 	scan, err := ReadNmapXML(strings.NewReader(nmapDoc("")))
 	if err != nil || len(scan.Hosts) != 0 || len(scan.Unchecked) != 0 {

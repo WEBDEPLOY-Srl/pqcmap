@@ -1,0 +1,8 @@
+# Hand-written Debian 13-style OpenSSH defaults; values contain no host keys.
+Include /etc/ssh/sshd_config.d/*.conf
+KbdInteractiveAuthentication no
+UsePAM yes
+X11Forwarding yes
+PrintMotd no
+AcceptEnv LANG LC_*
+Subsystem sftp /usr/lib/openssh/sftp-server

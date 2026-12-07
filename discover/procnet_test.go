@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -66,6 +68,21 @@ func TestProcNetTableIPv6AndUDP(t *testing.T) {
 	got, _, err = ProcNetTable(strings.NewReader(udp), report.SocketUDP, false)
 	if err != nil || len(got) != 1 || got[0].Port != 51820 || got[0].Proto != report.SocketUDP {
 		t.Fatalf("udp got %v err=%v", got, err)
+	}
+}
+
+func TestProcNetTCP6IPv4MappedFixture(t *testing.T) {
+	skipBigEndian(t)
+	data, err := os.ReadFile(filepath.Join("..", "testdata", "fixtures", "procnet", "tcp6-ipv4-mapped.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sockets, truncated, err := ProcNetTable(strings.NewReader(string(data)), report.SocketTCP, true)
+	if err != nil || truncated || len(sockets) != 1 {
+		t.Fatalf("sockets=%+v truncated=%v err=%v", sockets, truncated, err)
+	}
+	if !sockets[0].Addr.Is4In6() || sockets[0].Addr.String() != "::ffff:192.0.2.10" {
+		t.Fatalf("mapped address = %s", sockets[0].Addr)
 	}
 }
 

@@ -12,6 +12,7 @@ All notable changes to this project are documented here.
 - Restrict DNS and QUIC probe socket calls to injected dialers at exact paths.
 - Add typed catalog sources and maintenance guidance.
 - Inventory parser fuzz targets and add a disabled CI fuzz step.
+- Add hand-written Debian 13 and Arch configuration fixtures with hostile parser samples.
 
 ### Fixed
 

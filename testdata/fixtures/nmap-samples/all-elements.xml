@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<nmaprun scanner="nmap" version="7.95" xmloutputversion="1.05">
+  <scaninfo type="connect" protocol="tcp" numservices="1" services="443"/>
+  <verbose level="0"/><debugging level="0"/>
+  <target specification="192.0.2.1" status="skipped" reason="invalid"/>
+  <taskbegin task="fixture" time="1"/><taskprogress task="fixture" time="2" percent="50"/><taskend task="fixture" time="3"/>
+  <hosthint><status state="up" reason="syn-ack" reason_ttl="64"/><address addr="192.0.2.1" addrtype="ipv4"/><hostnames><hostname name="host.example.invalid" type="user"/></hostnames></hosthint>
+  <prescript><script id="fixture" output="hand-written"><table key="sample"><elem key="value">sample</elem></table></script></prescript>
+  <host starttime="1" endtime="3" timedout="false" comment="fixture"><status state="up" reason="syn-ack" reason_ttl="64"/><address addr="192.0.2.1" addrtype="ipv4"/><hostnames><hostname name="host.example.invalid" type="user"/></hostnames><smurf responses="0"/><ports><extraports state="closed" count="1"><extrareasons reason="reset" count="1" proto="tcp" ports="1"/></extraports><port protocol="tcp" portid="443"><state state="open" reason="syn-ack" reason_ttl="64" reason_ip="192.0.2.1"/><owner name="fixture"/><service name="https" conf="10" method="probed"><cpe>cpe:/a:example:fixture</cpe></service><script id="fixture" output="sample"><elem key="k">v</elem></script></port></ports><os><portused state="open" proto="tcp" portid="443"/><osmatch name="fixture" accuracy="100"><osclass type="general purpose" vendor="example" osfamily="fixture" osgen="1"><cpe>cpe:/o:example:fixture</cpe></osclass></osmatch><osfingerprint/></os><distance value="1"/><uptime seconds="1" lastboot="fixture"/><tcpsequence index="1" difficulty="unknown"/><ipidsequence class="Incremental"/><tcptssequence class="zero"/><hostscript><script id="fixture" output="sample"/></hostscript><trace><hop ttl="1" ipaddr="192.0.2.1" rtt="0.1" host="host.example.invalid"/></trace><times srtt="1" rttvar="1" to="1"/></host>
+  <postscript><script id="fixture" output="sample"/></postscript><output type="interactive">sample</output>
+  <runstats><finished time="3" timestr="fixture" elapsed="2" summary="fixture" exit="success"/><hosts up="1" down="0" total="1"/></runstats>
+</nmaprun>
