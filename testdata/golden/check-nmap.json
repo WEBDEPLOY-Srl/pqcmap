@@ -160,14 +160,6 @@
         "reason": "no_tool"
       },
       {
-        "protocol": "pop3-stls",
-        "ports": [
-          110
-        ],
-        "transport": "tcp",
-        "reason": "no_tool"
-      },
-      {
         "protocol": "dnssec",
         "ports": [],
         "transport": "dns",

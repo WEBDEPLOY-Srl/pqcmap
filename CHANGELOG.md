@@ -4,9 +4,13 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-### Changed
+### Added
 
 - Identify LDAPS, DNS-over-TLS and MQTT-TLS ports as TLS targets.
+- Add bounded POP3 STLS probing and TLS grading.
+
+### Changed
+
 - Derive supported protocols and open coverage gaps from registered tool metadata.
 - Register local audit runners from per-tool initialization files.
 - Add typed preludes and metadata-driven UDP discovery with shared socket gates.

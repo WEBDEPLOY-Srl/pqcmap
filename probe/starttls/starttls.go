@@ -19,6 +19,7 @@ type Options struct {
 	SNI         string
 	Timeout     time.Duration
 	MinInterval time.Duration
+	Dial        func(context.Context) (net.Conn, error)
 }
 
 type Observation struct {
@@ -30,6 +31,7 @@ type Observation struct {
 	Capabilities   []string
 	TLS            *tlsprobe.Observation
 	ErrorCode      codes.ErrorCode
+	ErrorStage     codes.ErrorStage
 }
 
 var errNoSTARTTLS = errors.New("STARTTLS not offered")
@@ -40,9 +42,12 @@ func ScanSMTP(ctx context.Context, options Options) Observation {
 func ScanIMAP(ctx context.Context, options Options) Observation {
 	return scan(ctx, options, catalog.UpgradeIMAP)
 }
+func ScanPOP3(ctx context.Context, options Options) Observation {
+	return scan(ctx, options, catalog.UpgradePOP3)
+}
 
 func scan(ctx context.Context, options Options, protocol catalog.UpgradeProtocol) Observation {
-	return scanWithDial(ctx, options, protocol, nil)
+	return scanWithDial(ctx, options, protocol, options.Dial)
 }
 
 func scanWithDial(ctx context.Context, options Options, protocol catalog.UpgradeProtocol, dialer func(context.Context) (net.Conn, error)) Observation {
@@ -54,6 +59,9 @@ func scanWithDial(ctx context.Context, options Options, protocol catalog.Upgrade
 	}
 	out := Observation{Protocol: protocol, Outcome: OfferInconclusive, EHLOExtensions: []string{}, Capabilities: []string{}}
 	firstSession := true
+	probeCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	parseError := false
 	dial := func(dialCtx context.Context) (net.Conn, error) {
 		isFirstSession := firstSession
 		var connection net.Conn
@@ -72,11 +80,7 @@ func scanWithDial(ctx context.Context, options Options, protocol catalog.Upgrade
 			_ = connection.SetDeadline(time.Now().Add(options.Timeout))
 		}
 		var outcome preludeOutcome
-		if protocol == catalog.UpgradeSMTP {
-			outcome, err = smtpPrelude(connection)
-		} else {
-			outcome, err = imapPrelude(connection)
-		}
+		outcome, err = upgradePrelude(connection, protocol)
 		if firstSession {
 			out.Greeting = outcome.greeting
 			out.EHLOExtensions = outcome.extensions
@@ -88,6 +92,11 @@ func scanWithDial(ctx context.Context, options Options, protocol catalog.Upgrade
 			firstSession = false
 		}
 		if err != nil {
+			if isPreludeParseError(err) {
+				parseError = true
+				out.ErrorStage = codes.StagePrelude
+				cancel()
+			}
 			_ = connection.Close()
 			if errors.Is(err, errNoSTARTTLS) {
 				if isFirstSession {
@@ -97,14 +106,21 @@ func scanWithDial(ctx context.Context, options Options, protocol catalog.Upgrade
 				}
 				return nil, err
 			}
-			if !isFirstSession && out.ErrorCode == codes.CodeUnset {
+			if !errors.Is(err, errNoSTARTTLS) && out.ErrorCode == codes.CodeUnset {
 				out.ErrorCode = classifyPreludeError(err)
+				out.ErrorStage = codes.StagePrelude
 			}
 			return nil, err
 		}
 		return connection, nil
 	}
-	tlsObservation := tlsprobe.Scan(ctx, tlsprobe.Options{Address: options.Address, SNI: options.SNI, Timeout: options.Timeout, MinInterval: options.MinInterval, Dial: dial})
+	tlsObservation := tlsprobe.Scan(probeCtx, tlsprobe.Options{Address: options.Address, SNI: options.SNI, Timeout: options.Timeout, MinInterval: options.MinInterval, Dial: dial})
+	if parseError {
+		out.Outcome = OfferInconclusive
+		out.ErrorCode = codes.CodeParseError
+		out.ErrorStage = codes.StagePrelude
+		return out
+	}
 	out.TLS = &tlsObservation
 	if out.Outcome == OfferNo {
 		out.ErrorCode = codes.CodeUnset
@@ -113,6 +129,7 @@ func scanWithDial(ctx context.Context, options Options, protocol catalog.Upgrade
 	if tlsObservation.Baseline.Result != tlsprobe.Accepted {
 		out.Outcome = OfferInconclusive
 		out.ErrorCode = tlsObservation.ErrorCode
+		out.ErrorStage = codes.StageSTARTTLS
 		if out.ErrorCode == codes.CodeUnset {
 			out.ErrorCode = codes.CodeProtocol
 		}
@@ -122,6 +139,9 @@ func scanWithDial(ctx context.Context, options Options, protocol catalog.Upgrade
 }
 
 func classifyPreludeError(err error) codes.ErrorCode {
+	if isPreludeParseError(err) {
+		return codes.CodeParseError
+	}
 	var networkError net.Error
 	if errors.As(err, &networkError) && networkError.Timeout() {
 		return codes.CodeTimeout
@@ -142,6 +162,25 @@ type preludeOutcome struct {
 	capabilities []string
 	offered      bool
 }
+
+func upgradePrelude(connection net.Conn, protocol catalog.UpgradeProtocol) (preludeOutcome, error) {
+	switch protocol {
+	case catalog.UpgradeSMTP:
+		return smtpPrelude(connection)
+	case catalog.UpgradeIMAP:
+		return imapPrelude(connection)
+	case catalog.UpgradePOP3:
+		return pop3Prelude(connection)
+	default:
+		return preludeOutcome{}, errors.New("unsupported STARTTLS protocol")
+	}
+}
+
+func isPreludeParseError(err error) bool {
+	return errors.Is(err, errPreludeParse)
+}
+
+var errPreludeParse = errors.New("prelude input is malformed or exceeds a cap")
 
 func smtpPrelude(connection net.Conn) (outcome preludeOutcome, err error) {
 	reader := newLineReader(connection)

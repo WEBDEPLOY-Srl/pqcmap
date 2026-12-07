@@ -11,6 +11,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"io"
 	"math/big"
 	"net"
 	"strings"
@@ -19,8 +20,225 @@ import (
 	"time"
 
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
+	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/pop3"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
 )
+
+func TestPOP3STLSHandsSameConnectionToTLS(t *testing.T) {
+	listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	commands := make(chan string, 20)
+	serverErrors := make(chan error, 10)
+	config := &tls.Config{Certificates: []tls.Certificate{startTLSCertificate(t)}}
+	go func() {
+		for range 10 {
+			connection, acceptErr := listener.Accept()
+			if acceptErr != nil {
+				serverErrors <- acceptErr
+				return
+			}
+			go func(connection net.Conn) {
+				defer connection.Close()
+				_ = connection.SetDeadline(time.Now().Add(4 * time.Second))
+				reader := bufio.NewReader(connection)
+				_, _ = io.WriteString(connection, "+OK ready\r\n")
+				line, readErr := reader.ReadString('\n')
+				if readErr != nil {
+					serverErrors <- readErr
+					return
+				}
+				commands <- line
+				_, _ = io.WriteString(connection, "+OK capabilities\r\nSTLS\r\nUSER\r\n.\r\n")
+				line, readErr = reader.ReadString('\n')
+				if readErr != nil {
+					serverErrors <- readErr
+					return
+				}
+				commands <- line
+				_, _ = io.WriteString(connection, "+OK begin TLS\r\n")
+				_ = tls.Server(connection, config).Handshake()
+			}(connection)
+		}
+	}()
+	dial := func(ctx context.Context) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, string(catalog.NetworkTCP), listener.Addr().String())
+	}
+	got := scanWithDial(context.Background(), Options{Address: "unused", SNI: "mail.invalid", Timeout: 3 * time.Second, Dial: dial}, catalog.UpgradePOP3, dial)
+	if got.Outcome != OfferYes || got.TLS == nil || got.TLS.Baseline.Result != tlsprobe.Accepted {
+		t.Fatalf("POP3 scan = %+v; TLS = %+v", got, got.TLS)
+	}
+	for i := 0; i < 20; i++ {
+		line := <-commands
+		want := string(pop3.CommandCAPA)
+		if i%2 == 1 {
+			want = string(pop3.CommandSTLS)
+		}
+		if line != want {
+			t.Fatalf("command[%d] = %q, want %q", i, line, want)
+		}
+	}
+	select {
+	case serverErr := <-serverErrors:
+		t.Fatalf("fake POP3 server: %v", serverErr)
+	default:
+	}
+}
+
+func TestPOP3NoSTLSQuitsAndOverCapWithholdsTLS(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		capa    string
+		wantErr codes.ErrorCode
+	}{
+		{name: "not offered", capa: "+OK capabilities\r\nUSER\r\n.\r\n"},
+		{name: "65 lines", capa: "+OK capabilities\r\n" + strings.Repeat("USER\r\n", pop3.MaxReplyLines), wantErr: codes.CodeParseError},
+		{name: "10000 CAPA lines", capa: "+OK capabilities\r\n" + strings.Repeat("USER\r\n", 10000), wantErr: codes.CodeParseError},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer listener.Close()
+			command := make(chan string, 2)
+			go func() {
+				connection, acceptErr := listener.Accept()
+				if acceptErr != nil {
+					return
+				}
+				defer connection.Close()
+				reader := bufio.NewReader(connection)
+				_, _ = io.WriteString(connection, "+OK ready\r\n")
+				_, _ = reader.ReadString('\n')
+				_, _ = io.WriteString(connection, test.capa)
+				line, _ := reader.ReadString('\n')
+				command <- line
+			}()
+			dial := func(ctx context.Context) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, string(catalog.NetworkTCP), listener.Addr().String())
+			}
+			got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: 2 * time.Second, Dial: dial}, catalog.UpgradePOP3, dial)
+			if test.wantErr == codes.CodeUnset {
+				if got.Outcome != OfferNo || got.ErrorCode != codes.CodeUnset {
+					t.Fatalf("not offered result = %+v", got)
+				}
+			} else if got.Outcome != OfferInconclusive || got.ErrorCode != codes.CodeParseError || got.ErrorStage != codes.StagePrelude || got.TLS != nil {
+				t.Fatalf("over-cap result = %+v", got)
+			}
+			if line := <-command; line != string(pop3.CommandQUIT) {
+				t.Fatalf("client final command = %q, want QUIT", line)
+			}
+		})
+	}
+}
+
+func TestPOP3LineCapsWithholdTLSAndQuit(t *testing.T) {
+	longOK := "+OK " + strings.Repeat("x", pop3.MaxLineBytes-5) + "\r\n"
+	const (
+		pop3GreetingStage = iota + 1
+		pop3CAPAStage
+		pop3STLSStage
+	)
+	for _, test := range []struct {
+		name     string
+		stage    int
+		commands []string
+	}{
+		{name: "greeting line", stage: pop3GreetingStage, commands: []string{string(pop3.CommandQUIT)}},
+		{name: "CAPA line", stage: pop3CAPAStage, commands: []string{string(pop3.CommandCAPA), string(pop3.CommandQUIT)}},
+		{name: "STLS reply line", stage: pop3STLSStage, commands: []string{string(pop3.CommandCAPA), string(pop3.CommandSTLS), string(pop3.CommandQUIT)}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer listener.Close()
+			commands := make(chan string, len(test.commands))
+			go func() {
+				connection, acceptErr := listener.Accept()
+				if acceptErr != nil {
+					return
+				}
+				defer connection.Close()
+				reader := bufio.NewReader(connection)
+				if test.stage == pop3GreetingStage {
+					_, _ = io.WriteString(connection, longOK)
+					line, _ := reader.ReadString('\n')
+					commands <- line
+					return
+				}
+				_, _ = io.WriteString(connection, "+OK ready\r\n")
+				line, _ := reader.ReadString('\n')
+				commands <- line
+				if test.stage == pop3CAPAStage {
+					_, _ = io.WriteString(connection, "+OK capabilities\r\n"+strings.Repeat("X", pop3.MaxLineBytes-1)+"\r\n")
+				} else {
+					_, _ = io.WriteString(connection, "+OK capabilities\r\nSTLS\r\n.\r\n")
+					line, _ = reader.ReadString('\n')
+					commands <- line
+					_, _ = io.WriteString(connection, longOK)
+				}
+				line, _ = reader.ReadString('\n')
+				commands <- line
+			}()
+			dial := func(ctx context.Context) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, string(catalog.NetworkTCP), listener.Addr().String())
+			}
+			got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: 2 * time.Second, Dial: dial}, catalog.UpgradePOP3, dial)
+			if got.Outcome != OfferInconclusive || got.ErrorCode != codes.CodeParseError || got.ErrorStage != codes.StagePrelude || got.TLS != nil {
+				t.Fatalf("over-cap POP3 result = %+v", got)
+			}
+			for _, want := range test.commands {
+				if command := <-commands; command != want {
+					t.Fatalf("client command = %q; want %q", command, want)
+				}
+			}
+		})
+	}
+}
+
+func TestPOP3AggregateReadCapWithholdsTLSAndQuits(t *testing.T) {
+	longOK := "+OK " + strings.Repeat("g", pop3.MaxLineBytes-6) + "\r\n"
+	dataLine := strings.Repeat("C", pop3.MaxLineBytes-2) + "\r\n"
+	listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	commands := make(chan string, 2)
+	go func() {
+		connection, acceptErr := listener.Accept()
+		if acceptErr != nil {
+			return
+		}
+		defer connection.Close()
+		_ = connection.SetDeadline(time.Now().Add(3 * time.Second))
+		reader := bufio.NewReader(connection)
+		_, _ = io.WriteString(connection, longOK)
+		command, _ := reader.ReadString('\n')
+		commands <- command
+		_, _ = io.WriteString(connection, longOK+strings.Repeat(dataLine, pop3.MaxReplyLines-2)+"X")
+		command, _ = reader.ReadString('\n')
+		commands <- command
+	}()
+	dial := func(ctx context.Context) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, string(catalog.NetworkTCP), listener.Addr().String())
+	}
+	got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: 2 * time.Second, Dial: dial}, catalog.UpgradePOP3, dial)
+	if got.Outcome != OfferInconclusive || got.ErrorCode != codes.CodeParseError || got.ErrorStage != codes.StagePrelude || got.TLS != nil {
+		t.Fatalf("aggregate-cap POP3 result = %+v", got)
+	}
+	for _, want := range []string{string(pop3.CommandCAPA), string(pop3.CommandQUIT)} {
+		if command := <-commands; command != want {
+			t.Fatalf("POP3 command = %q; want %q", command, want)
+		}
+	}
+}
 
 func TestSMTPWithoutSTARTTLSQuitsAndReportsNo(t *testing.T) {
 	dial, quit, _, _ := smtpFake(t, false, false, false)

@@ -42,7 +42,7 @@ Every `discover` and `check` report carries a `coverage` object that states what
 
 ## `protocolsSupported`
 
-The protocols with a registered tool in this build: `tls` and `ssh`, plus `smtp-starttls` and `imap-starttls` once the STARTTLS tools are registered. LDAPS, DNS-over-TLS and MQTT-TLS dedicated ports are graded by `tls` regardless of their application protocol.
+The protocols with a registered tool in this build: `tls`, `ssh`, `smtp-starttls`, `imap-starttls` and `pop3-starttls`. LDAPS, DNS-over-TLS and MQTT-TLS dedicated ports are graded by `tls` regardless of their application protocol.
 
 ## `protocolsNotSupported`
 
@@ -55,7 +55,6 @@ Rows from `catalog.OpenGaps()`, derived from registered tools' `Closes` metadata
 | `ipsec-ike` | 500, 4500 | `udp` | `no_tool` |
 | `openvpn` | 1194 | `tcp+udp` | `no_tool` |
 | `quic-http3` | 443 | `udp` | `no_tool` |
-| `pop3-stls` | 110 | `tcp` | `no_tool` |
 | `dnssec` | none | `dns` | `planned` |
 | `dkim` | none | `dns` | `planned` |
 | `haproxy-config` | none | `file` | `no_tool` |

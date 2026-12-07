@@ -1,9 +1,9 @@
 # starttls.offered: STARTTLS availability
-Tool: imap-starttls, smtp-starttls | Advisory action: 2
+Tool: imap-starttls, pop3-starttls, smtp-starttls | Advisory action: 2
 
 ## What it checks
 
-The check records whether the mail server offers a STARTTLS upgrade, refuses it, or gives an inconclusive response. It never sends a message or authenticates.
+The check records whether a mail or POP3 server offers a STARTTLS upgrade, refuses it, or gives an inconclusive response. It never sends a message or authenticates.
 
 ## How it checks it
 
@@ -11,11 +11,13 @@ For SMTP, each session reads `220-` continuation lines through the final `220 ` 
 
 For IMAP, each session reads `* OK`, sends `a001 CAPABILITY`, reads through the tagged `a001 OK`, and checks `* CAPABILITY` values. A `* PREAUTH` greeting is inconclusive and causes `a001 LOGOUT`. If `STARTTLS` is present, it sends `a002 STARTTLS` and requires `a002 OK`; pre-TLS exits attempt `LOGOUT`.
 
-Every line must end in CRLF and is limited to 1024 bytes; each reply is limited to 64 lines. After a successful baseline, the scan uses a fresh protocol session for every TLS handshake: one baseline, eight single-group probes, and one TLS 1.2 probe, for ten sessions total. A failed prelude or baseline ends the scan early. `--timeout` (default 10 seconds) bounds each dial and session; `--min-interval` (default 250 ms) spaces sessions to one host. Every received line is sanitized before recording. No `MAIL FROM`, `AUTH`, `LOGIN`, `SELECT`, mail body, or local file is sent or read.
+For POP3, each session reads a `+OK` greeting, sends `CAPA`, reads through the terminating dot, and checks for the exact `STLS` capability. When present, it sends `STLS`, requires `+OK`, and hands the same connection to TLS; every plaintext exit attempts `QUIT`. POP3 lines are limited to 512 bytes, the CAPA reply to 64 lines, and pre-TLS reads to 32 KiB. This is stricter than the phase 3 plan's 40 KiB total cap; the lower cap is reachable before the 64-line limit.
+
+SMTP and IMAP lines must end in CRLF, are limited to 1024 bytes, and each reply is limited to 64 lines. POP3 uses the stricter 512-byte line cap above. After a successful baseline, the scan uses a fresh protocol session for every TLS handshake: one baseline, eight single-group probes, and one TLS 1.2 probe, for ten sessions total. A failed prelude or baseline ends the scan early. `--timeout` (default 10 seconds) bounds each dial and session; `--min-interval` (default 250 ms) spaces sessions to one host. Every received line is sanitized before recording. No `MAIL FROM`, `AUTH`, `LOGIN`, `SELECT`, mail body, or local file is sent or read.
 
 ## Why it matters
 
-Without STARTTLS, SMTP or IMAP traffic remains plaintext on that connection. An available extension only establishes that the server accepted the upgrade request; TLS findings separately grade the resulting TLS behavior. Anchor: PP-26-4956 action 2.
+Without STARTTLS, SMTP, IMAP or POP3 traffic remains plaintext on that connection. An available extension only establishes that the server accepted the upgrade request; TLS findings separately grade the resulting TLS behavior. Anchor: PP-26-4956 action 2.
 
 ## What to do
 
@@ -55,26 +57,40 @@ The listener defaults to TLS enabled with implicit TLS disabled, which offers ST
 
 Install a certificate object separately and verify the listener's effective settings.
 
+### POP3 server
+
+Enable POP3 and TLS on the POP3 listener. For Dovecot, configure a certificate and key, then confirm that `CAPA` advertises `STLS`:
+
+```text
+protocols = pop3
+ssl = yes
+ssl_server_cert_file = /etc/ssl/certs/dovecot.pem
+ssl_server_key_file = /etc/ssl/private/dovecot.pem
+```
+
 ## Results
 
 ### starttls.offered.yes
 Catalog: imap-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 Catalog: smtp-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
+Catalog: pop3-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 
 The server advertised STARTTLS and accepted the protocol upgrade request. Pragmatic: pass (advisory-2); CNSA: pass (advisory-2). Action: keep STARTTLS enabled and review the related TLS findings.
 
 ### starttls.offered.no
 Catalog: imap-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: smtp-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
+Catalog: pop3-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 
 The server completed its plaintext greeting and capability exchange without offering STARTTLS. Pragmatic: fail (advisory-2); CNSA: fail (advisory-2). Action: enable STARTTLS on the mail listener and configure its certificate.
 
 ### starttls.offered.inconclusive
 Catalog: imap-starttls pragmatic=error@none; cnsa=error@none
 Catalog: smtp-starttls pragmatic=error@none; cnsa=error@none
+Catalog: pop3-starttls pragmatic=error@none; cnsa=error@none
 
 The server did not complete the expected greeting, capability exchange, or upgrade response; this includes an IMAP `* PREAUTH` greeting and a dropped connection after STARTTLS. Pragmatic: error (no grade); CNSA: error (no grade). Action: inspect the protocol error and server logs, then repeat the scan.
 
 ## References
 
-[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [Postfix TLS documentation source](https://github.com/vdukhovni/postfix/tree/master/README_FILES); [Dovecot source](https://github.com/dovecot/core/tree/main/doc); [Stalwart listener documentation source](https://github.com/stalwartlabs/website/tree/main/src/content/docs); [RFC 3207](https://www.rfc-editor.org/rfc/rfc3207); [RFC 2595](https://www.rfc-editor.org/rfc/rfc2595).
+[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [Postfix TLS documentation source](https://github.com/vdukhovni/postfix/tree/master/README_FILES); [Dovecot source](https://github.com/dovecot/core/tree/main/doc); [Stalwart listener documentation source](https://github.com/stalwartlabs/website/tree/main/src/content/docs); [RFC 1939](https://www.rfc-editor.org/rfc/rfc1939); [RFC 2449](https://www.rfc-editor.org/rfc/rfc2449); [RFC 2595](https://www.rfc-editor.org/rfc/rfc2595); [RFC 3207](https://www.rfc-editor.org/rfc/rfc3207).

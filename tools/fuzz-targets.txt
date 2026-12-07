@@ -26,3 +26,4 @@
 ./probe/starttls FuzzSMTPExtensions
 ./probe/starttls FuzzIMAPGreeting
 ./probe/starttls FuzzIMAPCapabilities
+./probe/pop3 FuzzPOP3Lines

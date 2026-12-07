@@ -12,6 +12,7 @@ const (
 	ToolTLS             ToolID = "tls"
 	ToolSMTPSTARTTLS    ToolID = "smtp-starttls"
 	ToolIMAPSTARTTLS    ToolID = "imap-starttls"
+	ToolPOP3STARTTLS    ToolID = "pop3-starttls"
 	ToolSSHDConfig      ToolID = "sshd-config"
 	ToolWireGuardConfig ToolID = "wireguard-config"
 	ToolCaddyfile       ToolID = "caddyfile"
@@ -25,6 +26,7 @@ const (
 	SupportedSSH          SupportedProtocol = "ssh"
 	SupportedSMTPSTARTTLS SupportedProtocol = "smtp-starttls"
 	SupportedIMAPSTARTTLS SupportedProtocol = "imap-starttls"
+	SupportedPOP3STARTTLS SupportedProtocol = "pop3-starttls"
 )
 
 const (
@@ -110,7 +112,7 @@ const (
 
 // ToolIDs is the canonical tool order; the network-tool subsequence orders
 // the derived supported-protocol list.
-var ToolIDs = []ToolID{ToolTLS, ToolSSH, ToolSMTPSTARTTLS, ToolIMAPSTARTTLS, ToolSSHDConfig, ToolWireGuardConfig, ToolCaddyfile, ToolGnuPGKeyring, ToolX509File, ToolJWKSFile}
+var ToolIDs = []ToolID{ToolTLS, ToolSSH, ToolSMTPSTARTTLS, ToolIMAPSTARTTLS, ToolPOP3STARTTLS, ToolSSHDConfig, ToolWireGuardConfig, ToolCaddyfile, ToolGnuPGKeyring, ToolX509File, ToolJWKSFile}
 
 var CheckIDs = []CheckID{CheckSSHHostkeys, CheckSSHKEX, CheckSSHVersion, CheckTLSCertificate, CheckTLSGroups, CheckTLSVersions, CheckSTARTTLSOffered}
 
@@ -201,6 +203,7 @@ const (
 	SchemeSSH         Scheme = "ssh"
 	SchemeSMTP        Scheme = "smtp"
 	SchemeIMAP        Scheme = "imap"
+	SchemePOP3        Scheme = "pop3"
 )
 
 func AuditScheme(tool ToolID) Scheme { return Scheme(string(SchemeAuditPrefix) + string(tool)) }
@@ -214,6 +217,8 @@ func ToolIDForScheme(scheme Scheme) ToolID {
 		return ToolSMTPSTARTTLS
 	case SchemeIMAP:
 		return ToolIMAPSTARTTLS
+	case SchemePOP3:
+		return ToolPOP3STARTTLS
 	}
 	if strings.HasPrefix(string(scheme), string(SchemeAuditPrefix)) {
 		tool, _ := ParseToolID(strings.TrimPrefix(string(scheme), string(SchemeAuditPrefix)))
@@ -224,7 +229,7 @@ func ToolIDForScheme(scheme Scheme) ToolID {
 }
 func ParseScheme(raw string) (Scheme, error) {
 	switch Scheme(raw) {
-	case SchemeUnset, SchemeTLS, SchemeSSH, SchemeSMTP, SchemeIMAP:
+	case SchemeUnset, SchemeTLS, SchemeSSH, SchemeSMTP, SchemeIMAP, SchemePOP3:
 		return Scheme(raw), nil
 	}
 	if strings.HasPrefix(raw, string(SchemeAuditPrefix)) {
@@ -271,11 +276,13 @@ const (
 	UpgradeNone UpgradeProtocol = ""
 	UpgradeSMTP UpgradeProtocol = "smtp"
 	UpgradeIMAP UpgradeProtocol = "imap"
+	UpgradePOP3 UpgradeProtocol = "pop3"
 )
 
 func ParseUpgradeProtocol(raw string) (UpgradeProtocol, error) {
 	v := UpgradeProtocol(raw)
-	if v == UpgradeNone || v == UpgradeSMTP || v == UpgradeIMAP {
+	switch v {
+	case UpgradeNone, UpgradeSMTP, UpgradeIMAP, UpgradePOP3:
 		return v, nil
 	}
 	return "", fmt.Errorf("unknown STARTTLS protocol %q", raw)

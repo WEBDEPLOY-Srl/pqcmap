@@ -19,6 +19,7 @@ import (
 
 	"github.com/WEBDEPLOY-Srl/pqcmap/discover/names"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/pop3"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
 	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
@@ -29,7 +30,6 @@ const (
 	bannerSMTP        = "220"
 	bannerIMAPOK      = "* OK"
 	bannerIMAPPreauth = "* PREAUTH"
-	bannerPOP3        = "+OK"
 	replySMTPOK       = "250"
 )
 
@@ -216,7 +216,7 @@ func (s *Sniffer) classifyBanner(conn net.Conn, banner, rest []byte) SniffResult
 		return s.smtpGate(conn, banner, rest)
 	case strings.HasPrefix(text, bannerIMAPOK), strings.HasPrefix(text, bannerIMAPPreauth):
 		return SniffResult{Identified: report.IdentifiedIMAP}
-	case strings.HasPrefix(text, bannerPOP3):
+	case strings.HasPrefix(text, string(pop3.ResponseOK)):
 		return SniffResult{Identified: report.IdentifiedPOP3, Reason: ReasonNoTool, Detail: string(report.IdentifiedPOP3)}
 	}
 	return SniffResult{Identified: report.IdentifiedUnknown, Reason: ReasonUnknownProtocol, BannerPrefix: bannerPrefix(banner)}

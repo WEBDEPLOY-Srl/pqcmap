@@ -1,5 +1,5 @@
 # tls.versions: TLS protocol versions
-Tool: tls, imap-starttls, smtp-starttls | Advisory actions: 2, 5
+Tool: tls, imap-starttls, pop3-starttls, smtp-starttls | Advisory actions: 2, 5
 
 ## What it checks
 
@@ -8,6 +8,8 @@ The check reports whether the baseline supports TLS 1.3 and whether a separate T
 ## How it checks it
 
 The baseline handshake is shared with `tls.groups` and `tls.certificate`. One separate TLS 1.2-only handshake uses every cipher suite exposed by Go's `tls.CipherSuites()` and `tls.InsecureCipherSuites()`, including RSA key-exchange suites. Go's standard library has no DHE cipher suites, so a DHE-only TLS 1.2 server may appear to reject TLS 1.2. After a successful baseline, the complete target scan makes ten handshakes total; a failed baseline ends early. Dials and handshakes use `--timeout` (default 10 seconds) and a default 250 ms minimum interval per host. No application data or ALPN is sent, no server files are read, and observed evidence is capped at 4 KiB.
+
+For `pop3-starttls`, each TLS handshake uses a separate POP3 connection and performs `CAPA` and `STLS` before the TLS handshake; no POP3 mailbox command is sent.
 
 ## Why it matters
 
@@ -67,10 +69,19 @@ Set disabled versions per listener. For a TLS 1.3-only listener, disable TLS 1.2
 {"tlsDisableProtocols": ["tls12"]}
 ```
 
+### POP3 server
+
+For Dovecot POP3, set a minimum protocol version supported by the installed release:
+
+```text
+ssl_min_protocol = TLSv1.2
+```
+
 ## Results
 
 ### tls.versions.tls13_only
 Catalog: tls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
+Catalog: pop3-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 Catalog: imap-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 Catalog: smtp-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 
@@ -78,6 +89,7 @@ TLS 1.3 completed and TLS 1.2 was explicitly rejected. Pragmatic: pass (advisory
 
 ### tls.versions.tls12_accepted
 Catalog: tls pragmatic=warn@advisory-2; cnsa=warn@cnsa-1.0
+Catalog: pop3-starttls pragmatic=warn@advisory-2; cnsa=warn@cnsa-1.0
 Catalog: imap-starttls pragmatic=warn@advisory-2; cnsa=warn@cnsa-1.0
 Catalog: smtp-starttls pragmatic=info@advisory-2; cnsa=info@advisory-2
 Catalog note: smtp-starttls/cnsa: PP-26-4956 action 2: SMTP peers negotiate TLS opportunistically and many senders still need TLS 1.2; the advisory allows TLS 1.2 where TLS 1.3 is not possible
@@ -87,6 +99,7 @@ The TLS 1.2 handshake completed. For `tls` and `imap-starttls`, Pragmatic: warn 
 
 ### tls.versions.tls13_unsupported
 Catalog: tls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
+Catalog: pop3-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: imap-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: smtp-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 
@@ -94,6 +107,7 @@ The baseline completed below TLS 1.3. Pragmatic: fail (advisory-2); CNSA: fail (
 
 ### tls.versions.inconclusive
 Catalog: tls pragmatic=error@none; cnsa=error@none
+Catalog: pop3-starttls pragmatic=error@none; cnsa=error@none
 Catalog: imap-starttls pragmatic=error@none; cnsa=error@none
 Catalog: smtp-starttls pragmatic=error@none; cnsa=error@none
 
@@ -101,4 +115,4 @@ No explicit alert or completed handshake determined the version result. Pragmati
 
 ## References
 
-[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [RFC 9151 CNSA TLS profile](https://www.rfc-editor.org/rfc/rfc9151); [Caddy TLS directive source](https://github.com/caddyserver/website/blob/master/src/docs/markdown/caddyfile/directives/tls.md); [nginx documentation source](https://github.com/nginx/documentation); [HAProxy configuration manual](https://github.com/haproxy/haproxy/blob/master/doc/configuration.txt); [Postfix TLS documentation source](https://github.com/vdukhovni/postfix/tree/master/README_FILES); [Dovecot source](https://github.com/dovecot/core/tree/main/doc); [Stalwart TLS documentation source](https://github.com/stalwartlabs/website/tree/main/src/content/docs).
+[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [RFC 9151 CNSA TLS profile](https://www.rfc-editor.org/rfc/rfc9151); [RFC 2595](https://www.rfc-editor.org/rfc/rfc2595); [Caddy TLS directive source](https://github.com/caddyserver/website/blob/master/src/docs/markdown/caddyfile/directives/tls.md); [nginx documentation source](https://github.com/nginx/documentation); [HAProxy configuration manual](https://github.com/haproxy/haproxy/blob/master/doc/configuration.txt); [Postfix TLS documentation source](https://github.com/vdukhovni/postfix/tree/master/README_FILES); [Dovecot source](https://github.com/dovecot/core/tree/main/doc); [Stalwart TLS documentation source](https://github.com/stalwartlabs/website/tree/main/src/content/docs).
