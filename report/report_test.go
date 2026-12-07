@@ -341,7 +341,7 @@ func TestReportEnumParsers(t *testing.T) {
 		{"target source", func(s string) error { _, err := ParseTargetSource(s); return err }, string(TargetSourceNmap)},
 		{"socket proto", func(s string) error { _, err := ParseSocketProto(s); return err }, string(SocketTCP)},
 		{"socket scope", func(s string) error { _, err := ParseSocketScope(s); return err }, string(ScopeLoopback)},
-		{"socket identification", func(s string) error { _, err := ParseSocketIdentified(s); return err }, string(IdentifiedTLS)},
+		{"socket identification", func(s string) error { _, err := ParseSocketIdentified(s); return err }, string(IdentifiedPostgreSQL)},
 		{"unchecked kind", func(s string) error { _, err := ParseUncheckedKind(s); return err }, string(UncheckedKindFile)},
 		{"unchecked reason", func(s string) error { _, err := ParseUncheckedReason(s); return err }, string(UncheckedNoTool)},
 		{"reserved dkim selector reason", func(s string) error { _, err := ParseUncheckedReason(s); return err }, string(UncheckedDKIMSelectorUnknown)},

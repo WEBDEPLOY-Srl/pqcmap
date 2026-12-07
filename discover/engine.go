@@ -40,7 +40,7 @@ var DefaultSkipPorts = []int{5432, 3306, 6379, 11211, 27017, 9090, 9100, 3100, 1
 var (
 	tcpPortHints = map[int]string{
 		25: string(catalog.SchemeSMTP), 110: string(report.IdentifiedPOP3), 143: string(catalog.SchemeIMAP), 587: "submission",
-		2019: "caddy-admin", 3100: "loki", 3306: "mysql", 5432: "postgresql", 6379: "redis", 9090: "prometheus",
+		2019: "caddy-admin", 3100: "loki", 3306: "mysql", 5432: string(catalog.PortHintPostgreSQL), 6379: "redis", 9090: "prometheus",
 		9100: "node-exporter", 11211: "memcached", 12345: "alloy", 27017: "mongodb",
 	}
 	udpPortHints = map[int]string{

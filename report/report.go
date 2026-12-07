@@ -161,21 +161,22 @@ const (
 )
 
 const (
-	IdentifiedTLS      SocketIdentified = "tls"
-	IdentifiedSSH      SocketIdentified = "ssh"
-	IdentifiedSMTP     SocketIdentified = "smtp"
-	IdentifiedIMAP     SocketIdentified = "imap"
-	IdentifiedPOP3     SocketIdentified = "pop3"
-	IdentifiedLDAP     SocketIdentified = "ldap"
-	IdentifiedUnknown  SocketIdentified = "unknown"
-	IdentifiedSkipped  SocketIdentified = "skipped"
-	IdentifiedExcluded SocketIdentified = "excluded"
+	IdentifiedTLS        SocketIdentified = "tls"
+	IdentifiedSSH        SocketIdentified = "ssh"
+	IdentifiedSMTP       SocketIdentified = "smtp"
+	IdentifiedIMAP       SocketIdentified = "imap"
+	IdentifiedPOP3       SocketIdentified = "pop3"
+	IdentifiedLDAP       SocketIdentified = "ldap"
+	IdentifiedPostgreSQL SocketIdentified = "postgresql"
+	IdentifiedUnknown    SocketIdentified = "unknown"
+	IdentifiedSkipped    SocketIdentified = "skipped"
+	IdentifiedExcluded   SocketIdentified = "excluded"
 )
 
 // SocketIdentifiedValues is the report-v1 catalog of socket-identification values.
 var SocketIdentifiedValues = []SocketIdentified{
 	IdentifiedTLS, IdentifiedSSH, IdentifiedSMTP, IdentifiedIMAP,
-	IdentifiedPOP3, IdentifiedLDAP, IdentifiedUnknown, IdentifiedSkipped, IdentifiedExcluded,
+	IdentifiedPOP3, IdentifiedLDAP, IdentifiedPostgreSQL, IdentifiedUnknown, IdentifiedSkipped, IdentifiedExcluded,
 }
 
 const (

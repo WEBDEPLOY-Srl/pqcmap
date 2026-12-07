@@ -14,6 +14,7 @@ const (
 	ToolIMAPSTARTTLS    ToolID = "imap-starttls"
 	ToolPOP3STARTTLS    ToolID = "pop3-starttls"
 	ToolLDAPSTARTTLS    ToolID = "ldap-starttls"
+	ToolPGSQLTLS        ToolID = "pgsql-tls"
 	ToolSSHDConfig      ToolID = "sshd-config"
 	ToolWireGuardConfig ToolID = "wireguard-config"
 	ToolCaddyfile       ToolID = "caddyfile"
@@ -29,6 +30,7 @@ const (
 	SupportedIMAPSTARTTLS SupportedProtocol = "imap-starttls"
 	SupportedPOP3STARTTLS SupportedProtocol = "pop3-starttls"
 	SupportedLDAPSTARTTLS SupportedProtocol = "ldap-starttls"
+	SupportedPGSQLTLS     SupportedProtocol = "pgsql-tls"
 )
 
 const (
@@ -114,7 +116,7 @@ const (
 
 // ToolIDs is the canonical tool order; the network-tool subsequence orders
 // the derived supported-protocol list.
-var ToolIDs = []ToolID{ToolTLS, ToolSSH, ToolSMTPSTARTTLS, ToolIMAPSTARTTLS, ToolPOP3STARTTLS, ToolLDAPSTARTTLS, ToolSSHDConfig, ToolWireGuardConfig, ToolCaddyfile, ToolGnuPGKeyring, ToolX509File, ToolJWKSFile}
+var ToolIDs = []ToolID{ToolTLS, ToolSSH, ToolSMTPSTARTTLS, ToolIMAPSTARTTLS, ToolPOP3STARTTLS, ToolLDAPSTARTTLS, ToolPGSQLTLS, ToolSSHDConfig, ToolWireGuardConfig, ToolCaddyfile, ToolGnuPGKeyring, ToolX509File, ToolJWKSFile}
 
 var CheckIDs = []CheckID{CheckSSHHostkeys, CheckSSHKEX, CheckSSHVersion, CheckTLSCertificate, CheckTLSGroups, CheckTLSVersions, CheckSTARTTLSOffered}
 
@@ -123,6 +125,7 @@ var ReasonCodes = []Reason{ReasonTLSGroupsDefaultHybridCNSA, ReasonTLSGroupsDefa
 type Scheme string
 type ReasonGroup string
 type EvidenceKey string
+type PortHintLabel string
 type AnchorPrefix string
 
 const AnchorPrefixAdvisory AnchorPrefix = "advisory-"
@@ -199,6 +202,24 @@ const (
 	EvidenceVerifiedWithSystemRoots EvidenceKey = "verifiedWithSystemRoots"
 )
 
+const PortHintPostgreSQL PortHintLabel = "postgresql"
+
+func ParsePortHintLabel(raw string) (PortHintLabel, error) {
+	value := PortHintLabel(raw)
+	if value == PortHintPostgreSQL {
+		return value, nil
+	}
+	return "", fmt.Errorf("unknown catalog port hint %q", raw)
+}
+
+func (value *PortHintLabel) UnmarshalText(data []byte) error {
+	parsed, err := ParsePortHintLabel(string(data))
+	if err == nil {
+		*value = parsed
+	}
+	return err
+}
+
 const (
 	SchemeUnset       Scheme = ""
 	SchemeAuditPrefix Scheme = "audit:"
@@ -208,6 +229,7 @@ const (
 	SchemeIMAP        Scheme = "imap"
 	SchemePOP3        Scheme = "pop3"
 	SchemeLDAP        Scheme = "ldap"
+	SchemePGSQL       Scheme = "pgsql"
 )
 
 func AuditScheme(tool ToolID) Scheme { return Scheme(string(SchemeAuditPrefix) + string(tool)) }
@@ -225,6 +247,8 @@ func ToolIDForScheme(scheme Scheme) ToolID {
 		return ToolPOP3STARTTLS
 	case SchemeLDAP:
 		return ToolLDAPSTARTTLS
+	case SchemePGSQL:
+		return ToolPGSQLTLS
 	}
 	if strings.HasPrefix(string(scheme), string(SchemeAuditPrefix)) {
 		tool, _ := ParseToolID(strings.TrimPrefix(string(scheme), string(SchemeAuditPrefix)))
@@ -235,7 +259,7 @@ func ToolIDForScheme(scheme Scheme) ToolID {
 }
 func ParseScheme(raw string) (Scheme, error) {
 	switch Scheme(raw) {
-	case SchemeUnset, SchemeTLS, SchemeSSH, SchemeSMTP, SchemeIMAP, SchemePOP3, SchemeLDAP:
+	case SchemeUnset, SchemeTLS, SchemeSSH, SchemeSMTP, SchemeIMAP, SchemePOP3, SchemeLDAP, SchemePGSQL:
 		return Scheme(raw), nil
 	}
 	if strings.HasPrefix(raw, string(SchemeAuditPrefix)) {
@@ -279,17 +303,18 @@ func (v *NetworkProtocol) UnmarshalText(b []byte) error {
 type UpgradeProtocol string
 
 const (
-	UpgradeNone UpgradeProtocol = ""
-	UpgradeSMTP UpgradeProtocol = "smtp"
-	UpgradeIMAP UpgradeProtocol = "imap"
-	UpgradePOP3 UpgradeProtocol = "pop3"
-	UpgradeLDAP UpgradeProtocol = "ldap"
+	UpgradeNone  UpgradeProtocol = ""
+	UpgradeSMTP  UpgradeProtocol = "smtp"
+	UpgradeIMAP  UpgradeProtocol = "imap"
+	UpgradePOP3  UpgradeProtocol = "pop3"
+	UpgradeLDAP  UpgradeProtocol = "ldap"
+	UpgradePGSQL UpgradeProtocol = "pgsql"
 )
 
 func ParseUpgradeProtocol(raw string) (UpgradeProtocol, error) {
 	v := UpgradeProtocol(raw)
 	switch v {
-	case UpgradeNone, UpgradeSMTP, UpgradeIMAP, UpgradePOP3, UpgradeLDAP:
+	case UpgradeNone, UpgradeSMTP, UpgradeIMAP, UpgradePOP3, UpgradeLDAP, UpgradePGSQL:
 		return v, nil
 	}
 	return "", fmt.Errorf("unknown STARTTLS protocol %q", raw)

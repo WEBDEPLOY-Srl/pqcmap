@@ -21,12 +21,11 @@ const (
 )
 
 func TestDerivedCoverageMatchesCurrentStaticLists(t *testing.T) {
-	wantProtocols := []SupportedProtocol{SupportedTLS, SupportedSSH, SupportedSMTPSTARTTLS, SupportedIMAPSTARTTLS, SupportedPOP3STARTTLS, SupportedLDAPSTARTTLS}
+	wantProtocols := []SupportedProtocol{SupportedTLS, SupportedSSH, SupportedSMTPSTARTTLS, SupportedIMAPSTARTTLS, SupportedPOP3STARTTLS, SupportedLDAPSTARTTLS, SupportedPGSQLTLS}
 	if got := SupportedProtocols(); !reflect.DeepEqual(got, wantProtocols) {
 		t.Fatalf("supported protocols = %v, want %v", got, wantProtocols)
 	}
 	wantGaps := []Coverage{
-		{ProtocolPostgreSQLTLS, []int{5432}, TransportTCP, CoverageNoTool},
 		{ProtocolMySQLTLS, []int{3306}, TransportTCP, CoverageNoTool},
 		{ProtocolIPsecIKE, []int{500, 4500}, TransportUDP, CoverageNoTool},
 		{ProtocolOpenVPN, []int{1194}, TransportTCPUDP, CoverageNoTool},

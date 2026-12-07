@@ -7,10 +7,10 @@ Each check guide documents what is checked, the probe or parse method, why the r
 | ssh.kex | SSH key exchange algorithms | ssh, sshd-config | 1, 2, 6 | Grades SSH key exchange algorithms advertised in KEXINIT. | [Guide](ssh.kex.md) |
 | ssh.hostkeys | SSH host key algorithms | ssh, sshd-config | 3, 4 | Grades host-key algorithm names advertised in KEXINIT. | [Guide](ssh.hostkeys.md) |
 | ssh.version | SSH server version banner | ssh | 5 | Uses the SSH implementation banner as an informational upgrade hint. | [Guide](ssh.version.md) |
-| tls.certificate | TLS certificate keys | tls, smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls, x509-file, jwks-file | 3, 4 | Grades the remote leaf public key, signature algorithm, and recorded chain keys. | [Guide](tls.certificate.md) |
-| tls.groups | TLS key exchange groups | tls, smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls | 1, 2, 6 | Grades the selected group and single-group acceptance. | [Guide](tls.groups.md) |
-| tls.versions | TLS protocol versions | tls, smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls | 2, 5 | Checks TLS 1.3 baseline and TLS 1.2 acceptance. | [Guide](tls.versions.md) |
-| starttls.offered | STARTTLS availability | smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls | 2 | Checks advertised SMTP, IMAP STARTTLS, POP3 STLS or LDAP StartTLS support. | [Guide](starttls.offered.md) |
+| tls.certificate | TLS certificate keys | tls, smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls, pgsql-tls, x509-file, jwks-file | 3, 4 | Grades the remote leaf public key, signature algorithm, and recorded chain keys. | [Guide](tls.certificate.md) |
+| tls.groups | TLS key exchange groups | tls, smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls, pgsql-tls | 1, 2, 6 | Grades the selected group and single-group acceptance. | [Guide](tls.groups.md) |
+| tls.versions | TLS protocol versions | tls, smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls, pgsql-tls | 2, 5 | Checks TLS 1.3 baseline and TLS 1.2 acceptance. | [Guide](tls.versions.md) |
+| starttls.offered | STARTTLS availability | smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls, pgsql-tls | 2 | Checks advertised SMTP, IMAP STARTTLS, POP3 STLS, LDAP StartTLS or PostgreSQL SSLRequest support. | [Guide](starttls.offered.md) |
 | sshd.config | OpenSSH server configuration evidence | sshd-config | 1, 2, 6 | Records how the offered SSH algorithm lists were derived from the server configuration. | [Guide](sshd.config.md) |
 | wireguard.psk | WireGuard preshared keys | wireguard-config | 2, 6 | Checks that every WireGuard peer has a preshared key. | [Guide](wireguard.psk.md) |
 | caddy.tls | Caddy TLS configuration | caddyfile | 1, 2, 3, 5 | Grades Caddy's curves, minimum TLS version and certificate key type per site. | [Guide](caddy.tls.md) |

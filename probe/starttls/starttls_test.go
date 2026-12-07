@@ -24,6 +24,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/ldap"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/pgwire"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/pop3"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
 )
@@ -88,6 +89,120 @@ func TestPOP3STLSHandsSameConnectionToTLS(t *testing.T) {
 	case serverErr := <-serverErrors:
 		t.Fatalf("fake POP3 server: %v", serverErr)
 	default:
+	}
+}
+
+func TestPGSQLSSLSameSocketHandoffAndNoStartupMessage(t *testing.T) {
+	listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	requests := make(chan []byte, 10)
+	serverErrors := make(chan error, 10)
+	config := &tls.Config{Certificates: []tls.Certificate{startTLSCertificate(t)}}
+	go func() {
+		for session := range 10 {
+			connection, acceptErr := listener.Accept()
+			if acceptErr != nil {
+				serverErrors <- acceptErr
+				return
+			}
+			go func(session int, connection net.Conn) {
+				defer connection.Close()
+				_ = connection.SetDeadline(time.Now().Add(4 * time.Second))
+				request := make([]byte, len(pgwire.SSLRequestWire))
+				if _, readErr := io.ReadFull(connection, request); readErr != nil {
+					serverErrors <- readErr
+					return
+				}
+				requests <- request
+				if _, writeErr := connection.Write([]byte(string(pgwire.SSLResponseAccepted))); writeErr != nil {
+					serverErrors <- writeErr
+					return
+				}
+				tlsConnection := tls.Server(connection, config)
+				if handshakeErr := tlsConnection.Handshake(); handshakeErr != nil {
+					if session == 0 {
+						serverErrors <- handshakeErr
+					}
+					return
+				}
+				var appData [1]byte
+				n, readErr := tlsConnection.Read(appData[:])
+				if n != 0 || readErr == nil {
+					serverErrors <- errors.New("client sent a PostgreSQL StartupMessage or application data")
+				}
+			}(session, connection)
+		}
+	}()
+	dial := func(ctx context.Context) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, string(catalog.NetworkTCP), listener.Addr().String())
+	}
+	got := scanWithDial(context.Background(), Options{Address: "unused", SNI: "database.invalid", Timeout: 3 * time.Second, Dial: dial}, catalog.UpgradePGSQL, dial)
+	if got.Outcome != OfferYes || got.PGSQLResponse != pgwire.SSLResponseAccepted || got.TLS == nil || got.TLS.Baseline.Result != tlsprobe.Accepted {
+		t.Fatalf("PostgreSQL scan = %+v; TLS = %+v", got, got.TLS)
+	}
+	for range 10 {
+		if request := <-requests; string(request) != pgwire.SSLRequestWire {
+			t.Fatalf("SSLRequest = % x, want % x", request, []byte(pgwire.SSLRequestWire))
+		}
+	}
+	select {
+	case serverErr := <-serverErrors:
+		t.Fatalf("fake PostgreSQL server: %v", serverErr)
+	default:
+	}
+}
+
+func TestPGSQLRefusalAndMalformedResponseSendNoStartupMessage(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		response byte
+		outcome  OfferOutcome
+		code     codes.ErrorCode
+	}{
+		{name: "refused", response: byte(pgwire.SSLResponseRefused[0]), outcome: OfferNo},
+		{name: "malformed", response: 'X', outcome: OfferInconclusive, code: codes.CodeProtocol},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer listener.Close()
+			request := make(chan []byte, 1)
+			serverRead := make(chan error, 1)
+			go func() {
+				connection, acceptErr := listener.Accept()
+				if acceptErr != nil {
+					serverRead <- acceptErr
+					return
+				}
+				defer connection.Close()
+				_ = connection.SetDeadline(time.Now().Add(2 * time.Second))
+				wire := make([]byte, len(pgwire.SSLRequestWire))
+				_, _ = io.ReadFull(connection, wire)
+				request <- wire
+				_, _ = connection.Write([]byte{test.response})
+				var extra [1]byte
+				_, readErr := connection.Read(extra[:])
+				serverRead <- readErr
+			}()
+			dial := func(ctx context.Context) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, string(catalog.NetworkTCP), listener.Addr().String())
+			}
+			got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: 2 * time.Second, Dial: dial}, catalog.UpgradePGSQL, dial)
+			if got.Outcome != test.outcome || got.ErrorCode != test.code {
+				t.Fatalf("PostgreSQL result = %+v", got)
+			}
+			if wire := <-request; string(wire) != pgwire.SSLRequestWire {
+				t.Fatalf("SSLRequest = % x", wire)
+			}
+			if err := <-serverRead; !errors.Is(err, io.EOF) {
+				t.Fatalf("fake server read after response = %v; want close without StartupMessage", err)
+			}
+		})
 	}
 }
 

@@ -221,14 +221,6 @@
     ],
     "protocolsNotSupported": [
       {
-        "protocol": "postgresql-tls",
-        "ports": [
-          5432
-        ],
-        "transport": "tcp",
-        "reason": "no_tool"
-      },
-      {
         "protocol": "mysql-tls",
         "ports": [
           3306

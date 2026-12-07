@@ -48,3 +48,10 @@ func TestDetectionRootsAreAbsolute(t *testing.T) {
 		}
 	}
 }
+
+func TestPostgreSQLSSLRequestPortHintMapsToTool(t *testing.T) {
+	tool, ok := catalog.NetworkToolForPortHint(catalog.Default.Tools, 5432, catalog.NetworkTCP)
+	if !ok || tool.ID != catalog.ToolPGSQLTLS || tool.Detection.Prelude != catalog.PreludePGSQLSSLRequest {
+		t.Fatalf("PostgreSQL port tool = %+v, %v", tool, ok)
+	}
+}

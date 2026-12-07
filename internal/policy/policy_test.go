@@ -691,7 +691,7 @@ func isPlainStringField(expr ast.Expr) bool {
 }
 
 func publicDomainAllowed(domain string) bool {
-	for _, allowed := range []string{"example.org", "example.com", "example.net", "invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "apache.org", "cyclonedx.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org", "openldap.org", "man7.org"} {
+	for _, allowed := range []string{"example.org", "example.com", "example.net", "invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "apache.org", "cyclonedx.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org", "openldap.org", "man7.org", "postgresql.org"} {
 		if domain == allowed || strings.HasSuffix(domain, "."+allowed) {
 			return true
 		}

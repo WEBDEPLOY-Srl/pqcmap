@@ -1,5 +1,5 @@
 # tls.certificate: TLS certificate keys
-Tool: tls, imap-starttls, jwks-file, ldap-starttls, pop3-starttls, smtp-starttls, x509-file | Advisory actions: 3, 4
+Tool: tls, imap-starttls, jwks-file, ldap-starttls, pgsql-tls, pop3-starttls, smtp-starttls, x509-file | Advisory actions: 3, 4
 
 ## What it checks
 
@@ -12,6 +12,8 @@ It reads the peer certificates from the baseline TLS handshake already made for 
 For `pop3-starttls`, the baseline certificate is read only after the server advertises `STLS` in `CAPA` and accepts `STLS` with `+OK`.
 
 For `ldap-starttls`, the baseline certificate is read only after a successful LDAP StartTLS ExtendedResponse; the probe does not bind.
+
+For `pgsql-tls`, the baseline certificate is read only after the server accepts the SSLRequest with `S`; no PostgreSQL startup message follows the TLS inspection.
 
 The `x509-file` and `jwks-file` local audits apply the same grades to keys at rest: the leaf and chain of a PEM or DER certificate file, the algorithm identifier of a private key file when no certificate exists (effective uid 0 only), or each key of a JSON Web Key Set. They open no connection; their findings carry `observed.source` (`certificate-file`, `private-key-file` or `jwks`) and, for JWKS, `observed.kid`. What they read and never show is in [audits.md](../audits.md).
 
@@ -78,6 +80,16 @@ olcTLSCertificateFile: /etc/ldap/tls/fullchain.pem
 olcTLSCertificateKeyFile: /etc/ldap/tls/privkey.pem
 ```
 
+### PostgreSQL server
+
+Configure the certificate and matching private key in `postgresql.conf`:
+
+```text
+ssl = on
+ssl_cert_file = 'server.crt'
+ssl_key_file = 'server.key'
+```
+
 ### Stalwart
 
 Install a certificate object with a chain and matching unencrypted private key; this JSON fragment shows file-backed fields:
@@ -103,6 +115,7 @@ ssl_server_key_file = /etc/ssl/private/dovecot.pem
 ### tls.certificate.key_mldsa_87
 Catalog: tls pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 Catalog: ldap-starttls pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
+Catalog: pgsql-tls pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 Catalog: pop3-starttls pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 Catalog: imap-starttls pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 Catalog: jwks-file pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
@@ -114,9 +127,11 @@ The leaf key is ML-DSA-87. Pragmatic: pass (cnsa-2.0); CNSA: pass (cnsa-2.0). Ac
 ### tls.certificate.key_mldsa_44_or_65
 Catalog: tls pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
 Catalog: ldap-starttls pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
+Catalog: pgsql-tls pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
 Catalog: pop3-starttls pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
 Catalog note: tls/cnsa: CNSA 2.0 requires ML-DSA-87
 Catalog note: ldap-starttls/cnsa: CNSA 2.0 requires ML-DSA-87
+Catalog note: pgsql-tls/cnsa: CNSA 2.0 requires ML-DSA-87
 Catalog note: pop3-starttls/cnsa: CNSA 2.0 requires ML-DSA-87
 Catalog: imap-starttls pragmatic=pass@valsorda; cnsa=warn@cnsa-2.0
 Catalog note: imap-starttls/cnsa: CNSA 2.0 requires ML-DSA-87
@@ -132,9 +147,11 @@ The leaf key is ML-DSA-44 or ML-DSA-65. Pragmatic: pass (valsorda); CNSA: warn (
 ### tls.certificate.key_rsa_3072_or_more
 Catalog: tls pragmatic=pass@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog: ldap-starttls pragmatic=pass@cnsa-1.0; cnsa=warn@cnsa-1.0
+Catalog: pgsql-tls pragmatic=pass@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog: pop3-starttls pragmatic=pass@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog note: tls/cnsa: CNSA 1.0 permits RSA at 3072 bits; CNSA 2.0 specifies ML-DSA-87
 Catalog note: ldap-starttls/cnsa: CNSA 1.0 permits RSA at 3072 bits; CNSA 2.0 specifies ML-DSA-87
+Catalog note: pgsql-tls/cnsa: CNSA 1.0 permits RSA at 3072 bits; CNSA 2.0 specifies ML-DSA-87
 Catalog note: pop3-starttls/cnsa: CNSA 1.0 permits RSA at 3072 bits; CNSA 2.0 specifies ML-DSA-87
 Catalog: imap-starttls pragmatic=pass@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog note: imap-starttls/cnsa: CNSA 1.0 permits RSA at 3072 bits; CNSA 2.0 specifies ML-DSA-87
@@ -150,9 +167,11 @@ The leaf uses RSA with at least 3072 bits. Pragmatic: pass (cnsa-1.0); CNSA: war
 ### tls.certificate.key_p384
 Catalog: tls pragmatic=pass@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog: ldap-starttls pragmatic=pass@cnsa-1.0; cnsa=warn@cnsa-1.0
+Catalog: pgsql-tls pragmatic=pass@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog: pop3-starttls pragmatic=pass@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog note: tls/cnsa: CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-DSA-87
 Catalog note: ldap-starttls/cnsa: CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-DSA-87
+Catalog note: pgsql-tls/cnsa: CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-DSA-87
 Catalog note: pop3-starttls/cnsa: CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-DSA-87
 Catalog: imap-starttls pragmatic=pass@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog note: imap-starttls/cnsa: CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-DSA-87
@@ -168,9 +187,11 @@ The leaf uses ECDSA P-384. Pragmatic: pass (cnsa-1.0); CNSA: warn (cnsa-1.0). Ac
 ### tls.certificate.key_p521
 Catalog: tls pragmatic=pass@advisory-1; cnsa=warn@advisory-1
 Catalog: ldap-starttls pragmatic=pass@advisory-1; cnsa=warn@advisory-1
+Catalog: pgsql-tls pragmatic=pass@advisory-1; cnsa=warn@advisory-1
 Catalog: pop3-starttls pragmatic=pass@advisory-1; cnsa=warn@advisory-1
 Catalog note: tls/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
 Catalog note: ldap-starttls/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
+Catalog note: pgsql-tls/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
 Catalog note: pop3-starttls/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
 Catalog: imap-starttls pragmatic=pass@advisory-1; cnsa=warn@advisory-1
 Catalog note: imap-starttls/cnsa: PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only
@@ -186,9 +207,11 @@ The leaf uses ECDSA P-521. Pragmatic: pass (advisory-1); CNSA: warn (advisory-1)
 ### tls.certificate.key_p256
 Catalog: tls pragmatic=warn@advisory-1; cnsa=fail@advisory-1
 Catalog: ldap-starttls pragmatic=warn@advisory-1; cnsa=fail@advisory-1
+Catalog: pgsql-tls pragmatic=warn@advisory-1; cnsa=fail@advisory-1
 Catalog: pop3-starttls pragmatic=warn@advisory-1; cnsa=fail@advisory-1
 Catalog note: tls/cnsa: PP-26-4956 action 1 flags curves other than P-384/P-521, including P-256
 Catalog note: ldap-starttls/cnsa: PP-26-4956 action 1 flags curves other than P-384/P-521, including P-256
+Catalog note: pgsql-tls/cnsa: PP-26-4956 action 1 flags curves other than P-384/P-521, including P-256
 Catalog note: pop3-starttls/cnsa: PP-26-4956 action 1 flags curves other than P-384/P-521, including P-256
 Catalog: imap-starttls pragmatic=warn@advisory-1; cnsa=fail@advisory-1
 Catalog note: imap-starttls/cnsa: PP-26-4956 action 1 flags curves other than P-384/P-521, including P-256
@@ -204,6 +227,7 @@ The leaf uses ECDSA P-256. Pragmatic: warn (advisory-1); CNSA: fail (advisory-1)
 ### tls.certificate.key_other_ecdsa
 Catalog: tls pragmatic=fail@advisory-1; cnsa=fail@advisory-1
 Catalog: ldap-starttls pragmatic=fail@advisory-1; cnsa=fail@advisory-1
+Catalog: pgsql-tls pragmatic=fail@advisory-1; cnsa=fail@advisory-1
 Catalog: pop3-starttls pragmatic=fail@advisory-1; cnsa=fail@advisory-1
 Catalog: imap-starttls pragmatic=fail@advisory-1; cnsa=fail@advisory-1
 Catalog: jwks-file pragmatic=fail@advisory-1; cnsa=fail@advisory-1
@@ -215,9 +239,11 @@ The leaf uses ECDSA on a curve other than P-256, P-384, or P-521. Pragmatic: fai
 ### tls.certificate.key_ed25519
 Catalog: tls pragmatic=warn@advisory-1; cnsa=fail@advisory-1
 Catalog: ldap-starttls pragmatic=warn@advisory-1; cnsa=fail@advisory-1
+Catalog: pgsql-tls pragmatic=warn@advisory-1; cnsa=fail@advisory-1
 Catalog: pop3-starttls pragmatic=warn@advisory-1; cnsa=fail@advisory-1
 Catalog note: tls/cnsa: PP-26-4956 action 1 flags EdDSA, including Ed25519
 Catalog note: ldap-starttls/cnsa: PP-26-4956 action 1 flags EdDSA, including Ed25519
+Catalog note: pgsql-tls/cnsa: PP-26-4956 action 1 flags EdDSA, including Ed25519
 Catalog note: pop3-starttls/cnsa: PP-26-4956 action 1 flags EdDSA, including Ed25519
 Catalog: imap-starttls pragmatic=warn@advisory-1; cnsa=fail@advisory-1
 Catalog note: imap-starttls/cnsa: PP-26-4956 action 1 flags EdDSA, including Ed25519
@@ -233,9 +259,11 @@ The leaf uses Ed25519. Pragmatic: warn (advisory-1); CNSA: fail (advisory-1). Ac
 ### tls.certificate.key_rsa_2048_to_3071
 Catalog: tls pragmatic=warn@advisory-3; cnsa=fail@cnsa-1.0
 Catalog: ldap-starttls pragmatic=warn@advisory-3; cnsa=fail@cnsa-1.0
+Catalog: pgsql-tls pragmatic=warn@advisory-3; cnsa=fail@cnsa-1.0
 Catalog: pop3-starttls pragmatic=warn@advisory-3; cnsa=fail@cnsa-1.0
 Catalog note: tls/cnsa: CNSA 1.0 specifies a 3072-bit RSA minimum; this key is smaller
 Catalog note: ldap-starttls/cnsa: CNSA 1.0 specifies a 3072-bit RSA minimum; this key is smaller
+Catalog note: pgsql-tls/cnsa: CNSA 1.0 specifies a 3072-bit RSA minimum; this key is smaller
 Catalog note: pop3-starttls/cnsa: CNSA 1.0 specifies a 3072-bit RSA minimum; this key is smaller
 Catalog: imap-starttls pragmatic=warn@advisory-3; cnsa=fail@cnsa-1.0
 Catalog note: imap-starttls/cnsa: CNSA 1.0 specifies a 3072-bit RSA minimum; this key is smaller
@@ -251,6 +279,7 @@ The leaf uses RSA from 2048 through 3071 bits. Pragmatic: warn (advisory-3); CNS
 ### tls.certificate.key_rsa_below_2048
 Catalog: tls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: ldap-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
+Catalog: pgsql-tls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: pop3-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: imap-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: jwks-file pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
@@ -262,6 +291,7 @@ The leaf uses RSA below 2048 bits. Pragmatic: fail (local-policy); CNSA: fail (c
 ### tls.certificate.key_dsa
 Catalog: tls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: ldap-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
+Catalog: pgsql-tls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: pop3-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: imap-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: jwks-file pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
@@ -273,6 +303,7 @@ The leaf uses DSA. Pragmatic: fail (local-policy); CNSA: fail (cnsa-1.0). Action
 ### tls.certificate.signature_sha1
 Catalog: tls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: ldap-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
+Catalog: pgsql-tls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: pop3-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: imap-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: jwks-file pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
@@ -284,6 +315,7 @@ The leaf certificate signature uses SHA-1. Pragmatic: fail (local-policy); CNSA:
 ### tls.certificate.signature_md5
 Catalog: tls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: ldap-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
+Catalog: pgsql-tls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: pop3-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: imap-starttls pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: jwks-file pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
@@ -295,6 +327,7 @@ The leaf certificate signature uses MD5. Pragmatic: fail (local-policy); CNSA: f
 ### tls.certificate.chain_below_leaf
 Catalog: tls pragmatic=info@none; cnsa=info@none
 Catalog: ldap-starttls pragmatic=info@none; cnsa=info@none
+Catalog: pgsql-tls pragmatic=info@none; cnsa=info@none
 Catalog: pop3-starttls pragmatic=info@none; cnsa=info@none
 Catalog: imap-starttls pragmatic=info@none; cnsa=info@none
 Catalog: jwks-file pragmatic=info@none; cnsa=info@none
@@ -305,4 +338,4 @@ At least one recorded chain key ranks below the leaf key under the local compari
 
 ## References
 
-[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [OpenLDAP 2.6 Administrator's Guide](https://www.openldap.org/doc/admin26/guide.html); [slapd-config(5)](https://man7.org/linux/man-pages/man5/slapd-config.5.html); [RFC 8603 CNSA Suite certificate profile](https://www.rfc-editor.org/rfc/rfc8603); [RFC 2595](https://www.rfc-editor.org/rfc/rfc2595); [RFC 4511](https://www.rfc-editor.org/rfc/rfc4511); [RFC 4513](https://www.rfc-editor.org/rfc/rfc4513); [Caddy TLS directive source](https://github.com/caddyserver/website/blob/master/src/docs/markdown/caddyfile/directives/tls.md); [nginx SSL module source](https://github.com/nginx/nginx/blob/master/src/http/modules/ngx_http_ssl_module.c); [HAProxy configuration manual](https://github.com/haproxy/haproxy/blob/master/doc/configuration.txt); [Postfix TLS documentation source](https://github.com/vdukhovni/postfix/tree/master/README_FILES); [Dovecot source](https://github.com/dovecot/core/tree/main/doc); [Stalwart certificate documentation source](https://www.stalwartlabs/website/tree/main/src/content/docs).
+[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [OpenLDAP 2.6 Administrator's Guide](https://www.openldap.org/doc/admin26/guide.html); [slapd-config(5)](https://man7.org/linux/man-pages/man5/slapd-config.5.html); [PostgreSQL SSL settings](https://www.postgresql.org/docs/current/runtime-config-connection.html); [RFC 8603 CNSA Suite certificate profile](https://www.rfc-editor.org/rfc/rfc8603); [RFC 2595](https://www.rfc-editor.org/rfc/rfc2595); [RFC 4511](https://www.rfc-editor.org/rfc/rfc4511); [RFC 4513](https://www.rfc-editor.org/rfc/rfc4513); [Caddy TLS directive source](https://github.com/caddyserver/website/blob/master/src/docs/markdown/caddyfile/directives/tls.md); [nginx SSL module source](https://github.com/nginx/nginx/blob/master/src/http/modules/ngx_http_ssl_module.c); [HAProxy configuration manual](https://github.com/haproxy/haproxy/blob/master/doc/configuration.txt); [Postfix TLS documentation source](https://github.com/vdukhovni/postfix/tree/master/README_FILES); [Dovecot source](https://github.com/dovecot/core/tree/main/doc); [Stalwart certificate documentation source](https://www.stalwartlabs/website/tree/main/src/content/docs).

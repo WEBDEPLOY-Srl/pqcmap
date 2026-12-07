@@ -17,28 +17,29 @@ var requiredCheckSections = []string{"What it checks", "How it checks it", "Why 
 type serverSoftware string
 
 const (
-	serverCaddy     serverSoftware = "Caddy"
-	serverNginx     serverSoftware = "nginx"
-	serverHAProxy   serverSoftware = "HAProxy"
-	serverPostfix   serverSoftware = "Postfix"
-	serverDovecot   serverSoftware = "Dovecot"
-	serverStalwart  serverSoftware = "Stalwart"
-	serverOpenSSH   serverSoftware = "OpenSSH"
-	serverGo        serverSoftware = "Go servers"
-	serverPOP3      serverSoftware = "POP3 server"
-	serverLDAP      serverSoftware = "LDAP server"
-	serverWireGuard serverSoftware = "WireGuard"
-	serverGnuPG     serverSoftware = "GnuPG"
+	serverCaddy      serverSoftware = "Caddy"
+	serverNginx      serverSoftware = "nginx"
+	serverHAProxy    serverSoftware = "HAProxy"
+	serverPostfix    serverSoftware = "Postfix"
+	serverDovecot    serverSoftware = "Dovecot"
+	serverStalwart   serverSoftware = "Stalwart"
+	serverOpenSSH    serverSoftware = "OpenSSH"
+	serverGo         serverSoftware = "Go servers"
+	serverPOP3       serverSoftware = "POP3 server"
+	serverLDAP       serverSoftware = "LDAP server"
+	serverPostgreSQL serverSoftware = "PostgreSQL server"
+	serverWireGuard  serverSoftware = "WireGuard"
+	serverGnuPG      serverSoftware = "GnuPG"
 )
 
 var requiredSoftwareSections = map[catalog.CheckID][]string{
 	catalog.CheckSSHKEX:          {string(serverOpenSSH)},
 	catalog.CheckSSHHostkeys:     {string(serverOpenSSH)},
 	catalog.CheckSSHVersion:      {string(serverOpenSSH)},
-	catalog.CheckTLSCertificate:  {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP)},
-	catalog.CheckTLSGroups:       {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverStalwart), string(serverPostfix), string(serverDovecot), string(serverGo), string(serverPOP3), string(serverLDAP)},
-	catalog.CheckTLSVersions:     {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP)},
-	catalog.CheckSTARTTLSOffered: {string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP)},
+	catalog.CheckTLSCertificate:  {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL)},
+	catalog.CheckTLSGroups:       {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverStalwart), string(serverPostfix), string(serverDovecot), string(serverGo), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL)},
+	catalog.CheckTLSVersions:     {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL)},
+	catalog.CheckSTARTTLSOffered: {string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL)},
 	catalog.CheckSSHDConfig:      {string(serverOpenSSH)},
 	catalog.CheckWireGuardPSK:    {string(serverWireGuard)},
 	catalog.CheckCaddyTLS:        {string(serverCaddy)},
