@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -35,16 +36,27 @@ type scanOptions struct {
 type scanner func(ctx context.Context, t targetArg, o scanOptions) report.Target
 type scannerEntry struct {
 	defaultPort int
+	addressKind addressKind
 	fn          scanner
 }
 
 var scanners = map[catalog.Scheme]scannerEntry{}
 
 func registerScanner(scheme catalog.Scheme, defaultPort int, fn scanner) {
+	registerScannerEntry(scheme, scannerEntry{defaultPort: defaultPort, addressKind: addressHostPort, fn: fn})
+}
+
+func registerScannerEntry(scheme catalog.Scheme, entry scannerEntry) {
 	if _, exists := scanners[scheme]; exists {
 		panic("duplicate scanner scheme: " + scheme)
 	}
-	scanners[scheme] = scannerEntry{defaultPort: defaultPort, fn: fn}
+	if entry.addressKind == "" {
+		entry.addressKind = addressHostPort
+	}
+	if _, err := parseAddressKind(string(entry.addressKind)); err != nil {
+		panic(err)
+	}
+	scanners[scheme] = entry
 }
 func init() {
 	registerScanner(catalog.SchemeTLS, 443, func(ctx context.Context, t targetArg, o scanOptions) report.Target { return scanKnownTarget(ctx, t, o) })
@@ -146,19 +158,29 @@ func isCaddyAdminAddress(address string) bool {
 }
 
 func parseTarget(raw, sni string) (targetArg, error) {
+	return parseTargetWithScanners(raw, sni, scanners)
+}
+
+func parseTargetWithScanners(raw, sni string, registry map[catalog.Scheme]scannerEntry) (targetArg, error) {
 	u, e := url.Parse(raw)
 	if e != nil || u.Host == "" || u.User != nil || u.Path != "" {
 		return targetArg{}, fmt.Errorf("invalid target %q; expected %s://host[:port], %s://host[:port], %s://host[:port], or %s://host[:port]", raw, catalog.SchemeTLS, catalog.SchemeSSH, catalog.SchemeSMTP, catalog.SchemeIMAP)
 	}
-	scheme, err := ParseTargetScheme(u.Scheme)
+	scheme, err := parseTargetScheme(u.Scheme, registry)
 	if err != nil {
 		return targetArg{}, err
 	}
 	if scheme == catalog.SchemeSSH && sni != "" {
 		return targetArg{}, fmt.Errorf("sni is not supported for %s targets", catalog.SchemeSSH)
 	}
-	entry := scanners[scheme]
+	entry := registry[scheme]
 	host := u.Hostname()
+	if host == "" {
+		return targetArg{}, fmt.Errorf("invalid target %q; host is required", raw)
+	}
+	if entry.addressKind == addressNameOnly {
+		return parseNameOnlyTarget(raw, sni, u, scheme, host)
+	}
 	port := u.Port()
 	if port == "" {
 		port = strconv.Itoa(entry.defaultPort)
@@ -178,6 +200,45 @@ func parseTarget(raw, sni string) (targetArg, error) {
 	}
 	name := sn
 	return targetArg{raw: fmt.Sprintf("%s://%s", scheme, net.JoinHostPort(host, port)), scheme: scheme, name: name, address: addr, sni: sn}, nil
+}
+
+func parseNameOnlyTarget(raw, sni string, u *url.URL, scheme catalog.Scheme, host string) (targetArg, error) {
+	if sni != "" {
+		return targetArg{}, fmt.Errorf("name-only targets do not support --sni")
+	}
+	if u.Port() != "" || strings.HasSuffix(u.Host, ":") {
+		return targetArg{}, fmt.Errorf("invalid target %q; name-only targets do not accept a port", raw)
+	}
+	if u.RawQuery != "" || u.ForceQuery {
+		return targetArg{}, fmt.Errorf("invalid target %q; name-only targets do not accept a query", raw)
+	}
+	if u.Fragment != "" || u.RawFragment != "" || strings.Contains(raw, "#") {
+		return targetArg{}, fmt.Errorf("invalid target %q; name-only targets do not accept a fragment", raw)
+	}
+	for i := 0; i < len(host); i++ {
+		if host[i] > 127 {
+			return targetArg{}, fmt.Errorf("invalid target %q; use punycode for non-ASCII DNS names", raw)
+		}
+	}
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	if _, err := netip.ParseAddr(host); err == nil {
+		return targetArg{}, fmt.Errorf("invalid target %q; expected a DNS name, not an IP literal", raw)
+	}
+	if len(host) == 0 || len(host) > 253 {
+		return targetArg{}, fmt.Errorf("invalid target %q; DNS name must contain 1..253 bytes", raw)
+	}
+	for _, label := range strings.Split(host, ".") {
+		if len(label) == 0 || len(label) > 63 {
+			return targetArg{}, fmt.Errorf("invalid target %q; invalid DNS name: labels must contain 1..63 characters", raw)
+		}
+		for i := 0; i < len(label); i++ {
+			c := label[i]
+			if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '_' && c != '-' {
+				return targetArg{}, fmt.Errorf("invalid target %q; invalid DNS name: labels may contain only a-z, 0-9, underscore, or hyphen", raw)
+			}
+		}
+	}
+	return targetArg{raw: fmt.Sprintf("%s://%s", scheme, host), scheme: scheme, name: host, address: host}, nil
 }
 func safeTargetScan(target targetArg, scan func() report.Target) (result report.Target) {
 	defer func() {

@@ -8,6 +8,10 @@ All notable changes to this project are documented here.
 
 - Derive supported protocols and open coverage gaps from registered tool metadata.
 
+### Fixed
+
+- Validate name-only targets and reject host-port targets with an empty host.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added

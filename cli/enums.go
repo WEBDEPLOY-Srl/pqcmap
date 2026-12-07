@@ -12,6 +12,30 @@ import (
 type CommandName string
 type FlagName string
 type ProgramName string
+type addressKind string
+
+const (
+	addressHostPort addressKind = "hostPort"
+	addressNameOnly addressKind = "nameOnly"
+)
+
+func parseAddressKind(raw string) (addressKind, error) {
+	value := addressKind(raw)
+	switch value {
+	case addressHostPort, addressNameOnly:
+		return value, nil
+	default:
+		return "", fmt.Errorf("unknown address kind %q", raw)
+	}
+}
+
+func (kind *addressKind) UnmarshalText(data []byte) error {
+	parsed, err := parseAddressKind(string(data))
+	if err == nil {
+		*kind = parsed
+	}
+	return err
+}
 
 const ProgramPQCMap ProgramName = "pqcmap"
 
@@ -117,15 +141,19 @@ func ParseOutputFormat(raw string) (OutputFormat, error) {
 	return report.ParseFormat(raw)
 }
 func ParseTargetScheme(raw string) (catalog.Scheme, error) {
+	return parseTargetScheme(raw, scanners)
+}
+
+func parseTargetScheme(raw string, registry map[catalog.Scheme]scannerEntry) (catalog.Scheme, error) {
 	scheme, err := catalog.ParseScheme(raw)
 	if err == nil {
-		if _, ok := scanners[scheme]; ok {
+		if _, ok := registry[scheme]; ok {
 			return scheme, nil
 		}
 		return "", fmt.Errorf("unknown target scheme %q", raw)
 	}
 	candidate := catalog.Scheme(raw)
-	if _, ok := scanners[candidate]; ok {
+	if _, ok := registry[candidate]; ok {
 		return candidate, nil
 	}
 	return "", fmt.Errorf("unknown target scheme %q", raw)
