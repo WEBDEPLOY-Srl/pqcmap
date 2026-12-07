@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("openssl_conf = init\n[init]\nssl_conf = ssl\n[ssl]\nsystem_default = system_default\n[system_default]\nMinProtocol = TLSv1.3\nGroups = X25519MLKEM768\n")

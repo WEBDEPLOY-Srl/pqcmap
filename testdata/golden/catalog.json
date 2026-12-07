@@ -4041,13 +4041,16 @@
         "starttls": "",
         "configFiles": [
           "/etc/ssl/openssl.cnf",
-          "/etc/crypto-policies/back-ends/opensslcnf.config"
+          "/etc/crypto-policies/back-ends/opensslcnf.config",
+          "/etc/pki/tls/openssl.cnf"
         ],
         "rootOnly": null,
         "roots": [
           "/etc/ssl",
           "/etc/crypto-policies",
-          "/usr/lib/ssl"
+          "/usr/lib/ssl",
+          "/usr/share/crypto-policies",
+          "/etc/pki/tls"
         ],
         "packages": [
           "openssl"

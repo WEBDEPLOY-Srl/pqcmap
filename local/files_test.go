@@ -283,7 +283,7 @@ func TestRound9TLSConfigDefaultEntriesUseMainFiles(t *testing.T) {
 		{catalog.ToolNginxConfig, []string{"/etc/nginx/nginx.conf"}},
 		{catalog.ToolApacheConfig, []string{"/etc/apache2/apache2.conf", "/etc/httpd/conf/httpd.conf"}},
 		{catalog.ToolHAProxyConfig, []string{"/etc/haproxy/haproxy.cfg"}},
-		{catalog.ToolOpenSSLCNF, []string{"/etc/ssl/openssl.cnf", catalog.ConfigRootOpenSSLBackend()}},
+		{catalog.ToolOpenSSLCNF, []string{"/etc/ssl/openssl.cnf", catalog.ConfigRootOpenSSLBackend(), "/etc/pki/tls/openssl.cnf"}},
 	}
 	for _, tc := range cases {
 		entries, unchecked := DefaultEntries(tc.tool, Options{})

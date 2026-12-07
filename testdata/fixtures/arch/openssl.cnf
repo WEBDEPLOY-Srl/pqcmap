@@ -1,9 +1,12 @@
-# Hand-written OpenSSL configuration shape; no credentials.
+# Hand-written OpenSSL 4.1.1 shape; no credentials.
 openssl_conf = openssl_init
 [openssl_init]
-ssl_conf = ssl_sect
-[ssl_sect]
-system_default = system_default_sect
-[system_default_sect]
-MinProtocol = TLSv1.2
-Groups = X25519:P-256:P-384
+providers = provider_sect
+[provider_sect]
+default = default_sect
+[default_sect]
+activate = 1
+[CA_default]
+dir = ./demoCA
+certs = $dir/certs
+crl_dir = $dir/crl
