@@ -1,6 +1,6 @@
 # Local audits
 
-`pqcmap audit TOOL [PATH]` grades one local configuration, keyring or key file without any network connection. `pqcmap check` runs the same audits on the configuration files that discovery finds (see [discovery.md](discovery.md)). Six audits exist:
+`pqcmap audit TOOL [PATH]` grades one local configuration, keyring or key file without any network connection. `pqcmap check` runs the same audits on the configuration files that discovery finds (see [discovery.md](discovery.md)). Ten audits exist:
 
 | Tool | What it grades | Check guides |
 |---|---|---|
@@ -10,6 +10,10 @@
 | `gnupg-keyring` | the algorithms of the keys in the effective user's own GnuPG keyring | [gnupg.keys](checks/gnupg.keys.md) |
 | `x509-file` | the key of a certificate file at rest, or of a private key file when no certificate exists (euid 0 only) | [tls.certificate](checks/tls.certificate.md) |
 | `jwks-file` | the keys of a JSON Web Key Set | [tls.certificate](checks/tls.certificate.md) |
+| `nginx-config` | NGINX groups, minimum protocol, certificate references and DH parameters | [tlsconf.groups](checks/tlsconf.groups.md), [tlsconf.protocols](checks/tlsconf.protocols.md), [tlsconf.dhparam](checks/tlsconf.dhparam.md) |
+| `apache-config` | Apache mod_ssl groups, protocols, certificate references and DH parameters | same TLS configuration guides |
+| `haproxy-config` | HAProxy bind groups, minimum protocol, certificate references and DH parameters | same TLS configuration guides |
+| `openssl-cnf` | OpenSSL system_default groups and protocol floor | same TLS configuration guides |
 
 ```text
 pqcmap audit TOOL [PATH] [--format text|json] [--out FILE] [--profile pragmatic|cnsa]
@@ -83,7 +87,7 @@ Host key algorithms are the effective `HostKeyAlgorithms` restricted to the pres
 
 ## x509-file
 
-- **Inputs:** `PATH`, or at euid 0 the root-only globs `/etc/letsencrypt/live/*/cert.pem`, `/etc/ssl/private/*` and `/var/lib/caddy/.local/share/caddy/certificates/*/*/*.crt`. Approved roots: `/etc/letsencrypt`, `/etc/ssl`, `/etc/nginx`, `/etc/caddy`, `/var/lib/caddy`, `/etc/ssh`, `/etc/postfix`, `/etc/dovecot`. Valid in-root links such as `live/<name>/cert.pem -> ../../archive/<name>/cert1.pem` are followed.
+- **Inputs:** `PATH`, or at euid 0 the root-only globs `/etc/letsencrypt/live/*/cert.pem`, `/etc/ssl/private/*` and `/var/lib/caddy/.local/share/caddy/certificates/*/*/*.crt`. Approved roots: `/etc/letsencrypt`, `/etc/ssl`, `/etc/nginx`, `/etc/pki`, `/etc/apache2`, `/etc/httpd`, `/etc/haproxy`, `/etc/caddy`, `/var/lib/caddy`, `/etc/ssh`, `/etc/postfix`, `/etc/dovecot`. Valid in-root links such as `live/<name>/cert.pem -> ../../archive/<name>/cert1.pem` are followed.
 - **Tier:** certificates in every tier; private key files only at euid 0.
 - **Read:** PEM or DER certificates: the leaf's public key algorithm, signature algorithm, subject, issuer, expiry and SHA-256 fingerprint (of the certificate's DER, computed before the decoded block is cleared), and the key algorithms of further certificates in the file (the chain). At most 16 certificates are parsed; more are reported as `unchecked: truncated` and the findings carry `observed.chainIncomplete`. A file named like a private key (`*.key`, `privkey*`, or under a `private` directory) is replaced by its sibling certificate when one exists (`cert.pem` or `fullchain.pem` next to `privkey*`, the same stem with `.crt`, `.pem` or `.cer`, or `../certs/<stem>.pem` and `.crt` for `private/<stem>.key`); the key file is then never opened. Otherwise, and only at euid 0, the key's PEM label, ASN.1 algorithm identifier and, for RSA, the modulus length are decoded.
 - **Never read or shown:** private key fields other than the algorithm identifier and the RSA modulus length. The file is read into one buffer; the decoded key block is parsed through aliases (`asn1.RawValue`) without copying key fields, and the decoded block and the file buffer are cleared after use (see memory hygiene above). No key byte reaches a finding, log line or error. Encrypted and OpenSSH-format keys are `errors[] {code: unsupported}`. A non-root run reports a key file without a sibling certificate as `root_required`.
@@ -107,3 +111,47 @@ Host key algorithms are the effective `HostKeyAlgorithms` restricted to the pres
 ## Report shape
 
 Audit findings carry their evidence in `findings[].observed`; the keys are listed in each check guide. `observations.local` is absent (reserved) in report schema v1. `x509-file` fills `observations.tls` with the synthesized leaf (`leaf`, `chainKeyAlgorithms`) for certificate files. Errors use the stage `audit`.
+
+## TLS configuration audits
+
+The four parsers share `local/tlsconf.Observation` and the `tlsconf.*` check family. Defaults are recorded as assumed unless explicit configuration is found. NGINX defaults are version-sensitive: upstream documentation says 1.23.4 through 1.27.2 defaults include TLSv1 and TLSv1.1, while 1.27.3 and later default to TLSv1.2 and TLSv1.3; this audit does not infer an installed NGINX version. HAProxy 3.2.28 documents `ssl-min-ver` default TLSv1.2. Apache mod_ssl defaults vary with version and SSL library; this audit does not claim a specific implicit protocol floor. OpenSSL uses provider and system configuration; without an active linked `system_default` section, emit `default_assumed` with system-default scope. Group defaults are not expanded into guessed group values.
+
+These parsers grade only the plain subset of TLS statements. One enclosing pair of double quotes is accepted for path-valued tokens only when the path has no inner quote, backslash, `$` or `%{`; quoted protocol/group values, other escaped tokens, variables and non-SSL conditional branches are not evaluated. Affected grade dimensions are withheld and target verdict becomes `error`. Positive Apache `<IfModule mod_ssl.c>`, `<IfModule ssl_module>` and `<IfModule mod_ssl>` wrappers count as active SSL configuration.
+
+NGINX backslash-newline is not a continuation; a joined relevant keyword fails closed. Apache, HAProxy and OpenSSL trailing-backslash continuations are joined but treated as non-plain; relevant grade, activation, structure or include statements fail closed, while non-grading lines are ignored. Repeated OpenSSL section names or activation-chain keys and unsupported include-glob characters (`[`, `]`, `{`, `}`, `!`) fail closed. OpenSSL compact `.include=path` and `.include = path` forms are expanded under the same path and work limits. Apache include globs matching directories fail closed; NGINX continues to ignore directory-only matches. These unusual forms remain scope limits; the audit does not emulate their syntax.
+
+Default entry points are main files: `nginx.conf`, Apache `apache2.conf` or `httpd.conf`, HAProxy `haproxy.cfg`, and OpenSSL `openssl.cnf` plus the crypto-policies back-end. Drop-ins are read through main-file includes, not audited as separate targets. HAProxy `conf.d/*.cfg` is not a default standalone entry because startup `-f` arguments are not detected.
+
+All four use a shared per-tree budget: 1 MiB total input, 128 files, include depth 4, block depth 64, 64 KiB per line, 10,000 lines and 10,000 directives. NGINX also caps lexical statements at 10,000. NGINX and Apache are evaluated as block trees: a serving context inherits only from its enclosing blocks, sibling contexts stay isolated, and NGINX `http`, `stream` and `mail` chains stay separate. Includes are evaluated at their tree position. Partial parses withhold grades. Findings contain directive names and classifications only, never directive values or referenced certificate paths. Certificate references are queued through the CLI for the existing `x509-file` audit, deduplicated and capped at 64; references outside its roots are counted without reading them.
+
+
+### nginx-config
+
+- **Entry:** `/etc/nginx/nginx.conf`. Included files: `/etc/nginx/conf.d/*.conf`, `/etc/nginx/sites-enabled/*`. **Roots:** `/etc/nginx`, `/usr/share/nginx`, `/etc/letsencrypt`.
+- **Read:** `include`, `ssl_protocols`, `ssl_ecdh_curve`, `ssl_conf_command` (`Groups`, `Curves`, `MinProtocol`, `Protocol`), `ssl_certificate`, `ssl_dhparam`; main, `http`, `stream`, `mail` and `server` scopes. TLS serving contexts require their own `listen ... ssl` or `quic`, or inherited legacy `ssl on`. Relative includes resolve from the `/etc/nginx` prefix directory. An empty wildcard include is accepted as complete.
+- **Defaults:** `ssl_ecdh_curve auto` uses the SSL library default. NGINX protocol default differs by version; see [tlsconf.protocols](checks/tlsconf.protocols.md).
+- **Verify:** `nginx -T`.
+
+### apache-config
+
+- **Entries:** `/etc/apache2/apache2.conf`, `/etc/httpd/conf/httpd.conf`. Drop-ins are read through includes: `/etc/apache2/sites-enabled/*`, `conf-enabled/*`, `mods-enabled/ssl.conf`, `/etc/httpd/conf.d/*.conf`. **Roots:** `/etc/apache2`, `/etc/httpd`, `/etc/letsencrypt`.
+- **Read:** `Include`, `IncludeOptional`, `ServerRoot`, `SSLEngine`, `SSLProtocol`, `SSLOpenSSLConfCmd` (`Groups`, `Curves`, `MinProtocol`, `Protocol`, `DHParameters`), `SSLCertificateFile`, main-server and `<VirtualHost>` scopes. `SSLEngine on` inherits from the main server. `<IfModule>` is treated as present; Debian and RHEL layouts are both catalogued. Relative includes use `ServerRoot`, or `/etc/apache2` and `/etc/httpd` for the matching distro entry. A missing wildcard is an error for `Include` and complete for `IncludeOptional`.
+- **Defaults:** no exact implicit protocol or group default asserted; Apache and linked OpenSSL versions vary.
+- **Verify:** `apachectl -t -D DUMP_VHOSTS`.
+
+### haproxy-config
+
+- **Entry:** `/etc/haproxy/haproxy.cfg`. **Root:** `/etc/haproxy`. `conf.d/*.cfg` is not audited separately by default; HAProxy startup `-f` arguments are not detected.
+- **Read:** `ssl-default-bind-curves`, `ssl-default-bind-options` (minimum/maximum version and enabled-version options), `ssl-dh-param-file`; `bind` options `curves`, `ssl-min-ver`, `ssl-max-ver`, `force-tlsvXX`, `no-tlsvXX`, `crt`. Global and applicable `defaults` settings provide bind defaults; bind bounds replace one bound at a time and disabled-version flags combine. `ssl-default-bind-ciphers`, `ssl-default-bind-ciphersuites` and bind ciphersuite lists are ignored. Relative certificate paths use `crt-base` or `ca-base`; certificate directories are enumerated through the verified directory handle and capped for handoff without withholding TLS grades.
+- **Defaults:** HAProxy 3.2.28 documents `ssl-min-ver TLSv1.2`; installed version is not inferred. Exact implicit group list is not verified.
+- **Verify:** `haproxy -c -f /etc/haproxy/haproxy.cfg`.
+
+### openssl-cnf
+
+- **Entries:** `/etc/ssl/openssl.cnf`, `/etc/pki/tls/openssl.cnf`, `/etc/crypto-policies/back-ends/opensslcnf.config`. **Roots:** `/etc/ssl`, `/etc/crypto-policies`, `/usr/lib/ssl`, `/etc/pki/tls`, `/usr/share/crypto-policies`.
+- **Read:** `openssl_conf` → `[openssl_init]` `ssl_conf` → `system_default`: `MinProtocol`, `Groups`, `Curves`, `CipherString`, `Ciphersuites`; `.include` files and `/etc/crypto-policies/back-ends/opensslcnf.config` as active system-default content. Relative `.include` paths resolve from the including file's directory.
+- **Defaults:** without an active linked `system_default` section, emit `default_assumed` with `Scope: system-default`. Absence was verified on an Arch host; Debian behavior was not independently verified. Effective defaults can also come from the linked library or crypto policy.
+- **Verify:** `openssl ciphers`; pqcmap runs no OpenSSL command.
+
+- **Inputs and roots:** see each tool's `catalog/tool_<id>.go` detection metadata.
+- **Verify:** `nginx -T`, `apachectl -t -D DUMP_VHOSTS`, `haproxy -c -f /etc/haproxy/haproxy.cfg`, or `openssl ciphers` inspect effective settings with tool-specific caveats; pqcmap itself runs none of these commands.

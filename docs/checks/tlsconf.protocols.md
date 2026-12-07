@@ -7,16 +7,21 @@ The audit grades configured TLS groups, protocol versions and finite-field DH pa
 
 ## How it checks it
 
-Every primary file and include is opened through the audited path helpers beneath the tool roots. One budget covers each config tree: 1 MiB total bytes, 128 files, include depth 4, 10,000 lines, 10,000 directives and 64 KiB per line. Invalid UTF-8, NUL, byte/line/directive limits or an incomplete include withhold grades. Includes are resolved through `GlobUnderRoots`; no shell or external configuration command runs. `${VAR}` and `$name` are unresolved only in active TLS settings; affected dimensions emit `tlsconf.value_unresolved`. A partial tree emits no grades.
+Every primary file and include is opened through the audited path helpers beneath the tool roots. One budget covers each config tree: 1 MiB total bytes, 128 files, include depth 4, block depth 64, 10,000 lines, 10,000 directives, 10,000 NGINX structural statements, 4,096 include/glob operations, 10,000 aggregate glob directory/entry operations and 64 KiB per line. Invalid UTF-8, NUL, byte/line/directive/statement limits or an incomplete include withhold grades. Includes are resolved through `GlobUnderRoots`; no shell or external configuration command runs. One enclosing pair of double quotes is accepted only for path-valued tokens with no inner quote, backslash, `$` or `%{`; quoted TLS grades, other escaped tokens and variables fail closed. Apache, HAProxy and OpenSSL trailing-backslash lines join as non-plain; relevant grade, activation, structure or include statements fail closed, non-grading lines are ignored. NGINX backslash-newline is not a continuation; fail closed only when the joined first keyword could affect TLS. Repeated OpenSSL section names or activation-chain keys, unsupported include-glob characters (`[`, `]`, `{`, `}`, `!`) and Apache include globs matching directories fail closed with verdict `error`. OpenSSL compact `.include=path` and `.include = path` forms expand under the same budget. NGINX ignores directory-only include-glob matches. Unusual syntax remains a scope limit; no grammar emulation. A partial tree emits no grades.
 
+TLS grade values must use the plain subset; quoted, escaped or variable grade values and non-SSL conditional branches emit `tlsconf.value_unresolved` and target verdict `error`. The path-only double-quote allowance is described above. Positive Apache SSL `IfModule` wrappers are treated as active.
+
+Only TLS-serving contexts are graded: NGINX `server` blocks with their own `listen ... ssl`, `listen ... quic` or inherited legacy `ssl on`; Apache main-server or `<VirtualHost>` contexts with effective `SSLEngine on`; and HAProxy binds with `ssl`. Placeholder TLS activation marks the context TLS-enabled and withholds every dimension. Plain HTTP contexts are counted in `contextsSkippedNonTLS`. A parsed tree with no TLS-serving context is unchecked only when the full tree is complete. NGINX and Apache settings inherit from the nearest enclosing block; sibling contexts never inherit from each other, and NGINX `http`, `stream` and `mail` chains stay separate. Includes are spliced at their tree position. NGINX `ssl_conf_command` and Apache `SSLOpenSSLConfCmd` apply after native directives; NGINX command lists replace inherited lists, while Apache main-server commands append before vhost commands. Each TLS context is graded independently; one worst row per dimension is emitted for the active profile. Equal outcomes use catalog reason declaration order; identical effective values collapse. If any TLS context has an unresolved grade dimension, the target verdict is `error`. Evidence reports `contextsGraded`, `contextsWithheld` and `contextsSkippedNonTLS` counts.
 | Software | Documented default | Source/version and parser handling |
 |---|---|---|
 | NGINX | The oldest supported basis is 1.23.4; upstream defaults include TLSv1, TLSv1.1, TLSv1.2 and TLSv1.3 when supported. Later releases differ. | [NGINX SSL module](https://nginx.org/en/docs/http/ngx_http_ssl_module.html). Parser does not identify installed NGINX version; emits `default_assumed` with the oldest-supported basis. |
-| Apache HTTP Server | Not verified across Apache/OpenSSL builds | [mod_ssl 2.4](https://httpd.apache.org/docs/2.4/mod/mod_ssl.html). No implicit version is asserted; emits `default_assumed`. |
+| Apache HTTP Server | Relative `SSLProtocol` expressions begin with the documented default set, `all -SSLv3`; that set includes TLSv1 and TLSv1.1 where the linked OpenSSL build supports them. | [mod_ssl 2.4](https://httpd.apache.org/docs/2.4/mod/mod_ssl.html). Relative expressions record `apache_build_dependent`; installed Apache/OpenSSL versions are not detected. |
 | HAProxy | TLSv1.2 for `ssl-min-ver` in HAProxy 3.2.28 | [Configuration Manual 3.2.28](https://docs.haproxy.org/3.2/configuration.html). Parser does not identify installed version; emits `default_assumed` only. |
 | OpenSSL | Not verified; effective defaults may come from library build and system policy | [OpenSSL config 3.0](https://docs.openssl.org/3.0/man5/config/). No active linked `system_default` section emits `default_assumed` with `system-default` scope. |
 
 `default_assumed` evidence names its basis: `nginx_1_23_4_oldest_supported`, `apache_build_dependent`, `haproxy_3_2_min_tls12` or `openssl_no_system_default`. No installed software version is detected.
+
+HAProxy bind-level protocol options replace global minimum and maximum settings; bind-level protocol-disable options combine with the effective range. A bind using `crt-list` has unresolved protocol and group settings because per-entry TLS options are not expanded. NGINX and Apache `Protocol` commands are reduced to their lowest enabled TLS version.
 
 ## Why it matters
 
@@ -29,6 +34,7 @@ Set a hybrid group and TLS 1.3 where supported. Review the vendor documentation 
 
 ```nginx
 server {
+    listen 443 ssl;
     ssl_protocols TLSv1.3;
     ssl_ecdh_curve x25519mlkem768:secp384r1;
 }
@@ -39,6 +45,7 @@ Set a hybrid group and TLS 1.3 where supported. Review the vendor documentation 
 
 ```apache
 <VirtualHost *:443>
+    SSLEngine on
     SSLProtocol -all +TLSv1.3
     SSLOpenSSLConfCmd Groups X25519MLKEM768:secp384r1
 </VirtualHost>

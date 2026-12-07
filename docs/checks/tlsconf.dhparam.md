@@ -7,7 +7,11 @@ The audit grades configured TLS groups, protocol versions and finite-field DH pa
 
 ## How it checks it
 
-Every primary file and include is opened through the audited path helpers beneath the tool roots. One budget covers each config tree: 1 MiB total bytes, 128 files, include depth 4, 10,000 lines, 10,000 directives and 64 KiB per line. Invalid UTF-8, NUL, byte/line/directive limits or an incomplete include withhold grades. Includes are resolved through `GlobUnderRoots`; no shell or external configuration command runs. `${VAR}` and `$name` are unresolved only in active TLS settings; affected dimensions emit `tlsconf.value_unresolved`. A partial tree emits no grades.
+Every primary file and include is opened through the audited path helpers beneath the tool roots. One budget covers each config tree: 1 MiB total bytes, 128 files, include depth 4, block depth 64, 10,000 lines, 10,000 directives, 10,000 NGINX structural statements, 4,096 include/glob operations, 10,000 aggregate glob directory/entry operations and 64 KiB per line. Invalid UTF-8, NUL, byte/line/directive/statement limits or an incomplete include withhold grades. Includes are resolved through `GlobUnderRoots`; no shell or external configuration command runs. One enclosing pair of double quotes is accepted only for path-valued tokens with no inner quote, backslash, `$` or `%{`; quoted TLS grades, other escaped tokens and variables fail closed. Apache, HAProxy and OpenSSL trailing-backslash lines join as non-plain; relevant grade, activation, structure or include statements fail closed, non-grading lines are ignored. NGINX backslash-newline is not a continuation; fail closed only when the joined first keyword could affect TLS. Repeated OpenSSL section names or activation-chain keys, unsupported include-glob characters (`[`, `]`, `{`, `}`, `!`) and Apache include globs matching directories fail closed with verdict `error`. OpenSSL compact `.include=path` and `.include = path` forms expand under the same budget. NGINX ignores directory-only include-glob matches. Unusual syntax remains a scope limit; no grammar emulation. A partial tree emits no grades.
+
+TLS grade values must use the plain subset; quoted, escaped or variable grade values and non-SSL conditional branches emit `tlsconf.value_unresolved` and target verdict `error`. The path-only double-quote allowance is described above. Positive Apache SSL `IfModule` wrappers are treated as active.
+
+Only TLS-serving contexts are graded. NGINX and Apache settings inherit from the nearest enclosing block; sibling contexts never inherit from each other, and NGINX `http`, `stream` and `mail` chains stay separate. Includes are evaluated at their tree position, and relative DH paths are resolved where declared before inheritance. Each context is graded independently; one worst row per dimension is emitted for the active profile. Equal outcomes use catalog reason declaration order; identical effective values collapse. If one context is unresolved, a worse resolvable row remains; an all-pass set with an unknown context emits no pass. Evidence reports `contextsGraded`, `contextsWithheld` and `contextsSkippedNonTLS` counts.
 
 ## Why it matters
 
@@ -20,6 +24,7 @@ Prefer ECDHE or hybrid TLS groups and omit `ssl_dhparam` when static finite-fiel
 
 ```nginx
 server {
+    listen 443 ssl;
     ssl_protocols TLSv1.3;
     ssl_ecdh_curve x25519mlkem768:secp384r1;
     # Add only when static finite-field DH is required.
@@ -32,6 +37,7 @@ Prefer ECDHE or hybrid TLS groups. Remove `SSLOpenSSLConfCmd DHParameters` when 
 
 ```apache
 <VirtualHost *:443>
+    SSLEngine on
     SSLProtocol -all +TLSv1.3
     SSLOpenSSLConfCmd Groups X25519MLKEM768:secp384r1
     # Add only when static finite-field DH is required.

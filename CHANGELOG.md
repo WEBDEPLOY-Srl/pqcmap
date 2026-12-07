@@ -13,9 +13,13 @@ All notable changes to this project are documented here.
 - Add bounded MySQL greeting parsing and SSLRequest TLS probing.
 - Run registered protocol preludes during bounded network discovery.
 - Document IKEv2 active-probe feasibility and draft ML-KEM identifier status.
+- Audit NGINX, Apache HTTP Server, HAProxy and OpenSSL configuration trees for TLS groups, protocol floors and finite-field DH sizes; grade weakest effective serving contexts.
+- Resolve includes under one bounded work budget; fail closed on incomplete, ambiguous or unsupported grade-relevant syntax.
+- Hand in-root certificate references to the existing X.509 audit; document configuration inputs, defaults and remediation.
 
 ### Changed
 
+- Include Apache and HAProxy certificate directories in the X.509 audit roots.
 - Derive supported protocols and open coverage gaps from registered tool metadata.
 - Register local audit runners from per-tool initialization files.
 - Add typed preludes and metadata-driven UDP discovery with shared socket gates.

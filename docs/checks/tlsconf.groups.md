@@ -7,8 +7,11 @@ The audit grades configured TLS groups, protocol versions and finite-field DH pa
 
 ## How it checks it
 
-Every primary file and include is opened through the audited path helpers beneath the tool roots. One budget covers each config tree: 1 MiB total bytes, 128 files, include depth 4, 10,000 lines, 10,000 directives and 64 KiB per line. Invalid UTF-8, NUL, byte/line/directive limits or an incomplete include withhold grades. Includes are resolved through `GlobUnderRoots`; no shell or external configuration command runs. `${VAR}` and `$name` are unresolved only in active TLS settings; affected dimensions emit `tlsconf.value_unresolved`. A partial tree emits no grades.
+Every primary file and include is opened through the audited path helpers beneath the tool roots. One budget covers each config tree: 1 MiB total bytes, 128 files, include depth 4, block depth 64, 10,000 lines, 10,000 directives, 10,000 NGINX structural statements, 4,096 include/glob operations, 10,000 aggregate glob directory/entry operations and 64 KiB per line. Invalid UTF-8, NUL, byte/line/directive/statement limits or an incomplete include withhold grades. Includes are resolved through `GlobUnderRoots`; no shell or external configuration command runs. One enclosing pair of double quotes is accepted only for path-valued tokens with no inner quote, backslash, `$` or `%{`; quoted TLS grades, other escaped tokens and variables fail closed. Apache, HAProxy and OpenSSL trailing-backslash lines join as non-plain; relevant grade, activation, structure or include statements fail closed, non-grading lines are ignored. NGINX backslash-newline is not a continuation; fail closed only when the joined first keyword could affect TLS. Repeated OpenSSL section names or activation-chain keys, unsupported include-glob characters (`[`, `]`, `{`, `}`, `!`) and Apache include globs matching directories fail closed with verdict `error`. OpenSSL compact `.include=path` and `.include = path` forms expand under the same budget. NGINX ignores directory-only include-glob matches. Unusual syntax remains a scope limit; no grammar emulation. A partial tree emits no grades.
 
+TLS grade values must use the plain subset; quoted, escaped or variable grade values and non-SSL conditional branches emit `tlsconf.value_unresolved` and target verdict `error`. The path-only double-quote allowance is described above. Positive Apache SSL `IfModule` wrappers are treated as active.
+
+Only TLS-serving contexts are graded: NGINX `server` blocks with their own `listen ... ssl`, `listen ... quic` or inherited legacy `ssl on`; Apache main-server or `<VirtualHost>` contexts with effective `SSLEngine on`; and HAProxy binds with `ssl`. Plain HTTP contexts are counted in `contextsSkippedNonTLS`. A parsed tree with no TLS-serving context is unchecked only when the full tree is complete. NGINX and Apache settings inherit from the nearest enclosing block; sibling contexts never inherit from each other, and NGINX `http`, `stream` and `mail` chains stay separate. Includes are evaluated at their tree position. NGINX `ssl_conf_command` and Apache `SSLOpenSSLConfCmd` apply after native directives in the same block. Each TLS context is graded independently; one worst row per dimension is emitted for the active profile. Equal outcomes use catalog reason declaration order; identical effective values collapse. If one context is unresolved, a worse resolvable row remains; an all-pass set with an unknown context emits no pass. Evidence reports `contextsGraded`, `contextsWithheld` and `contextsSkippedNonTLS` counts.
 
 | Software | Documented group default | Source/version and parser handling |
 |---|---|---|
@@ -18,6 +21,8 @@ Every primary file and include is opened through the audited path helpers beneat
 | OpenSSL | Depends on system configuration and SSL library | [OpenSSL config 3.0](https://docs.openssl.org/3.0/man5/config/) and [SSL_CONF_cmd](https://docs.openssl.org/3.0/man3/SSL_CONF_cmd/). No active linked `system_default` section emits `default_assumed` with `system-default` scope. |
 
 The group parser accepts OpenSSL 3.5 and 4.x TLS group names and aliases, including ML-KEM hybrids and pure ML-KEM groups, P-521, TLS 1.3 brainpool names, X448 and FFDHE-2048 through FFDHE-8192. It also recognizes the RHEL crypto-policy spellings for DEFAULT, FUTURE and FIPS groups. An unrecognized name stays `unknown_name`; the audit does not guess.
+
+HAProxy bind-level `curves` replace the global `ssl-default-bind-curves` list. A bind using `crt-list` has unresolved protocol and group settings because per-entry TLS options are not expanded.
 
 [OpenSSL 3.5 SSL_CONF_cmd](https://docs.openssl.org/3.5/man3/SSL_CONF_cmd/), [OpenSSL current SSL_CONF_cmd](https://docs.openssl.org/master/man3/SSL_CONF_cmd/), [IANA TLS Supported Groups](https://www.iana.org/assignments/tls-parameters/tls-parameters.xhtml#tls-parameters-8), [RHEL crypto-policies DEFAULT](https://gitlab.com/redhat-crypto/fedora-crypto-policies/-/blob/master/policies/DEFAULT.pol), [FUTURE](https://gitlab.com/redhat-crypto/fedora-crypto-policies/-/blob/master/policies/FUTURE.pol), [FIPS](https://gitlab.com/redhat-crypto/fedora-crypto-policies/-/blob/master/policies/FIPS.pol).
 
@@ -32,6 +37,7 @@ Set a hybrid group and TLS 1.3 where supported. Review the vendor documentation 
 
 ```nginx
 server {
+    listen 443 ssl;
     ssl_protocols TLSv1.3;
     ssl_ecdh_curve x25519mlkem768:secp384r1;
 }
@@ -42,6 +48,7 @@ Set a hybrid group and TLS 1.3 where supported. Review the vendor documentation 
 
 ```apache
 <VirtualHost *:443>
+    SSLEngine on
     SSLProtocol -all +TLSv1.3
     SSLOpenSSLConfCmd Groups X25519MLKEM768:secp384r1
 </VirtualHost>
@@ -96,7 +103,7 @@ Catalog note: openssl-cnf/cnsa: CNSA 2.0 specifies an ML-KEM-1024 hybrid
 
 ### tlsconf.groups.hybrid_with_weak
 
-A hybrid group is configured alongside X25519 or P-256.
+A hybrid group is configured alongside a weak classical fallback. Weak fallbacks are X25519, X448, P-256, brainpool curves, SM2 and ffdhe2048. Strong fallbacks are secp384r1, secp521r1 and ffdhe3072 or larger.
 Catalog: nginx-config pragmatic=warn@advisory-2; cnsa=fail@advisory-2
 Catalog: apache-config pragmatic=warn@advisory-2; cnsa=fail@advisory-2
 Catalog: haproxy-config pragmatic=warn@advisory-2; cnsa=fail@advisory-2

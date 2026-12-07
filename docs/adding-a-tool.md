@@ -71,7 +71,6 @@ A local audit reads files or runs a fixed program on the host and grades what it
 - [ ] Acceptance commands completed for the workstream, with any unavailable command and its exact error recorded in the PR.
 - [ ] For a local audit: every file opened through the auditor (`a.read`, `a.readSecret`, `a.glob`) with the tool's approved roots, no file-open code of its own, programs only from literal paths in `SystemExec.Run`, a section in `docs/audits.md`, and no-leak tests over JSON, text, Markdown and Prometheus output.
 
-
 ## Adding a DNS tool
 
 A DNS tool reads hostile resolver responses. Keep the wire client in `probe/dns/`, protocol-specific record parsing in a small package, pure reason mapping in `checks/<tool>/`, and the name-only scanner registration in `cli/`. Use typed RR types, RCODEs, algorithms, digest types, flags, transports, tags, key types, and encodings.
@@ -97,3 +96,6 @@ Use an injected fake resolver on an ephemeral loopback UDP port, and an ephemera
 Add a fuzz target and seed corpus for every parser under `testdata/fuzz/Fuzz<Parser>/`. Use `internal/fuzzcheck.CheckAllocations` and assert that rejected input returns the parser's typed error. Append the target to `tools/fuzz-targets.txt` and run the configured fuzz duration.
 
 Add one decision-21 guide per check and update `docs/checks/README.md`. Include resolver policy, numeric caps, profile outcomes and anchors, remediation, references with titles and links, and the statement that DNSSEC signatures are not validated.
+## Adding a tlsconf parser
+
+Add a pure parser under `local/<tool>/` returning `local/tlsconf.Observation`. Use typed software, scope, value-source and per-parser directive enums; normalize known group spellings through `catalog.ParseGroup` and protocol names through `catalog.ParseTLSVersion`. A parser accepts bytes only and returns include patterns; its runner resolves every file through `OpenUnderRoots`/the audited `Files.Open` adapter and every directory expansion through `GlobUnderRoots`/`Files.Glob`. One total tree budget: 1 MiB, 128 files, depth 4, 64 KiB per line, 10,000 lines and 10,000 directives. Resolve relative paths from the software's documented base, then pass every result through the helpers and approved roots. Unresolved values emit `tlsconf.value_unresolved` for affected dimensions; partial parses emit no grade. Never retain or report directive values or certificate paths. Queue in-root certificate references for the CLI's capped `x509-file` handoff. Use `catalog.Tool*` registration and a `local/run_<tool>.go` runner. Add a fuzz target and list it in `tools/fuzz-targets.txt`, add a row to `docs/audits.md`, append its software subsection to all three `tlsconf.*` guides, and add tool-specific catalog rows to each guide.
