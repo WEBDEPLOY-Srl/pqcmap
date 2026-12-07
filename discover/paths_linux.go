@@ -479,7 +479,11 @@ func (w *walker) validateOperatorRoot(dir string) (string, error) {
 
 // Glob is the detailed form of GlobUnderRoots.
 func Glob(pattern string, roots []string) GlobResult {
-	return defaultWalker.glob(pattern, roots)
+	return defaultWalker.globWithBudget(pattern, roots, nil)
+}
+
+func GlobWithBudget(pattern string, roots []string, budget GlobWorkBudget) GlobResult {
+	return defaultWalker.globWithBudget(pattern, roots, budget)
 }
 
 type globState struct {
@@ -490,6 +494,7 @@ type globState struct {
 	// dirs and entries count the work of this expansion across all levels.
 	dirs, entries       int
 	maxDirs, maxEntries int
+	budget              GlobWorkBudget
 }
 
 func (g *globState) block(err *PathError) {
@@ -507,11 +512,15 @@ func (g *globState) truncate(detail string) {
 }
 
 func (w *walker) glob(pattern string, roots []string) GlobResult {
+	return w.globWithBudget(pattern, roots, nil)
+}
+
+func (w *walker) globWithBudget(pattern string, roots []string, budget GlobWorkBudget) GlobResult {
 	comps, err := checkPattern(pattern)
 	if err != nil {
 		return GlobResult{Err: &PathError{Path: pattern, Component: pattern, Err: err}}
 	}
-	g := &globState{w: w, roots: normalizeRoots(roots), maxDirs: maxGlobDirs, maxEntries: maxGlobEntries}
+	g := &globState{w: w, roots: normalizeRoots(roots), maxDirs: maxGlobDirs, maxEntries: maxGlobEntries, budget: budget}
 	if w.globDirs > 0 {
 		g.maxDirs = w.globDirs
 	}
@@ -529,6 +538,11 @@ func (w *walker) glob(pattern string, roots []string) GlobResult {
 		return g.res
 	}
 	prefix := joinComponents(comps[:first])
+	if budget != nil && !budget.ReserveGlobDirectory() {
+		g.truncate("aggregate glob directory budget exceeded")
+		g.res.Directories, g.res.Entries = g.dirs, g.entries
+		return g.res
+	}
 	d, _, prefixTrace, reason, err := w.openDir(prefix, g.roots)
 	if err != nil {
 		var perr *PathError
@@ -541,6 +555,11 @@ func (w *walker) glob(pattern string, roots []string) GlobResult {
 	}
 	g.expand(d, prefix, prefixTrace, comps[first:])
 	_ = d.Close()
+	if budget != nil {
+		g.dirs++
+	}
+	g.res.Directories = g.dirs
+	g.res.Entries = g.entries
 	return g.res
 }
 
@@ -551,7 +570,26 @@ func (g *globState) list(d *os.File, dirLex string) ([]fs.DirEntry, bool) {
 	var names []fs.DirEntry
 	seen := 0
 	for {
-		batch, err := l.ReadDir(dirBatch)
+		batchSize := dirBatch
+		if g.budget != nil {
+			remaining := g.budget.RemainingGlobEntries()
+			if remaining <= 0 {
+				g.truncate("aggregate glob entry budget exceeded")
+				g.stop = true
+				sortEntries(names)
+				return names, true
+			}
+			if batchSize > remaining {
+				batchSize = remaining
+			}
+		}
+		batch, err := l.ReadDir(batchSize)
+		if g.budget != nil && len(batch) > 0 && !g.budget.ReserveGlobEntries(len(batch)) {
+			g.truncate("aggregate glob entry budget exceeded")
+			g.stop = true
+			sortEntries(names)
+			return names, true
+		}
 		for _, entry := range batch {
 			g.entries++
 			if g.entries > g.maxEntries {
@@ -593,12 +631,21 @@ func sortEntries(entries []fs.DirEntry) {
 }
 
 func (g *globState) addMatch(p string) {
-	if len(g.res.Matches) >= maxGlobMatches {
+	if len(g.res.Matches)+len(g.res.DirectoryMatches) >= maxGlobMatches {
 		g.truncate(fmt.Sprintf("more than %d matches", maxGlobMatches))
 		g.stop = true
 		return
 	}
 	g.res.Matches = append(g.res.Matches, p)
+}
+
+func (g *globState) addDirectoryMatch(p string) {
+	if len(g.res.Matches)+len(g.res.DirectoryMatches) >= maxGlobMatches {
+		g.truncate(fmt.Sprintf("more than %d matches", maxGlobMatches))
+		g.stop = true
+		return
+	}
+	g.res.DirectoryMatches = append(g.res.DirectoryMatches, p)
 }
 
 // child opens name below the held directory d and verifies it exactly like
@@ -611,6 +658,11 @@ func (g *globState) child(d *os.File, dirLex, name string, parent walkTrace) (*o
 	g.dirs++
 	if g.dirs > g.maxDirs {
 		g.truncate(fmt.Sprintf("glob work budget: more than %d directories descended", g.maxDirs))
+		g.stop = true
+		return nil, walkTrace{}
+	}
+	if g.budget != nil && !g.budget.ReserveGlobDirectory() {
+		g.truncate("aggregate glob directory budget exceeded")
 		g.stop = true
 		return nil, walkTrace{}
 	}
@@ -669,17 +721,18 @@ func (g *globState) expand(d *os.File, dirLex string, trace walkTrace, rest []st
 		}
 		for _, entry := range names {
 			name := entry.Name()
-			// A directory is never a final match; symlinks are kept and resolved by the caller's open.
-			if final && entry.IsDir() {
+			matched := !hasMeta(c) && name == c
+			if hasMeta(c) {
+				matched, _ = path.Match(c, name)
+			}
+			if !matched {
 				continue
 			}
-			if hasMeta(c) {
-				if matched, _ := path.Match(c, name); matched {
-					candidates = append(candidates, name)
-				}
-			} else if name == c {
-				candidates = append(candidates, name)
+			if final && entry.IsDir() {
+				g.addDirectoryMatch(path.Join(dirLex, name))
+				continue
 			}
+			candidates = append(candidates, name)
 		}
 	} else {
 		candidates = []string{c}

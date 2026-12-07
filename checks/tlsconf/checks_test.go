@@ -31,3 +31,37 @@ func TestUnresolvedEvidenceNamesAffectedDimension(t *testing.T) {
 	}
 	t.Fatal("unresolved protocol value emitted no evidence")
 }
+
+func TestRound7UnresolvedHAProxyOptionsMapDimensions(t *testing.T) {
+	directives := []localtlsconf.Directive{localtlsconf.DirectiveHAProxyBindOptions, localtlsconf.DirectiveSSLDHParamFile}
+	want := []localtlsconf.Dimension{localtlsconf.DimensionProtocols, localtlsconf.DimensionDHParam}
+	got := affectedDimensions(directives)
+	for _, dimension := range want {
+		if !containsDimension(got, dimension) {
+			t.Errorf("affected dimensions=%v; missing %s", got, dimension)
+		}
+	}
+	obs := localtlsconf.Observation{
+		Software: localtlsconf.SoftwareHAProxy,
+		Complete: true,
+		Contexts: []localtlsconf.Observation{{
+			Software:   localtlsconf.SoftwareHAProxy,
+			Scope:      localtlsconf.ScopeBind,
+			TLSContext: true,
+			Complete:   true,
+			Unresolved: directives,
+		}},
+	}
+	findings := Config(obs)
+	for _, finding := range findings {
+		if finding.Reason != catalog.ReasonTLSConfValueUnresolved {
+			continue
+		}
+		dimensions, ok := finding.Observed[string(catalog.EvidenceDimensions)].([]localtlsconf.Dimension)
+		if !ok || !containsDimension(dimensions, localtlsconf.DimensionProtocols) || !containsDimension(dimensions, localtlsconf.DimensionDHParam) {
+			t.Fatalf("unresolved evidence dimensions=%v; want protocols and DH", finding.Observed[string(catalog.EvidenceDimensions)])
+		}
+		return
+	}
+	t.Fatalf("value_unresolved row missing: %+v", findings)
+}

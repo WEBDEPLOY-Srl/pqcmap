@@ -9,17 +9,33 @@ import (
 )
 
 func Config(observation tlsconf.Observation) []catalog.Finding {
+	if observation.NoTLSContexts {
+		return nil
+	}
+	if len(observation.Contexts) == 0 {
+		return configOne(observation)
+	}
+	if !observation.Complete {
+		observation.Contexts = nil
+		return configOne(observation)
+	}
+	return gradeContexts(observation)
+}
+
+func configOne(observation tlsconf.Observation) []catalog.Finding {
 	var findings []catalog.Finding
 	add := func(check catalog.CheckID, reason catalog.Reason, observed map[string]any) {
 		findings = append(findings, catalog.Finding{Check: check, Reason: reason, Observed: observed})
 	}
 	base := map[string]any{string(catalog.EvidenceSoftware): string(observation.Software), string(catalog.EvidenceScope): string(observation.Scope)}
-	if observation.ServerContexts > 0 {
-		base[string(catalog.EvidenceContextsGraded)] = observation.ServerContexts
+	graded := observation.ServerContexts
+	if graded == 0 {
+		graded = 1
 	}
-	if observation.CertificatesOutsideRoots > 0 {
-		base[string(catalog.EvidenceOutsideRootCerts)] = observation.CertificatesOutsideRoots
-	}
+	base[string(catalog.EvidenceContextsGraded)] = graded
+	base[string(catalog.EvidenceContextsWithheld)] = 0
+	base[string(catalog.EvidenceContextsSkippedNonTLS)] = observation.ContextsSkippedNonTLS
+	base[string(catalog.EvidenceOutsideRootCerts)] = observation.CertificatesOutsideRoots
 	groupsBase := clone(base)
 	if observation.GroupsScope != "" {
 		groupsBase[string(catalog.EvidenceScope)] = string(observation.GroupsScope)
@@ -78,6 +94,9 @@ func Config(observation tlsconf.Observation) []catalog.Finding {
 		}
 		observed := clone(protocolBase)
 		observed[string(catalog.EvidenceConfigured)] = true
+		if observation.ApacheProtocolRelative {
+			observed[string(catalog.EvidenceDefaultBasis)] = string(observation.DefaultBasis)
+		}
 		add(catalog.CheckTLSConfProtocols, reason, observed)
 	}
 	if observation.VersionSrc == tlsconf.ValueDefault || observation.VersionSrc == tlsconf.ValueSystemDefault {
@@ -98,16 +117,275 @@ func Config(observation tlsconf.Observation) []catalog.Finding {
 	return findings
 }
 
+type contextCandidate struct {
+	finding  catalog.Finding
+	severity int
+	order    int
+}
+
+func gradeContexts(observation tlsconf.Observation) []catalog.Finding {
+	type dimensionState struct {
+		candidates    []contextCandidate
+		graded        int
+		withheld      int
+		unresolved    []tlsconf.Directive
+		unparsed      []tlsconf.Directive
+		dimensions    []tlsconf.Dimension
+		gradedIDs     map[int]bool
+		unresolvedIDs map[int]bool
+		unparsedIDs   map[int]bool
+	}
+	states := map[tlsconf.Dimension]*dimensionState{
+		tlsconf.DimensionGroups:    {},
+		tlsconf.DimensionProtocols: {},
+		tlsconf.DimensionDHParam:   {},
+	}
+	tool := tlsConfTool(observation.Software)
+	profile := observation.Profile
+	if profile == "" {
+		profile = catalog.Pragmatic
+	}
+	for contextIndex, context := range observation.Contexts {
+		context.Contexts = nil
+		context.Profile = profile
+		if !tlsconf.IsServingContext(context) || !context.TLSContext {
+			continue
+		}
+		if !context.Complete {
+			continue
+		}
+		findings := configOne(context)
+		blocked := map[tlsconf.Dimension]bool{}
+		for _, dimension := range []tlsconf.Dimension{tlsconf.DimensionGroups, tlsconf.DimensionProtocols, tlsconf.DimensionDHParam} {
+			if context.TLSStatusUnresolved || hasAffectedDimension(context.Unresolved, context.Unparsed, dimension) {
+				blocked[dimension] = true
+				state := states[dimension]
+				state.withheld++
+				state.dimensions = appendDimension(state.dimensions, dimension)
+				for _, directive := range context.Unresolved {
+					if includesDimension(affectedDimensions([]tlsconf.Directive{directive}), dimension) {
+						state.unresolved = appendUniqueDirective(state.unresolved, directive)
+						if state.unresolvedIDs == nil {
+							state.unresolvedIDs = map[int]bool{}
+						}
+						state.unresolvedIDs[contextIndex] = true
+					}
+				}
+				for _, directive := range context.Unparsed {
+					if includesDimension(affectedDimensions([]tlsconf.Directive{directive}), dimension) {
+						state.unparsed = appendUniqueDirective(state.unparsed, directive)
+						if state.unparsedIDs == nil {
+							state.unparsedIDs = map[int]bool{}
+						}
+						state.unparsedIDs[contextIndex] = true
+					}
+				}
+			}
+		}
+		for _, finding := range findings {
+			dimension, ok := gradeDimension(finding)
+			if !ok || blocked[dimension] {
+				continue
+			}
+			state := states[dimension]
+			state.dimensions = appendDimension(state.dimensions, dimension)
+			state.graded++
+			if state.gradedIDs == nil {
+				state.gradedIDs = map[int]bool{}
+			}
+			state.gradedIDs[contextIndex] = true
+			state.candidates = append(state.candidates, contextCandidate{
+				finding:  finding,
+				severity: outcomeSeverity(tool, finding.Reason, profile),
+				order:    reasonOrder(tool, finding.Check, finding.Reason),
+			})
+		}
+	}
+
+	var output []catalog.Finding
+	for _, dimension := range []tlsconf.Dimension{tlsconf.DimensionGroups, tlsconf.DimensionProtocols, tlsconf.DimensionDHParam} {
+		state := states[dimension]
+		var worst *contextCandidate
+		for i := range state.candidates {
+			candidate := &state.candidates[i]
+			if worst == nil || candidate.severity > worst.severity || candidate.severity == worst.severity && candidate.order < worst.order {
+				worst = candidate
+			}
+		}
+		if worst != nil && (state.withheld == 0 || worst.severity != outcomeSeverityValue(catalog.Pass)) {
+			observed := clone(worst.finding.Observed)
+			observed[string(catalog.EvidenceContextsGraded)] = state.graded
+			observed[string(catalog.EvidenceContextsWithheld)] = state.withheld
+			observed[string(catalog.EvidenceContextsSkippedNonTLS)] = observation.ContextsSkippedNonTLS
+			observed[string(catalog.EvidenceOutsideRootCerts)] = observation.CertificatesOutsideRoots
+			worst.finding.Observed = observed
+			output = append(output, worst.finding)
+		}
+	}
+	var unresolved, unparsed []tlsconf.Directive
+	var unresolvedDimensions, unparsedDimensions []tlsconf.Dimension
+	unresolvedGraded, unresolvedWithheld := map[int]bool{}, map[int]bool{}
+	unparsedGraded, unparsedWithheld := map[int]bool{}, map[int]bool{}
+	for _, dimension := range []tlsconf.Dimension{tlsconf.DimensionGroups, tlsconf.DimensionProtocols, tlsconf.DimensionDHParam} {
+		state := states[dimension]
+		unresolved = appendUniqueDirectives(unresolved, state.unresolved...)
+		unparsed = appendUniqueDirectives(unparsed, state.unparsed...)
+		if len(state.unresolved) > 0 {
+			unresolvedDimensions = appendDimension(unresolvedDimensions, dimension)
+			mergeContextIDs(unresolvedGraded, state.gradedIDs)
+			mergeContextIDs(unresolvedWithheld, state.unresolvedIDs)
+		}
+		if len(state.unparsed) > 0 {
+			unparsedDimensions = appendDimension(unparsedDimensions, dimension)
+			mergeContextIDs(unparsedGraded, state.gradedIDs)
+			mergeContextIDs(unparsedWithheld, state.unparsedIDs)
+		}
+	}
+	if len(unresolved) > 0 {
+		output = append(output, catalog.Finding{Check: catalog.CheckTLSConfGroups, Reason: catalog.ReasonTLSConfValueUnresolved, Observed: contextEvidence(unresolved, nil, unresolvedDimensions, len(unresolvedGraded), len(unresolvedWithheld), observation.CertificatesOutsideRoots, observation.ContextsSkippedNonTLS)})
+	}
+	if len(unparsed) > 0 {
+		output = append(output, catalog.Finding{Check: catalog.CheckTLSConfGroups, Reason: catalog.ReasonTLSConfDirectiveUnparsed, Observed: contextEvidence(nil, unparsed, unparsedDimensions, len(unparsedGraded), len(unparsedWithheld), observation.CertificatesOutsideRoots, observation.ContextsSkippedNonTLS)})
+	}
+	return output
+}
+
+func mergeContextIDs(dst, src map[int]bool) {
+	for id := range src {
+		dst[id] = true
+	}
+}
+
+func gradeDimension(finding catalog.Finding) (tlsconf.Dimension, bool) {
+	switch finding.Check {
+	case catalog.CheckTLSConfGroups:
+		if finding.Reason == catalog.ReasonTLSConfDirectiveUnparsed || finding.Reason == catalog.ReasonTLSConfValueUnresolved {
+			return "", false
+		}
+		return tlsconf.DimensionGroups, true
+	case catalog.CheckTLSConfProtocols:
+		return tlsconf.DimensionProtocols, true
+	case catalog.CheckTLSConfDHParam:
+		return tlsconf.DimensionDHParam, true
+	default:
+		return "", false
+	}
+}
+
+func tlsConfTool(software tlsconf.Software) catalog.ToolID {
+	switch software {
+	case tlsconf.SoftwareNginx:
+		return catalog.ToolNginxConfig
+	case tlsconf.SoftwareApache:
+		return catalog.ToolApacheConfig
+	case tlsconf.SoftwareHAProxy:
+		return catalog.ToolHAProxyConfig
+	case tlsconf.SoftwareOpenSSL:
+		return catalog.ToolOpenSSLCNF
+	default:
+		return ""
+	}
+}
+
+func outcomeSeverity(tool catalog.ToolID, reason catalog.Reason, profile catalog.Profile) int {
+	if reason == catalog.ReasonTLSConfProtocolsDefaultAssumed {
+		return 25
+	}
+	spec, ok := catalog.ReasonFor(tool, reason)
+	if !ok {
+		return 0
+	}
+	return outcomeSeverityValue(spec.Outcomes[profile])
+}
+
+func outcomeSeverityValue(outcome catalog.Outcome) int {
+	switch outcome {
+	case catalog.Error:
+		return 50
+	case catalog.Fail:
+		return 40
+	case catalog.Warn:
+		return 30
+	case catalog.Pass:
+		return 20
+	case catalog.Info:
+		return 10
+	default:
+		return 0
+	}
+}
+
+func appendDimension(values []tlsconf.Dimension, value tlsconf.Dimension) []tlsconf.Dimension {
+	if !includesDimension(values, value) {
+		return append(values, value)
+	}
+	return values
+}
+
+func reasonOrder(tool catalog.ToolID, check catalog.CheckID, reason catalog.Reason) int {
+	for _, registered := range catalog.Default.Tools {
+		if registered.ID != tool {
+			continue
+		}
+		for _, row := range registered.Checks {
+			if row.ID != check {
+				continue
+			}
+			for i, candidate := range row.Reasons {
+				if candidate.Code == reason {
+					return i
+				}
+			}
+		}
+	}
+	return int(^uint(0) >> 1)
+}
+
+func contextEvidence(unresolved, unparsed []tlsconf.Directive, dimensions []tlsconf.Dimension, graded, withheld, outsideRoots, skipped int) map[string]any {
+	directives := appendUniqueDirectives(unresolved, unparsed...)
+	return map[string]any{
+		string(catalog.EvidenceDirectives):            directiveNames(directives),
+		string(catalog.EvidenceDimensions):            dimensions,
+		string(catalog.EvidenceContextsGraded):        graded,
+		string(catalog.EvidenceContextsWithheld):      withheld,
+		string(catalog.EvidenceContextsSkippedNonTLS): skipped,
+		string(catalog.EvidenceOutsideRootCerts):      outsideRoots,
+	}
+}
+
+func appendUniqueDirective(values []tlsconf.Directive, value tlsconf.Directive) []tlsconf.Directive {
+	for _, old := range values {
+		if old == value {
+			return values
+		}
+	}
+	return append(values, value)
+}
+
+func appendUniqueDirectives(first []tlsconf.Directive, second ...tlsconf.Directive) []tlsconf.Directive {
+	for _, value := range second {
+		first = appendUniqueDirective(first, value)
+	}
+	return first
+}
+
+func includesDimension(values []tlsconf.Dimension, want tlsconf.Dimension) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
+}
+
 func directiveEvidence(observation tlsconf.Observation, directives []tlsconf.Directive) map[string]any {
 	observed := map[string]any{
-		string(catalog.EvidenceDirectives): directiveNames(directives),
-		string(catalog.EvidenceDimensions): affectedDimensions(directives),
-	}
-	if observation.ServerContexts > 0 {
-		observed[string(catalog.EvidenceContextsGraded)] = observation.ServerContexts
-	}
-	if observation.CertificatesOutsideRoots > 0 {
-		observed[string(catalog.EvidenceOutsideRootCerts)] = observation.CertificatesOutsideRoots
+		string(catalog.EvidenceDirectives):            directiveNames(directives),
+		string(catalog.EvidenceDimensions):            affectedDimensions(directives),
+		string(catalog.EvidenceContextsGraded):        observation.ServerContexts,
+		string(catalog.EvidenceContextsWithheld):      0,
+		string(catalog.EvidenceContextsSkippedNonTLS): observation.ContextsSkippedNonTLS,
+		string(catalog.EvidenceOutsideRootCerts):      observation.CertificatesOutsideRoots,
 	}
 	return observed
 }
@@ -171,7 +449,7 @@ func hasHybridCNSA(values []catalog.Group) bool {
 }
 func hasWeak(values []catalog.Group) bool {
 	for _, v := range values {
-		if v == catalog.GroupX25519 || v == catalog.GroupP256 || v == catalog.GroupX448 || v == catalog.GroupFFDHE2048 || v == catalog.GroupFFDHE3072 || v == catalog.GroupFFDHE4096 || v == catalog.GroupFFDHE6144 || v == catalog.GroupFFDHE8192 || v == catalog.GroupP521 || v == catalog.GroupBrainpoolP256TLS13 || v == catalog.GroupBrainpoolP384TLS13 || v == catalog.GroupBrainpoolP512TLS13 || v == catalog.GroupCurveSM2 {
+		if v == catalog.GroupX25519 || v == catalog.GroupP256 || v == catalog.GroupX448 || v == catalog.GroupFFDHE2048 || v == catalog.GroupBrainpoolP256TLS13 || v == catalog.GroupBrainpoolP384TLS13 || v == catalog.GroupBrainpoolP512TLS13 || v == catalog.GroupCurveSM2 {
 			return true
 		}
 	}
@@ -200,13 +478,19 @@ func affectedDimensions(directives []tlsconf.Directive) []tlsconf.Dimension {
 	}
 	for _, directive := range directives {
 		switch directive {
-		case tlsconf.DirectiveGroups, tlsconf.DirectiveCurves, tlsconf.DirectiveSSLECDHCurve, tlsconf.DirectiveBindCurves, tlsconf.DirectiveHAProxyBindCurves:
+		case tlsconf.DirectiveGroups, tlsconf.DirectiveCurves, tlsconf.DirectiveSSLECDHCurve, tlsconf.DirectiveBindCurves, tlsconf.DirectiveHAProxyBindCurves, tlsconf.DirectiveECDHParameters:
 			add(tlsconf.DimensionGroups)
-		case tlsconf.DirectiveSSLProtocols, tlsconf.DirectiveSSLProtocol, tlsconf.DirectiveMinProtocol, tlsconf.DirectiveSSLMinVer:
+		case tlsconf.DirectiveSSLProtocols, tlsconf.DirectiveSSLProtocol, tlsconf.DirectiveMinProtocol, tlsconf.DirectiveProtocol, tlsconf.DirectiveSSLMinVer, tlsconf.DirectiveHAProxyBindOptions:
 			add(tlsconf.DimensionProtocols)
-		case tlsconf.DirectiveDHParameters, tlsconf.DirectiveSSLDHParam:
+		case tlsconf.DirectiveDHParameters, tlsconf.DirectiveSSLDHParam, tlsconf.DirectiveSSLDHParamFile:
 			add(tlsconf.DimensionDHParam)
-		case tlsconf.DirectiveUnknown, tlsconf.DirectiveInclude, tlsconf.DirectiveOpenSSLConf, tlsconf.DirectiveSSLConf, tlsconf.DirectiveSystemDefault, tlsconf.DirectiveSSLConfCommand, tlsconf.DirectiveSSLOpenSSLConfCmd:
+		case tlsconf.DirectiveSSLConfCommand:
+			add(tlsconf.DimensionGroups)
+			add(tlsconf.DimensionProtocols)
+		case tlsconf.DirectiveHAProxyBind:
+			add(tlsconf.DimensionGroups)
+			add(tlsconf.DimensionProtocols)
+		case tlsconf.DirectiveUnknown, tlsconf.DirectiveInclude, tlsconf.DirectiveOpenSSLConf, tlsconf.DirectiveSSLConf, tlsconf.DirectiveSystemDefault, tlsconf.DirectiveSSLOpenSSLConfCmd, tlsconf.DirectiveSSLEngine:
 			add(tlsconf.DimensionGroups)
 			add(tlsconf.DimensionProtocols)
 			add(tlsconf.DimensionDHParam)

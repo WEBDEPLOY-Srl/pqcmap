@@ -9,7 +9,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/local/tlsconf"
 )
 
-func init() { registerTLSConfParser(tlsconf.SoftwareNginx, nginxconfig.ParseWithState) }
+func init() { registerTLSConfParser(tlsconf.SoftwareNginx, nginxconfig.ParseWithSectionState) }
 func RunNginxConfig(ctx context.Context, opt Options) Result {
-	return runTLSConf(ctx, opt, catalog.ToolNginxConfig, tlsconf.SoftwareNginx, nginxconfig.ParseWithState)
+	return runTLSConf(ctx, opt, catalog.ToolNginxConfig, tlsconf.SoftwareNginx, nginxconfig.ParseWithSectionState)
 }

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("frontend tls\n bind :443 ssl ssl-min-ver TLSv1.3\n")

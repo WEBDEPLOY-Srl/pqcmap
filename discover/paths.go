@@ -119,11 +119,14 @@ type ChainStat struct {
 // directory that blocked the expansion; Matches still holds everything found
 // elsewhere.
 type GlobResult struct {
-	Matches         []string
-	Truncated       bool
-	TruncatedDetail string
-	Reason          Reason
-	Err             *PathError
+	Matches          []string
+	DirectoryMatches []string
+	Truncated        bool
+	TruncatedDetail  string
+	Directories      int
+	Entries          int
+	Reason           Reason
+	Err              *PathError
 }
 
 // checkInputPath rejects relative paths, NUL bytes and ".." components and

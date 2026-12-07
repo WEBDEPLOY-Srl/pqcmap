@@ -26,7 +26,10 @@
           "title": "A hybrid group is configured with no classical group weaker than P-384",
           "observed": {
             "contextsGraded": 1,
+            "contextsSkippedNonTLS": 0,
+            "contextsWithheld": 0,
             "groupCount": 2,
+            "outsideRootCertificateReferences": 0,
             "scope": "bind",
             "software": "haproxy"
           },
@@ -41,6 +44,9 @@
           "observed": {
             "configured": true,
             "contextsGraded": 1,
+            "contextsSkippedNonTLS": 0,
+            "contextsWithheld": 0,
+            "outsideRootCertificateReferences": 0,
             "scope": "bind",
             "software": "haproxy"
           },

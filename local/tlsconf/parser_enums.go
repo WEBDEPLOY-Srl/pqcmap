@@ -18,91 +18,117 @@ type OpenSSLKeyword string
 type OpenSSLNonGradingKey string
 
 const (
-	nginxListenDirective = string(HAProxySectionListen)
-)
+	NginxInclude               NginxDirective = "include"
+	NginxSSLProtocols          NginxDirective = "ssl_protocols"
+	NginxSSLECDHCurve          NginxDirective = "ssl_ecdh_curve"
+	NginxSSLConfCommand        NginxDirective = "ssl_conf_command"
+	NginxSSLCertificate        NginxDirective = "ssl_certificate"
+	NginxSSLDHParam            NginxDirective = "ssl_dhparam"
+	NginxSSLCertificateKey     NginxDirective = "ssl_certificate_key"
+	NginxSSLPasswordFile       NginxDirective = "ssl_password_file"
+	NginxSSLSessionCache       NginxDirective = "ssl_session_cache"
+	NginxSSLSessionTimeout     NginxDirective = "ssl_session_timeout"
+	NginxSSLSessionTickets     NginxDirective = "ssl_session_tickets"
+	NginxSSLSessionTicketKey   NginxDirective = "ssl_session_ticket_key"
+	NginxSSLPreferCiphers      NginxDirective = "ssl_prefer_server_ciphers"
+	NginxSSLCiphers            NginxDirective = "ssl_ciphers"
+	NginxSSLStapling           NginxDirective = "ssl_stapling"
+	NginxSSLStaplingVerify     NginxDirective = "ssl_stapling_verify"
+	NginxSSLTrustedCert        NginxDirective = "ssl_trusted_certificate"
+	NginxSSLClientCert         NginxDirective = "ssl_client_certificate"
+	NginxSSLVerifyClient       NginxDirective = "ssl_verify_client"
+	NginxSSLVerifyDepth        NginxDirective = "ssl_verify_depth"
+	NginxSSLCrl                NginxDirective = "ssl_crl"
+	NginxSSLOCSP               NginxDirective = "ssl_ocsp"
+	NginxSSLBufferSize         NginxDirective = "ssl_buffer_size"
+	NginxSSLEarlyData          NginxDirective = "ssl_early_data"
+	NginxSSLRejectHandshake    NginxDirective = "ssl_reject_handshake"
+	NginxSSLEngine             NginxDirective = "ssl_engine"
+	NginxSSLHandshakeTimeout   NginxDirective = "ssl_handshake_timeout"
+	NginxSSLPreread            NginxDirective = "ssl_preread"
+	NginxProxySSL              NginxDirective = "proxy_ssl_protocols"
+	NginxGRPCSSL               NginxDirective = "grpc_ssl_protocols"
+	NginxUWSGITLS              NginxDirective = "uwsgi_ssl_protocols"
+	NginxZoneSyncSSL           NginxDirective = "zone_sync_ssl"
+	NginxListen                NginxDirective = "listen"
+	NginxLegacySSL             NginxDirective = "ssl"
+	NginxSSLDirectivePrefix    NginxDirective = "ssl_"
+	NginxSSLStaplingPrefix     NginxDirective = "ssl_stapling_"
+	NginxSSLOCSPPrefix         NginxDirective = "ssl_ocsp_"
+	NginxProxySSLPrefix        NginxDirective = "proxy_ssl_"
+	NginxGRPCSSLPrefix         NginxDirective = "grpc_ssl_"
+	NginxUWSGITLSPrefix        NginxDirective = "uwsgi_ssl_"
+	NginxZoneSyncSSLPrefix     NginxDirective = "zone_sync_ssl_"
+	NginxBlockHTTP             NginxKeyword   = "http"
+	NginxBlockStream           NginxKeyword   = "stream"
+	NginxBlockMail             NginxKeyword   = "mail"
+	NginxBlockServer           NginxKeyword   = "server"
+	NginxListenerTLS           NginxKeyword   = "ssl"
+	NginxListenerQUIC          NginxKeyword   = "quic"
+	NginxValueOn               NginxKeyword   = "on"
+	NginxValueOff              NginxKeyword   = "off"
+	NginxValueAuto             NginxKeyword   = "auto"
+	NginxCommandGroups         NginxKeyword   = "Groups"
+	NginxCommandCurves         NginxKeyword   = "Curves"
+	NginxCommandMinProtocol    NginxKeyword   = "MinProtocol"
+	NginxCommandProtocol       NginxKeyword   = "Protocol"
+	NginxCommandECDHParameters NginxKeyword   = "ECDHParameters"
+	NginxCommandCiphersuites   NginxKeyword   = "Ciphersuites"
 
-const (
-	NginxInclude             NginxDirective = "include"
-	NginxSSLProtocols        NginxDirective = "ssl_protocols"
-	NginxSSLECDHCurve        NginxDirective = "ssl_ecdh_curve"
-	NginxSSLConfCommand      NginxDirective = "ssl_conf_command"
-	NginxSSLCertificate      NginxDirective = "ssl_certificate"
-	NginxSSLDHParam          NginxDirective = "ssl_dhparam"
-	NginxSSLCertificateKey   NginxDirective = "ssl_certificate_key"
-	NginxSSLPasswordFile     NginxDirective = "ssl_password_file"
-	NginxSSLSessionCache     NginxDirective = "ssl_session_cache"
-	NginxSSLSessionTimeout   NginxDirective = "ssl_session_timeout"
-	NginxSSLSessionTickets   NginxDirective = "ssl_session_tickets"
-	NginxSSLSessionTicketKey NginxDirective = "ssl_session_ticket_key"
-	NginxSSLPreferCiphers    NginxDirective = "ssl_prefer_server_ciphers"
-	NginxSSLCiphers          NginxDirective = "ssl_ciphers"
-	NginxSSLStapling         NginxDirective = "ssl_stapling"
-	NginxSSLStaplingVerify   NginxDirective = "ssl_stapling_verify"
-	NginxSSLTrustedCert      NginxDirective = "ssl_trusted_certificate"
-	NginxSSLClientCert       NginxDirective = "ssl_client_certificate"
-	NginxSSLVerifyClient     NginxDirective = "ssl_verify_client"
-	NginxSSLVerifyDepth      NginxDirective = "ssl_verify_depth"
-	NginxSSLCrl              NginxDirective = "ssl_crl"
-	NginxSSLOCSP             NginxDirective = "ssl_ocsp"
-	NginxSSLBufferSize       NginxDirective = "ssl_buffer_size"
-	NginxSSLEarlyData        NginxDirective = "ssl_early_data"
-	NginxSSLRejectHandshake  NginxDirective = "ssl_reject_handshake"
-	NginxSSLEngine           NginxDirective = "ssl_engine"
-	NginxSSLHandshakeTimeout NginxDirective = "ssl_handshake_timeout"
-	NginxSSLPreread          NginxDirective = "ssl_preread"
-	NginxProxySSL            NginxDirective = "proxy_ssl_protocols"
-	NginxGRPCSSL             NginxDirective = "grpc_ssl_protocols"
-	NginxUWSGITLS            NginxDirective = "uwsgi_ssl_protocols"
-	NginxZoneSyncSSL         NginxDirective = "zone_sync_ssl"
-	NginxSSLDirectivePrefix  NginxDirective = "ssl_"
-	NginxSSLStaplingPrefix   NginxDirective = "ssl_stapling_"
-	NginxSSLOCSPPrefix       NginxDirective = "ssl_ocsp_"
-	NginxProxySSLPrefix      NginxDirective = "proxy_ssl_"
-	NginxGRPCSSLPrefix       NginxDirective = "grpc_ssl_"
-	NginxUWSGITLSPrefix      NginxDirective = "uwsgi_ssl_"
-	NginxZoneSyncSSLPrefix   NginxDirective = "zone_sync_ssl_"
-	NginxBlockHTTP           NginxKeyword   = "http"
-	NginxBlockServer         NginxKeyword   = "server"
-	NginxListenerTLS         NginxKeyword   = "ssl"
-	NginxListenerQUIC        NginxKeyword   = "quic"
-	NginxValueAuto           NginxKeyword   = "auto"
-	NginxCommandGroups       NginxKeyword   = "Groups"
-	NginxCommandCurves       NginxKeyword   = "Curves"
-	NginxCommandMinProtocol  NginxKeyword   = "MinProtocol"
-	NginxCommandProtocol     NginxKeyword   = "Protocol"
-
-	ApacheInclude             ApacheDirective = "include"
-	ApacheIncludeOptional     ApacheDirective = "IncludeOptional"
-	ApacheServerRoot          ApacheDirective = "ServerRoot"
-	ApacheSSLProtocol         ApacheDirective = "SSLProtocol"
-	ApacheSSLOpenSSLConfCmd   ApacheDirective = "SSLOpenSSLConfCmd"
-	ApacheSSLCertificateFile  ApacheDirective = "SSLCertificateFile"
-	ApacheSSLEngine           ApacheDirective = "SSLEngine"
-	ApacheSSLCertificateKey   ApacheDirective = "SSLCertificateKeyFile"
-	ApacheSSLCipherSuite      ApacheDirective = "SSLCipherSuite"
-	ApacheSSLUseStapling      ApacheDirective = "SSLUseStapling"
-	ApacheSSLStaplingCache    ApacheDirective = "SSLStaplingCache"
-	ApacheSSLVerifyClient     ApacheDirective = "SSLVerifyClient"
-	ApacheSSLVerifyDepth      ApacheDirective = "SSLVerifyDepth"
-	ApacheSSLSessionCache     ApacheDirective = "SSLSessionCache"
-	ApacheSSLCertificateChain ApacheDirective = "SSLCertificateChainFile"
-	ApacheSSLOptions          ApacheDirective = "SSLOptions"
-	ApacheSSLHonorCipherOrder ApacheDirective = "SSLHonorCipherOrder"
-	ApacheSSLCompression      ApacheDirective = "SSLCompression"
-	ApacheSSLSessionTickets   ApacheDirective = "SSLSessionTickets"
-	ApacheSSLSessionTicketKey ApacheDirective = "SSLSessionTicketKeyFile"
-	ApacheTagVirtualHost      ApacheKeyword   = "VirtualHost"
-	ApacheTagIfModule         ApacheKeyword   = "IfModule"
-	ApacheProtocolAll         ApacheKeyword   = "all"
-	ApacheProtocolSSLv2       ApacheKeyword   = "sslv2"
-	ApacheProtocolSSLv3       ApacheKeyword   = "sslv3"
-	ApacheCommandGroups       ApacheKeyword   = "Groups"
-	ApacheCommandCurves       ApacheKeyword   = "Curves"
-	ApacheCommandMinProtocol  ApacheKeyword   = "MinProtocol"
-	ApacheCommandDHParameters ApacheKeyword   = "DHParameters"
-	ApacheCommandProtocol     ApacheKeyword   = "Protocol"
+	ApacheInclude               ApacheDirective = "include"
+	ApacheIncludeOptional       ApacheDirective = "IncludeOptional"
+	ApacheServerRoot            ApacheDirective = "ServerRoot"
+	ApacheSSLProtocol           ApacheDirective = "SSLProtocol"
+	ApacheSSLOpenSSLConfCmd     ApacheDirective = "SSLOpenSSLConfCmd"
+	ApacheSSLCertificateFile    ApacheDirective = "SSLCertificateFile"
+	ApacheSSLEngine             ApacheDirective = "SSLEngine"
+	ApacheSSLCertificateKey     ApacheDirective = "SSLCertificateKeyFile"
+	ApacheSSLCipherSuite        ApacheDirective = "SSLCipherSuite"
+	ApacheSSLUseStapling        ApacheDirective = "SSLUseStapling"
+	ApacheSSLStaplingCache      ApacheDirective = "SSLStaplingCache"
+	ApacheSSLVerifyClient       ApacheDirective = "SSLVerifyClient"
+	ApacheSSLVerifyDepth        ApacheDirective = "SSLVerifyDepth"
+	ApacheSSLSessionCache       ApacheDirective = "SSLSessionCache"
+	ApacheSSLCertificateChain   ApacheDirective = "SSLCertificateChainFile"
+	ApacheSSLOptions            ApacheDirective = "SSLOptions"
+	ApacheSSLHonorCipherOrder   ApacheDirective = "SSLHonorCipherOrder"
+	ApacheSSLCompression        ApacheDirective = "SSLCompression"
+	ApacheSSLSessionTickets     ApacheDirective = "SSLSessionTickets"
+	ApacheSSLSessionTicketKey   ApacheDirective = "SSLSessionTicketKeyFile"
+	ApacheTagVirtualHost        ApacheKeyword   = "VirtualHost"
+	ApacheTagIfModule           ApacheKeyword   = "IfModule"
+	ApacheTagIfDefine           ApacheKeyword   = "IfDefine"
+	ApacheTagIfVersion          ApacheKeyword   = "IfVersion"
+	ApacheTagIfFile             ApacheKeyword   = "IfFile"
+	ApacheTagIfDirective        ApacheKeyword   = "IfDirective"
+	ApacheTagIfSection          ApacheKeyword   = "IfSection"
+	ApacheTagDirectory          ApacheKeyword   = "Directory"
+	ApacheTagDirectoryMatch     ApacheKeyword   = "DirectoryMatch"
+	ApacheTagLocation           ApacheKeyword   = "Location"
+	ApacheTagLocationMatch      ApacheKeyword   = "LocationMatch"
+	ApacheTagFiles              ApacheKeyword   = "Files"
+	ApacheTagFilesMatch         ApacheKeyword   = "FilesMatch"
+	ApacheTagProxy              ApacheKeyword   = "Proxy"
+	ApacheTagProxyMatch         ApacheKeyword   = "ProxyMatch"
+	ApacheModuleModSSL          ApacheKeyword   = "mod_ssl.c"
+	ApacheModuleSSLModule       ApacheKeyword   = "ssl_module"
+	ApacheModuleModSSLBare      ApacheKeyword   = "mod_ssl"
+	ApacheProtocolAll           ApacheKeyword   = "all"
+	ApacheProtocolSSLv2         ApacheKeyword   = "sslv2"
+	ApacheProtocolSSLv3         ApacheKeyword   = "sslv3"
+	ApacheValueOn               ApacheKeyword   = "on"
+	ApacheValueOff              ApacheKeyword   = "off"
+	ApacheCommandGroups         ApacheKeyword   = "Groups"
+	ApacheCommandCurves         ApacheKeyword   = "Curves"
+	ApacheCommandMinProtocol    ApacheKeyword   = "MinProtocol"
+	ApacheCommandDHParameters   ApacheKeyword   = "DHParameters"
+	ApacheCommandProtocol       ApacheKeyword   = "Protocol"
+	ApacheCommandCiphersuites   ApacheKeyword   = "Ciphersuites"
+	ApacheCommandECDHParameters ApacheKeyword   = "ECDHParameters"
+	ApacheCommandOptions        ApacheKeyword   = "Options"
 
 	HAProxyBind                    HAProxyDirective = "bind"
+	HAProxyUnsupportedInclude      HAProxyDirective = "include"
 	HAProxySSLDefaultBindCurves    HAProxyDirective = "ssl-default-bind-curves"
 	HAProxySSLDefaultBindOptions   HAProxyDirective = "ssl-default-bind-options"
 	HAProxySSLDefaultCiphersuites  HAProxyDirective = "ssl-default-bind-ciphersuites"
@@ -119,6 +145,11 @@ const (
 	HAProxySectionDefaults         HAProxyKeyword   = "defaults"
 	HAProxySectionFrontend         HAProxyKeyword   = "frontend"
 	HAProxySectionListen           HAProxyKeyword   = "listen"
+	HAProxySectionBackend          HAProxyKeyword   = "backend"
+	HAProxyConditionalIf           HAProxyKeyword   = ".if"
+	HAProxyConditionalElseIf       HAProxyKeyword   = ".elif"
+	HAProxyConditionalElse         HAProxyKeyword   = ".else"
+	HAProxyConditionalEndIf        HAProxyKeyword   = ".endif"
 	HAProxyKeywordBind             HAProxyKeyword   = "bind"
 	HAProxyKeywordCRT              HAProxyKeyword   = "CRT"
 	HAProxyKeywordCRTList          HAProxyKeyword   = "crt-list"
@@ -158,22 +189,22 @@ const (
 )
 
 func ParseNginxDirective(raw string) (NginxDirective, error) {
-	return parseTypedExact(raw, []NginxDirective{NginxInclude, NginxSSLProtocols, NginxSSLECDHCurve, NginxSSLConfCommand, NginxSSLCertificate, NginxSSLDHParam, NginxSSLCertificateKey, NginxSSLPasswordFile, NginxSSLSessionCache, NginxSSLSessionTimeout, NginxSSLSessionTickets, NginxSSLSessionTicketKey, NginxSSLPreferCiphers, NginxSSLCiphers, NginxSSLStapling, NginxSSLStaplingVerify, NginxSSLTrustedCert, NginxSSLClientCert, NginxSSLVerifyClient, NginxSSLVerifyDepth, NginxSSLCrl, NginxSSLOCSP, NginxSSLBufferSize, NginxSSLEarlyData, NginxSSLRejectHandshake, NginxSSLEngine, NginxSSLHandshakeTimeout, NginxSSLPreread, NginxProxySSL, NginxGRPCSSL, NginxUWSGITLS, NginxZoneSyncSSL})
+	return parseTypedExact(raw, []NginxDirective{NginxInclude, NginxSSLProtocols, NginxSSLECDHCurve, NginxSSLConfCommand, NginxSSLCertificate, NginxSSLDHParam, NginxSSLCertificateKey, NginxSSLPasswordFile, NginxSSLSessionCache, NginxSSLSessionTimeout, NginxSSLSessionTickets, NginxSSLSessionTicketKey, NginxSSLPreferCiphers, NginxSSLCiphers, NginxSSLStapling, NginxSSLStaplingVerify, NginxSSLTrustedCert, NginxSSLClientCert, NginxSSLVerifyClient, NginxSSLVerifyDepth, NginxSSLCrl, NginxSSLOCSP, NginxSSLBufferSize, NginxSSLEarlyData, NginxSSLRejectHandshake, NginxSSLEngine, NginxSSLHandshakeTimeout, NginxSSLPreread, NginxProxySSL, NginxGRPCSSL, NginxUWSGITLS, NginxZoneSyncSSL, NginxListen, NginxLegacySSL})
 }
 func ParseNginxKeyword(raw string) (NginxKeyword, error) {
-	return parseTypedExact(raw, []NginxKeyword{NginxBlockHTTP, NginxBlockServer, NginxListenerTLS, NginxListenerQUIC, NginxValueAuto, NginxCommandGroups, NginxCommandCurves, NginxCommandMinProtocol, NginxCommandProtocol})
+	return parseTypedExact(raw, []NginxKeyword{NginxBlockHTTP, NginxBlockStream, NginxBlockMail, NginxBlockServer, NginxListenerTLS, NginxListenerQUIC, NginxValueAuto, NginxValueOn, NginxValueOff, NginxCommandGroups, NginxCommandCurves, NginxCommandMinProtocol, NginxCommandProtocol, NginxCommandECDHParameters, NginxCommandCiphersuites})
 }
 func ParseApacheDirective(raw string) (ApacheDirective, error) {
 	return parseTyped(raw, []ApacheDirective{ApacheInclude, ApacheIncludeOptional, ApacheServerRoot, ApacheSSLProtocol, ApacheSSLOpenSSLConfCmd, ApacheSSLCertificateFile, ApacheSSLEngine, ApacheSSLCertificateKey, ApacheSSLCipherSuite, ApacheSSLUseStapling, ApacheSSLStaplingCache, ApacheSSLVerifyClient, ApacheSSLVerifyDepth, ApacheSSLSessionCache, ApacheSSLCertificateChain, ApacheSSLOptions, ApacheSSLHonorCipherOrder, ApacheSSLCompression, ApacheSSLSessionTickets, ApacheSSLSessionTicketKey})
 }
 func ParseApacheKeyword(raw string) (ApacheKeyword, error) {
-	return parseTyped(raw, []ApacheKeyword{ApacheTagVirtualHost, ApacheTagIfModule, ApacheProtocolAll, ApacheProtocolSSLv2, ApacheProtocolSSLv3, ApacheCommandGroups, ApacheCommandCurves, ApacheCommandMinProtocol, ApacheCommandDHParameters, ApacheCommandProtocol})
+	return parseTyped(raw, []ApacheKeyword{ApacheTagVirtualHost, ApacheTagIfModule, ApacheTagIfDefine, ApacheTagIfVersion, ApacheTagIfFile, ApacheTagIfDirective, ApacheTagIfSection, ApacheTagDirectory, ApacheTagDirectoryMatch, ApacheTagLocation, ApacheTagLocationMatch, ApacheTagFiles, ApacheTagFilesMatch, ApacheTagProxy, ApacheTagProxyMatch, ApacheModuleModSSL, ApacheModuleSSLModule, ApacheModuleModSSLBare, ApacheProtocolAll, ApacheProtocolSSLv2, ApacheProtocolSSLv3, ApacheValueOn, ApacheValueOff, ApacheCommandGroups, ApacheCommandCurves, ApacheCommandMinProtocol, ApacheCommandDHParameters, ApacheCommandProtocol, ApacheCommandCiphersuites, ApacheCommandECDHParameters, ApacheCommandOptions})
 }
 func ParseHAProxyDirective(raw string) (HAProxyDirective, error) {
 	return parseTyped(raw, []HAProxyDirective{HAProxyBind, HAProxySSLDefaultBindCurves, HAProxySSLDefaultBindOptions, HAProxySSLDefaultCiphersuites, HAProxySSLMinVer, HAProxySSLMaxVer, HAProxyCRTBase, HAProxyCABase, HAProxyCAFile, HAProxyDHParamFile, HAProxySSLDefaultBindCiphers, HAProxySSLDefaultServerOptions, HAProxySSLDefaultServerCiphers})
 }
 func ParseHAProxyKeyword(raw string) (HAProxyKeyword, error) {
-	return parseTyped(raw, []HAProxyKeyword{HAProxySectionGlobal, HAProxySectionDefaults, HAProxySectionFrontend, HAProxySectionListen, HAProxyKeywordBind, HAProxyKeywordCRT, HAProxyKeywordCRTList, HAProxyKeywordSSL, HAProxyKeywordCurves, HAProxyKeywordGroups, HAProxyKeywordTLSCurves, HAProxyKeywordMinProtocol})
+	return parseTyped(raw, []HAProxyKeyword{HAProxySectionGlobal, HAProxySectionDefaults, HAProxySectionFrontend, HAProxySectionListen, HAProxySectionBackend, HAProxyConditionalIf, HAProxyConditionalElseIf, HAProxyConditionalElse, HAProxyConditionalEndIf, HAProxyKeywordBind, HAProxyKeywordCRT, HAProxyKeywordCRTList, HAProxyKeywordSSL, HAProxyKeywordCurves, HAProxyKeywordGroups, HAProxyKeywordTLSCurves, HAProxyKeywordMinProtocol})
 }
 func ParseOpenSSLDirective(raw string) (OpenSSLDirective, error) {
 	return parseTyped(raw, []OpenSSLDirective{OpenSSLOpensslConf, OpenSSLSSLConf, OpenSSLSystemDefault, OpenSSLInclude, OpenSSLMinProtocol, OpenSSLMaxProtocol, OpenSSLProtocol, OpenSSLGroups, OpenSSLCurves, OpenSSLDHParameters, OpenSSLCipherString, OpenSSLCiphersuites, OpenSSLTLSMinProtocol, OpenSSLTLSMaxProtocol})
@@ -190,9 +221,6 @@ func isOpenSSLNonGradingKey(raw string) bool {
 func isNonGradingDirective(software Software, raw string) bool {
 	switch software {
 	case SoftwareNginx:
-		if raw == string(NginxListenerTLS) {
-			return true
-		}
 		if strings.HasPrefix(raw, string(NginxSSLStaplingPrefix)) || strings.HasPrefix(raw, string(NginxSSLOCSPPrefix)) {
 			return true
 		}
@@ -219,7 +247,7 @@ func isNonGradingDirective(software Software, raw string) bool {
 			return false
 		}
 		switch directive {
-		case HAProxySSLDefaultBindCiphers, HAProxySSLDefaultServerOptions, HAProxySSLDefaultServerCiphers:
+		case HAProxySSLDefaultBindCiphers, HAProxySSLDefaultCiphersuites, HAProxySSLDefaultServerOptions, HAProxySSLDefaultServerCiphers:
 			return true
 		}
 	}

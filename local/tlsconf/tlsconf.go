@@ -30,6 +30,8 @@ const (
 	SoftwareSSHClient              Software      = "ssh-client"
 	ScopeGlobal                    Scope         = "global"
 	ScopeHTTP                      Scope         = "http"
+	ScopeStream                    Scope         = "stream"
+	ScopeMail                      Scope         = "mail"
 	ScopeServer                    Scope         = "server"
 	ScopeBind                      Scope         = "bind"
 	ScopeMandatory                 Scope         = "mandatory"
@@ -45,6 +47,8 @@ const (
 	DirectiveSSLConfCommand        Directive     = "ssl_conf_command"
 	DirectiveSSLCertificate        Directive     = "ssl_certificate"
 	DirectiveSSLDHParam            Directive     = "ssl_dhparam"
+	DirectiveSSLEngine             Directive     = "SSLEngine"
+	DirectiveECDHParameters        Directive     = "ECDHParameters"
 	DirectiveSSLProtocol           Directive     = "SSLProtocol"
 	DirectiveSSLOpenSSLConfCmd     Directive     = "SSLOpenSSLConfCmd"
 	DirectiveSSLCertificateFile    Directive     = "SSLCertificateFile"
@@ -93,9 +97,18 @@ const (
 	HAProxySSLMaxVersion           HAProxyOption = "ssl-max-ver"
 )
 
-var knownDirectives = []Directive{DirectiveInclude, DirectiveIncludeOptional, DirectiveSSLProtocols, DirectiveSSLECDHCurve, DirectiveSSLConfCommand, DirectiveSSLCertificate, DirectiveSSLDHParam, DirectiveSSLProtocol, DirectiveSSLOpenSSLConfCmd, DirectiveSSLCertificateFile, DirectiveBindCurves, DirectiveHAProxyBind, DirectiveHAProxyBindCurves, DirectiveHAProxyBindOptions, DirectiveHAProxyCiphersuites, DirectiveSSLMinVer, DirectiveGroups, DirectiveMinProtocol, DirectiveProtocol, DirectiveMaxProtocol, DirectiveDHParameters, DirectiveOpenSSLConf, DirectiveSSLConf, DirectiveSystemDefault, DirectiveCipherString, DirectiveCiphersuites, DirectiveCurves, DirectiveServerRoot, DirectiveCRTBase, DirectiveCABase, DirectiveCAFile, DirectiveSSLDHParamFile}
+var knownDirectives = []Directive{DirectiveInclude, DirectiveIncludeOptional, DirectiveSSLProtocols, DirectiveSSLECDHCurve, DirectiveSSLConfCommand, DirectiveSSLCertificate, DirectiveSSLDHParam, DirectiveSSLEngine, DirectiveECDHParameters, DirectiveSSLProtocol, DirectiveSSLOpenSSLConfCmd, DirectiveSSLCertificateFile, DirectiveBindCurves, DirectiveHAProxyBind, DirectiveHAProxyBindCurves, DirectiveHAProxyBindOptions, DirectiveHAProxyCiphersuites, DirectiveSSLMinVer, DirectiveGroups, DirectiveMinProtocol, DirectiveProtocol, DirectiveMaxProtocol, DirectiveDHParameters, DirectiveOpenSSLConf, DirectiveSSLConf, DirectiveSystemDefault, DirectiveCipherString, DirectiveCiphersuites, DirectiveCurves, DirectiveServerRoot, DirectiveCRTBase, DirectiveCABase, DirectiveCAFile, DirectiveSSLDHParamFile}
 
 var errUnknownDirective = errors.New("unknown TLS configuration directive")
+var errUnbalancedNginxContext = errors.New("unbalanced nginx serving context")
+var errNestedApacheVirtualHost = errors.New("nested Apache VirtualHost")
+var errUnclosedApacheVirtualHost = errors.New("unclosed Apache VirtualHost")
+
+var ErrConfigLineLimit = errors.New("configuration line limit exceeded")
+var ErrConfigStatementLimit = errors.New("configuration statement limit exceeded")
+var ErrDirectiveLimit = errors.New("directive limit exceeded")
+var ErrConfigBlockDepth = errors.New("configuration block depth exceeded")
+var ErrRepeatedOpenSSLStructure = errors.New("repeated OpenSSL section or activation-chain key")
 
 func ParseDirective(raw string) (Directive, bool) {
 	for _, directive := range knownDirectives {
@@ -143,21 +156,36 @@ type Observation struct {
 	OpenSSLSystemDefaultSeen bool
 	CertificatesOutsideRoots int
 	TLSContext               bool
+	TLSConfigured            bool
+	TLSListenerEnabled       bool
+	TLSStatusUnresolved      bool
+	ApacheProtocolRelative   bool
 	ContextsSkippedNonTLS    int
 	NoTLSContexts            bool
+	ContextFamily            NginxKeyword
 	ServerRoot               string
 	CRTBase                  string
 	CABase                   string
+	ConfCommands             []ConfCommand
+	ConfCommandsSet          bool
 	DefaultBasis             DefaultBasis
+	Contexts                 []Observation
+	Profile                  catalog.Profile
 }
 
 type Include struct {
-	Path      string
-	Optional  bool
-	Scope     Scope
-	Context   int
-	Inherited Observation
-	Section   string
+	Path     string
+	Optional bool
+	Scope    Scope
+	Context  int
+	Section  string
+	Family   NginxKeyword
+}
+
+type ConfCommand struct {
+	Command Directive
+	Values  []string
+	Scope   Scope
 }
 
 // ParseConfig parses the bounded directive subset shared by host TLS config
@@ -166,15 +194,220 @@ func ParseConfig(data []byte, software Software) (Observation, []Include, error)
 	return ParseConfigWithSystemDefault(data, software, "")
 }
 
+func SourceStatements(data []byte, software Software) ([]string, error) {
+	if strings.Count(string(data), "\n")+1 > 10000 {
+		return nil, ErrConfigLineLimit
+	}
+	switch software {
+	case SoftwareNginx:
+		return nginxStatements(data)
+	case SoftwareHAProxy:
+		return haproxyStatements(data)
+	case SoftwareApache, SoftwareOpenSSL:
+		return continuedConfigStatements(data, software)
+	default:
+		return strings.Split(string(data), "\n"), nil
+	}
+}
+
+func continuedConfigStatements(data []byte, software Software) ([]string, error) {
+	physical := strings.Split(string(data), "\n")
+	statements := make([]string, 0, len(physical))
+	var current strings.Builder
+	continued := false
+	appendStatement := func(value string) {
+		if continued {
+			value = markContinuedStatement(value, software)
+		}
+		statements = append(statements, value)
+		current.Reset()
+		continued = false
+	}
+	for _, line := range physical {
+		line = strings.TrimSuffix(line, "\r")
+		if continued {
+			line = strings.TrimLeft(line, " \t")
+		}
+		trimmed := strings.TrimRight(line, " \t")
+		if strings.HasSuffix(trimmed, "\\") {
+			current.WriteString(strings.TrimSuffix(trimmed, "\\"))
+			continued = true
+			continue
+		}
+		if continued {
+			current.WriteString(line)
+			appendStatement(current.String())
+		} else {
+			statements = append(statements, line)
+		}
+		if len(statements) > maxConfigStatements {
+			return nil, ErrConfigStatementLimit
+		}
+	}
+	if continued {
+		appendStatement(current.String())
+	}
+	if len(statements) > maxConfigStatements {
+		return nil, ErrConfigStatementLimit
+	}
+	return statements, nil
+}
+
+func markContinuedStatement(statement string, software Software) string {
+	start := 0
+	for start < len(statement) && (statement[start] == ' ' || statement[start] == '\t') {
+		start++
+	}
+	end := start
+	for end < len(statement) && statement[end] != ' ' && statement[end] != '\t' {
+		end++
+	}
+	if start == end {
+		return statement + ` ""`
+	}
+	if software == SoftwareOpenSSL && statement[start] == '[' && strings.HasSuffix(statement, "]") {
+		closing := len(statement) - 1
+		return statement[:closing] + `""` + statement[closing:]
+	}
+	return statement[:end] + `""` + statement[end:]
+}
+
+func ParseConfigForSplicing(data []byte, software Software, inheritedSystemDefault, initialSection string) (Observation, []Include, []string, error) {
+	statements, err := SourceStatements(data, software)
+	if err != nil {
+		return Observation{Software: software, Complete: false}, nil, nil, err
+	}
+	observation, includes, err := ParseConfigStatementsForSplicing(data, software, inheritedSystemDefault, initialSection, statements)
+	return observation, includes, statements, err
+}
+
+func ParseConfigStatementsForSplicing(data []byte, software Software, inheritedSystemDefault, initialSection string, statements []string) (Observation, []Include, error) {
+	return parseConfigFlatStatements(data, software, inheritedSystemDefault, initialSection, statements)
+}
+
 func ParseConfigWithSystemDefault(data []byte, software Software, inheritedSystemDefault string) (Observation, []Include, error) {
 	return ParseConfigWithState(data, software, inheritedSystemDefault, "")
 }
 
 func ParseConfigWithState(data []byte, software Software, inheritedSystemDefault, initialSection string) (Observation, []Include, error) {
-	return parseConfigFlat(data, software, inheritedSystemDefault, initialSection)
+	statements, err := SourceStatements(data, software)
+	if err != nil {
+		return Observation{Software: software, Complete: false}, nil, err
+	}
+	base, includes, err := parseConfigFlatStatements(data, software, inheritedSystemDefault, initialSection, statements)
+	if err != nil || software == SoftwareOpenSSL || software == SoftwarePostfix || software == SoftwareDovecot || software == SoftwareOpenVPN || software == SoftwareSSHClient {
+		return base, includes, err
+	}
+	if software == SoftwareNginx || software == SoftwareApache {
+		base.Contexts, err = treeContextsFromStatements(statements, software, inheritedSystemDefault, initialSection)
+		if err != nil {
+			base.Complete = false
+			return base, includes, err
+		}
+		base.ServerContexts = len(base.Contexts)
+		return base, includes, nil
+	}
+	base.Contexts, err = haproxyContextObservations(statements, inheritedSystemDefault, initialSection)
+	if err != nil {
+		base.Complete = false
+		return base, includes, err
+	}
+	base.ServerContexts = len(base.Contexts)
+	unsupportedInclude := false
+	for _, directive := range base.Unparsed {
+		unsupportedInclude = unsupportedInclude || directive == DirectiveUnknown
+	}
+	sectionUnknown := nonPlainHAProxySection(statements)
+	conditionalUnknown, conditionalActivation := haProxyConditionalHazard(statements)
+	if unsupportedInclude || sectionUnknown || conditionalUnknown {
+		for i := range base.Contexts {
+			if base.Contexts[i].Scope != ScopeBind {
+				continue
+			}
+			if unsupportedInclude {
+				base.Contexts[i].Unparsed = appendUnique(base.Contexts[i].Unparsed, DirectiveUnknown)
+			}
+			if sectionUnknown || conditionalUnknown {
+				base.Contexts[i].Unresolved = appendUnique(base.Contexts[i].Unresolved, DirectiveUnknown)
+			}
+			base.Contexts[i].GroupsSource = ValueExplicit
+			base.Contexts[i].VersionSrc = ValueExplicit
+			if sectionUnknown || conditionalActivation {
+				base.Contexts[i].TLSContext = true
+				base.Contexts[i].TLSStatusUnresolved = true
+			}
+		}
+	}
+	return base, includes, nil
+}
+
+func nonPlainHAProxySection(statements []string) bool {
+	for _, statement := range statements {
+		fields, err := haproxyTokens(statement)
+		if err != nil || len(fields) == 0 || PlainStatement(statement, SoftwareHAProxy) {
+			continue
+		}
+		keyword, _ := ParseHAProxyKeyword(CanonicalKeyword(fields[0], SoftwareHAProxy))
+		switch keyword {
+		case HAProxySectionGlobal, HAProxySectionDefaults, HAProxySectionFrontend, HAProxySectionListen, HAProxySectionBackend:
+			return true
+		}
+	}
+	return false
+}
+
+func haProxyConditionalHazard(statements []string) (bool, bool) {
+	depth := 0
+	hazard, activation := false, false
+	for _, statement := range statements {
+		fields, err := haproxyTokens(statement)
+		if err != nil || len(fields) == 0 {
+			continue
+		}
+		keyword, _ := ParseHAProxyKeyword(CanonicalKeyword(fields[0], SoftwareHAProxy))
+		switch keyword {
+		case HAProxyConditionalIf:
+			depth++
+			continue
+		case HAProxyConditionalEndIf:
+			if depth > 0 {
+				depth--
+			}
+			continue
+		case HAProxyConditionalElseIf, HAProxyConditionalElse:
+			continue
+		}
+		if depth == 0 {
+			continue
+		}
+		if keyword == HAProxyKeywordBind || keyword == HAProxySectionGlobal || keyword == HAProxySectionDefaults || keyword == HAProxySectionFrontend || keyword == HAProxySectionListen || keyword == HAProxySectionBackend {
+			hazard, activation = true, true
+			continue
+		}
+		directive, directiveErr := ParseHAProxyDirective(CanonicalKeyword(fields[0], SoftwareHAProxy))
+		if directiveErr == nil {
+			switch directive {
+			case HAProxySSLDefaultBindCurves, HAProxySSLDefaultBindOptions, HAProxySSLMinVer, HAProxySSLMaxVer, HAProxyDHParamFile, HAProxyCRTBase, HAProxyCABase, HAProxyCAFile:
+				hazard = true
+			}
+		}
+	}
+	return hazard, activation
 }
 
 func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, initialSection string) (Observation, []Include, error) {
+	statements, err := SourceStatements(data, software)
+	if err != nil {
+		return Observation{Software: software, Complete: false}, nil, err
+	}
+	return parseConfigFlatStatements(data, software, inheritedSystemDefault, initialSection, statements)
+}
+
+func parseConfigFlatStatements(data []byte, software Software, inheritedSystemDefault, initialSection string, lines []string) (Observation, []Include, error) {
+	return parseConfigFlatStatementsMode(data, software, inheritedSystemDefault, initialSection, lines, true)
+}
+
+func parseConfigFlatStatementsMode(data []byte, software Software, inheritedSystemDefault, initialSection string, lines []string, applyCommands bool) (Observation, []Include, error) {
 	obs := Observation{Software: software, Scope: ScopeGlobal, Complete: true}
 	if len(data) > 1<<20 || !utf8.Valid(data) || strings.IndexByte(string(data), 0) >= 0 {
 		obs.Complete = false
@@ -188,7 +421,8 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 	}
 	var opensslInitRef, sslConfRef, systemDefaultRef string
 	currentScope := ScopeGlobal
-	var haproxyGlobalOptions []string
+	var haproxyOptions haproxyVersionOptions
+	var deferredCommands []ConfCommand
 	if software == SoftwareApache {
 		obs.ServerContexts = 1
 	}
@@ -197,46 +431,87 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 		obs.OpenSSLSystemDefaultSeen = true
 	}
 	directives := 0
-	if strings.Count(string(data), "\n")+1 > 10000 {
+	if len(lines) > 10000 {
 		obs.Complete = false
-		return obs, nil, errors.New("configuration line limit exceeded")
+		return obs, nil, ErrConfigLineLimit
 	}
-	lines := strings.Split(string(data), "\n")
-	if software == SoftwareNginx {
-		var tokenizeErr error
-		lines, tokenizeErr = nginxStatements(data)
-		if tokenizeErr != nil {
-			obs.Complete = false
-			return obs, nil, tokenizeErr
-		}
+	if software == SoftwareOpenSSL && repeatedOpenSSLStructure(lines) {
+		obs.Complete = false
+		withholdAll(&obs, DirectiveUnknown, ScopeSystemDefault, true)
+		return obs, nil, ErrRepeatedOpenSSLStructure
 	}
 	obs.LineCount = len(lines)
+	if software == SoftwareApache || software == SoftwareHAProxy || software == SoftwareOpenSSL {
+		obs.LineCount = strings.Count(string(data), "\n") + 1
+	}
+	if software == SoftwareApache || software == SoftwareHAProxy || software == SoftwareOpenSSL {
+		obs.LineCount = strings.Count(string(data), "\n") + 1
+	}
 	for _, raw := range lines {
+		plain := PlainStatement(raw, software)
 		if len(raw) > 64<<10 {
 			obs.Complete = false
-			return obs, nil, errors.New("configuration line limit exceeded")
+			return obs, nil, ErrConfigLineLimit
 		}
 		line := strings.TrimSpace(raw)
 		if line == "" {
 			continue
 		}
-		if software == SoftwareOpenSSL && strings.HasPrefix(line, string(OpenSSLInclude)) {
-			fields := strings.Fields(line)
-			var include string
-			switch {
-			case len(fields) == 2:
-				include = fields[1]
-			case len(fields) == 3 && fields[1] == "=":
-				include = fields[2]
+		fields := strings.Fields(line)
+		if software == SoftwareHAProxy {
+			var lexErr error
+			fields, lexErr = haproxyTokens(line)
+			if lexErr != nil {
+				obs.Complete = false
+				return obs, includes, lexErr
 			}
-			if include == "" {
-				unresolved(&obs, DirectiveInclude)
-				continue
+		}
+		if software == SoftwareOpenSSL {
+			sourceLine := line
+			if comment := strings.IndexByte(sourceLine, '#'); comment >= 0 {
+				sourceLine = strings.TrimSpace(sourceLine[:comment])
 			}
-			includes = append(includes, snapshotInclude(obs, strings.Trim(include, "\""), false, currentScope, -1, section))
-			continue
+			sourceFields := strings.Fields(sourceLine)
+			if len(sourceFields) > 0 {
+				first := sourceFields[0]
+				compactPath := ""
+				if equal := strings.IndexByte(first, '='); equal >= 0 {
+					compactPath = first[equal+1:]
+					first = first[:equal]
+				}
+				if CanonicalKeyword(first, software) != string(OpenSSLInclude) {
+					first = ""
+				}
+				if first == string(OpenSSLInclude) {
+					if !plain {
+						withholdAll(&obs, DirectiveInclude, currentScope, true)
+						continue
+					}
+					include := compactPath
+					if include == "" {
+						switch {
+						case len(sourceFields) == 2 && strings.HasPrefix(sourceFields[1], "="):
+							include = strings.TrimPrefix(sourceFields[1], "=")
+						case len(sourceFields) == 2:
+							include = sourceFields[1]
+						case len(sourceFields) == 3 && sourceFields[1] == "=":
+							include = sourceFields[2]
+						}
+					}
+					if include == "" {
+						unresolved(&obs, DirectiveInclude)
+						continue
+					}
+					includes = append(includes, newInclude(strings.Trim(include, "\""), false, currentScope, -1, section, nginxContextFamily(blocks)))
+					continue
+				}
+			}
 		}
 		if software == SoftwareOpenSSL && strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+			if !plain {
+				withholdAll(&obs, DirectiveUnknown, currentScope, true)
+				continue
+			}
 			section = strings.ToLower(strings.TrimSpace(line[1 : len(line)-1]))
 			currentScope = ScopeGlobal
 			if inheritedSystemDefault == OpenSSLStandaloneSystemDefault && section == "" || inheritedSystemDefault != "" && inheritedSystemDefault != OpenSSLStandaloneSystemDefault && section == inheritedSystemDefault || systemDefaultRef != "" && section == systemDefaultRef {
@@ -245,12 +520,14 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 			}
 			continue
 		}
-		comment := strings.IndexByte(line, '#')
-		if comment >= 0 {
-			line = strings.TrimSpace(line[:comment])
+		if software != SoftwareNginx && software != SoftwareHAProxy {
+			comment := strings.IndexByte(line, '#')
+			if comment >= 0 {
+				line = strings.TrimSpace(line[:comment])
+			}
 		}
 		if software == SoftwareOpenSSL {
-			if comment = strings.IndexByte(line, ';'); comment >= 0 {
+			if comment := strings.IndexByte(line, ';'); comment >= 0 {
 				line = strings.TrimSpace(line[:comment])
 			}
 		}
@@ -260,13 +537,28 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 		if software == SoftwareNginx {
 			if strings.HasSuffix(line, "{") {
 				block := strings.TrimSpace(strings.TrimSuffix(line, "{"))
-				blocks = append(blocks, block)
-				keyword, _ := ParseNginxKeyword(block)
+				blockFields := strings.Fields(block)
+				keyword := NginxKeyword("")
+				if len(blockFields) > 0 {
+					keyword, _ = ParseNginxKeyword(CanonicalKeyword(blockFields[0], software))
+				}
+				if !plain && keyword != "" {
+					withholdAll(&obs, DirectiveUnknown, currentScope, true)
+				}
+				blocks = append(blocks, string(keyword))
 				if keyword == NginxBlockHTTP {
 					currentScope = ScopeHTTP
+					obs.ContextFamily = NginxBlockHTTP
+				} else if keyword == NginxBlockStream {
+					currentScope = ScopeStream
+					obs.ContextFamily = NginxBlockStream
+				} else if keyword == NginxBlockMail {
+					currentScope = ScopeMail
+					obs.ContextFamily = NginxBlockMail
 				} else if keyword == NginxBlockServer {
 					currentScope = ScopeServer
 					obs.ServerContexts++
+					obs.ContextFamily = nginxContextFamily(blocks)
 				}
 				continue
 			}
@@ -276,11 +568,15 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 				}
 				currentScope = ScopeGlobal
 				for _, block := range blocks {
-					keyword, _ := ParseNginxKeyword(block)
+					keyword, _ := ParseNginxKeyword(CanonicalKeyword(block, software))
 					if keyword == NginxBlockServer {
 						currentScope = ScopeServer
 					} else if keyword == NginxBlockHTTP && currentScope != ScopeServer {
 						currentScope = ScopeHTTP
+					} else if keyword == NginxBlockStream && currentScope != ScopeServer {
+						currentScope = ScopeStream
+					} else if keyword == NginxBlockMail && currentScope != ScopeServer {
+						currentScope = ScopeMail
 					}
 				}
 				continue
@@ -288,6 +584,9 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 		}
 		if software == SoftwareApache {
 			keyword, opening := apacheTag(line)
+			if !plain && (keyword == ApacheTagVirtualHost || isApacheConditional(keyword)) {
+				withholdAll(&obs, DirectiveUnknown, currentScope, keyword == ApacheTagVirtualHost || isApacheConditional(keyword))
+			}
 			if opening && keyword == ApacheTagVirtualHost {
 				currentScope = ScopeServer
 				obs.ServerContexts++
@@ -302,16 +601,15 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 			}
 		}
 		if software == SoftwareHAProxy {
-			fields := strings.Fields(line)
 			var keyword HAProxyKeyword
 			if len(fields) > 0 {
-				keyword, _ = ParseHAProxyKeyword(fields[0])
+				keyword, _ = ParseHAProxyKeyword(CanonicalKeyword(fields[0], software))
 			}
 			if keyword == HAProxySectionGlobal || keyword == HAProxySectionDefaults {
 				currentScope = ScopeGlobal
 				continue
 			}
-			if keyword == HAProxySectionFrontend || keyword == HAProxySectionListen {
+			if keyword == HAProxySectionFrontend || keyword == HAProxySectionListen || keyword == HAProxySectionBackend {
 				currentScope = ScopeServer
 				continue
 			}
@@ -321,7 +619,9 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 			}
 		}
 		line = strings.TrimSuffix(line, ";")
-		fields := strings.Fields(line)
+		if software != SoftwareHAProxy {
+			fields = strings.Fields(line)
+		}
 		if len(fields) == 0 {
 			continue
 		}
@@ -329,25 +629,83 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 		obs.DirectiveCount = directives
 		if directives > 10000 {
 			obs.Complete = false
-			return obs, includes, errors.New("directive limit exceeded")
+			return obs, includes, ErrDirectiveLimit
 		}
 		key, values := fields[0], fields[1:]
-		if software == SoftwareNginx && (strings.EqualFold(key, nginxListenDirective) && (containsString(values, string(NginxListenerTLS)) || containsString(values, string(NginxListenerQUIC))) || isNonGradingDirective(software, key) && len(values) > 0 && strings.EqualFold(values[0], "on")) {
-			obs.TLSContext = true
+		if software == SoftwareOpenSSL {
+			if pair := strings.SplitN(line, "=", 2); len(pair) == 2 {
+				key = strings.TrimSpace(pair[0])
+				values = strings.Fields(strings.TrimSpace(pair[1]))
+			}
 		}
-		if software == SoftwareApache && strings.EqualFold(key, string(ApacheSSLEngine)) && len(values) > 0 && strings.EqualFold(values[0], "on") {
-			obs.TLSContext = true
+		key = CanonicalKeyword(key, software)
+		if !plain && withholdNonPlain(&obs, key, values, software, currentScope) {
+			continue
+		}
+		if software == SoftwareHAProxy && strings.EqualFold(key, string(HAProxyUnsupportedInclude)) {
+			obs.Unparsed = appendUnique(obs.Unparsed, DirectiveUnknown)
+			obs.GroupsSource, obs.VersionSrc = ValueExplicit, ValueExplicit
+			obs.GroupsScope, obs.VersionScope = currentScope, currentScope
+			continue
+		}
+		if software == SoftwareNginx {
+			directive, _ := ParseNginxDirective(key)
+			if directive == NginxListen && currentScope == ScopeServer {
+				for _, value := range values {
+					keyword, _ := ParseNginxKeyword(value)
+					if keyword == NginxListenerTLS || keyword == NginxListenerQUIC {
+						obs.TLSContext = true
+						obs.TLSListenerEnabled = true
+					}
+				}
+				if len(values) > 0 && hasPlaceholder(values[0]) {
+					obs.TLSContext, obs.TLSListenerEnabled, obs.TLSStatusUnresolved = true, true, true
+					unresolved(&obs, DirectiveUnknown)
+				}
+			}
+			if directive == NginxLegacySSL && len(values) > 0 {
+				keyword, _ := ParseNginxKeyword(values[0])
+				if keyword == NginxValueOn || keyword == NginxValueOff {
+					obs.TLSConfigured = true
+					obs.TLSContext = keyword == NginxValueOn || obs.TLSListenerEnabled
+				} else if hasPlaceholder(values[0]) {
+					obs.TLSConfigured, obs.TLSContext, obs.TLSStatusUnresolved = true, true, true
+					unresolved(&obs, DirectiveUnknown)
+				}
+			}
+		}
+		if software == SoftwareApache {
+			directive, _ := ParseApacheDirective(key)
+			if directive == ApacheSSLEngine && len(values) > 0 {
+				keyword, _ := ParseApacheKeyword(values[0])
+				if keyword == ApacheValueOn || keyword == ApacheValueOff {
+					obs.TLSConfigured = true
+					obs.TLSContext = keyword == ApacheValueOn
+				} else if hasPlaceholder(strings.Join(values, " ")) {
+					obs.TLSConfigured = true
+					obs.TLSContext = true
+					obs.TLSStatusUnresolved = true
+					unresolved(&obs, DirectiveSSLEngine)
+				}
+			}
+		}
+		if isNonGradingDirective(software, key) {
+			continue
 		}
 		if software == SoftwareOpenSSL {
 			pair := strings.SplitN(line, "=", 2)
 			if len(pair) != 2 {
 				continue
 			}
-			key = strings.TrimSpace(pair[0])
+			key = CanonicalKeyword(strings.TrimSpace(pair[0]), software)
 			values = strings.Fields(strings.TrimSpace(pair[1]))
 			refValue := ""
 			if len(values) > 0 {
 				refValue = strings.ToLower(strings.Trim(values[0], "\""))
+			}
+			if !plain && (key == string(DirectiveOpenSSLConf) || key == string(DirectiveSSLConf) || key == string(DirectiveSystemDefault)) {
+				withholdAll(&obs, Directive(key), currentScope, true)
+				continue
 			}
 			activationKey := false
 			switch {
@@ -387,17 +745,6 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 				continue
 			}
 			currentScope = ScopeSystemDefault
-			if hasPlaceholder(strings.Join(values, " ")) {
-				directive := DirectiveGroups
-				if strings.EqualFold(key, string(DirectiveMinProtocol)) || strings.EqualFold(key, string(OpenSSLTLSMinProtocol)) {
-					directive = DirectiveMinProtocol
-					obs.VersionSrc = ValueExplicit
-				} else {
-					obs.GroupsSource = ValueExplicit
-				}
-				unresolved(&obs, directive)
-				continue
-			}
 			tlsPrefix := string(OpenSSLSectionKeywordTLS)
 			if len(key) >= len(tlsPrefix) {
 				keyword, keywordErr := ParseOpenSSLKeyword(key[:len(tlsPrefix)])
@@ -408,17 +755,47 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 			if strings.EqualFold(key, string(DirectiveMaxProtocol)) {
 				continue
 			}
+			if isOpenSSLNonGradingKey(key) {
+				continue
+			}
+			activeDirective, activeErr := parseSoftwareDirective(key, SoftwareOpenSSL)
+			groupDirective, versionDirective := dimensionDirectives(activeDirective, values, SoftwareOpenSSL)
+			dhDirective := activeDirective == DirectiveDHParameters
+			if !groupDirective && !versionDirective && !dhDirective {
+				if activeErr != nil {
+					obs.Unparsed = appendUnique(obs.Unparsed, DirectiveUnknown)
+				}
+				continue
+			}
+			if !plain {
+				withholdDimension(&obs, activeDirective, currentScope, groupDirective, versionDirective, dhDirective)
+				continue
+			}
+			if hasPlaceholder(strings.Join(values, " ")) {
+				if groupDirective {
+					obs.GroupsSource, obs.GroupsScope = ValueExplicit, ScopeSystemDefault
+					unresolved(&obs, activeDirective)
+				} else if versionDirective {
+					obs.VersionSrc, obs.VersionScope = ValueExplicit, ScopeSystemDefault
+					unresolved(&obs, activeDirective)
+				} else {
+					obs.DHParamScope = ScopeSystemDefault
+					unresolved(&obs, activeDirective)
+				}
+				continue
+			}
 		}
 		apacheConfCommand := software == SoftwareApache && strings.EqualFold(key, string(DirectiveSSLOpenSSLConfCmd))
 		var apacheCommand Directive
 		if apacheConfCommand {
+			obs.ConfCommandsSet = true
 			if len(values) < 2 {
 				unresolved(&obs, DirectiveSSLOpenSSLConfCmd)
 				obs.GroupsSource = ValueExplicit
 				obs.VersionSrc = ValueExplicit
 				continue
 			}
-			command, commandErr := ParseApacheKeyword(values[0])
+			command, _ := ParseApacheKeyword(CanonicalKeyword(values[0], SoftwareApache))
 			switch command {
 			case ApacheCommandGroups:
 				apacheCommand = DirectiveGroups
@@ -430,14 +807,22 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 				apacheCommand = DirectiveProtocol
 			case ApacheCommandDHParameters:
 				apacheCommand = DirectiveDHParameters
+			case ApacheCommandCiphersuites:
+				continue
+			case ApacheCommandECDHParameters:
+				apacheCommand = DirectiveECDHParameters
 			default:
-				if commandErr == nil {
+				if command == ApacheCommandOptions {
 					continue
 				}
+				obs.Unparsed = appendUnique(obs.Unparsed, DirectiveSSLOpenSSLConfCmd)
+				obs.GroupsSource, obs.VersionSrc = ValueExplicit, ValueExplicit
 				continue
 			}
 			key = string(apacheCommand)
 			values = values[1:]
+			deferredCommands = append(deferredCommands, ConfCommand{Command: apacheCommand, Values: append([]string(nil), values...), Scope: currentScope})
+			continue
 		}
 		if software == SoftwareHAProxy && strings.EqualFold(key, string(DirectiveHAProxyBind)) {
 			obs.Scope = ScopeBind
@@ -489,15 +874,22 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 					}
 				}
 			}
+			if len(values) > 0 && hasPlaceholder(values[0]) && containsString(values, string(HAProxyKeywordSSL)) {
+				obs.TLSStatusUnresolved = true
+				unresolved(&obs, DirectiveUnknown)
+				obs.GroupsSource, obs.VersionSrc = ValueExplicit, ValueExplicit
+			}
 			if containsString(values, string(HAProxyKeywordSSL)) {
 				obs.TLSContext = true
 			}
-			if version, configured := haproxyMinimum(haproxyGlobalOptions, options); configured {
+			bindOptions := haproxyOptions
+			bindOptions.apply(options, ScopeBind)
+			if version, configured := bindOptions.minimumEnabled(); configured {
 				if version == "" {
 					unresolved(&obs, DirectiveSSLMinVer)
 					obs.VersionSrc, obs.VersionScope = ValueExplicit, ScopeBind
 				} else {
-					obs.MinVersion, obs.VersionSrc, obs.VersionScope = version, ValueExplicit, ScopeBind
+					obs.MinVersion, obs.VersionSrc, obs.VersionScope = version, ValueExplicit, bindOptions.scope
 				}
 			}
 			continue
@@ -512,6 +904,7 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 				obs.VersionSrc = ValueExplicit
 				obs.VersionScope = currentScope
 			case DirectiveSSLConfCommand:
+				obs.ConfCommandsSet = true
 				obs.GroupsSource = ValueExplicit
 				obs.VersionSrc = ValueExplicit
 				obs.GroupsScope = currentScope
@@ -525,10 +918,10 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 			if d == DirectiveInclude || d == DirectiveIncludeOptional {
 				obs.Complete = false
 			}
-			if d != "" && (software != SoftwareOpenSSL || d == DirectiveOpenSSLConf || d == DirectiveSSLConf || d == DirectiveSystemDefault || currentScope == ScopeSystemDefault) {
+			if d != "" && !isNonGradingDirective(software, key) && (software != SoftwareOpenSSL || d == DirectiveOpenSSLConf || d == DirectiveSSLConf || d == DirectiveSystemDefault || currentScope == ScopeSystemDefault) {
 				unresolved(&obs, d)
 			}
-			if software == SoftwareOpenSSL && currentScope == ScopeSystemDefault && directiveErr != nil {
+			if software == SoftwareOpenSSL && currentScope == ScopeSystemDefault && directiveErr != nil && !isOpenSSLNonGradingKey(key) {
 				obs.Unparsed = appendUnique(obs.Unparsed, DirectiveUnknown)
 			}
 			continue
@@ -585,6 +978,10 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 		obs.Scope = currentScope
 		value := strings.Join(values, " ")
 		if hasPlaceholder(value) && software != SoftwareOpenSSL {
+			dhDirective := directive == DirectiveSSLDHParam || directive == DirectiveDHParameters || directive == DirectiveSSLDHParamFile
+			if !groupDirective && !versionDirective && !dhDirective && directive != DirectiveInclude && directive != DirectiveIncludeOptional {
+				continue
+			}
 			if groupDirective {
 				obs.GroupsScope = currentScope
 			}
@@ -605,6 +1002,8 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 				}
 			case DirectiveSSLProtocol, DirectiveSSLProtocols, DirectiveMinProtocol, DirectiveProtocol, DirectiveSSLMinVer, DirectiveHAProxyBindOptions:
 				obs.VersionSrc = ValueExplicit
+			case DirectiveSSLDHParam, DirectiveDHParameters, DirectiveSSLDHParamFile:
+				obs.DHParamScope = currentScope
 			}
 			unresolved(&obs, directive)
 			continue
@@ -612,13 +1011,13 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 		switch directive {
 		case DirectiveHAProxyBindOptions:
 			if software == SoftwareHAProxy {
-				haproxyGlobalOptions = append([]string(nil), values...)
-				if version, configured := haproxyMinimum(values); configured {
+				haproxyOptions.apply(values, currentScope)
+				if version, configured := haproxyOptions.minimumEnabled(); configured {
 					if version == "" {
 						unresolved(&obs, DirectiveSSLMinVer)
-						obs.VersionSrc, obs.VersionScope = ValueExplicit, currentScope
+						obs.VersionSrc, obs.VersionScope = ValueExplicit, haproxyOptions.scope
 					} else {
-						obs.MinVersion, obs.VersionSrc, obs.VersionScope = version, ValueExplicit, currentScope
+						obs.MinVersion, obs.VersionSrc, obs.VersionScope = version, ValueExplicit, haproxyOptions.scope
 					}
 				}
 			}
@@ -644,9 +1043,9 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 				obs.DHParamScope = currentScope
 			}
 		case DirectiveInclude:
-			includes = append(includes, snapshotInclude(obs, values[0], false, currentScope, -1, section))
+			includes = append(includes, newInclude(values[0], false, currentScope, -1, section, nginxContextFamily(blocks)))
 		case DirectiveIncludeOptional:
-			includes = append(includes, snapshotInclude(obs, values[0], true, currentScope, -1, section))
+			includes = append(includes, newInclude(values[0], true, currentScope, -1, section, nginxContextFamily(blocks)))
 		case DirectiveSSLECDHCurve, DirectiveHAProxyBindCurves, DirectiveBindCurves, DirectiveGroups, DirectiveCurves:
 			if strings.EqualFold(value, string(NginxValueAuto)) || strings.EqualFold(value, string(DirectiveSystemDefault)) {
 				obs.GroupsSource = ValueSystemDefault
@@ -655,21 +1054,32 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 			}
 			parseGroups(&obs, value, ValueExplicit)
 		case DirectiveSSLConfCommand:
-			handled := false
-			command, _ := ParseNginxKeyword(values[0])
-			if len(values) >= 2 && (command == NginxCommandGroups || command == NginxCommandCurves) {
-				parseGroups(&obs, strings.Join(values[1:], " "), ValueExplicit)
-				handled = true
+			obs.ConfCommandsSet = true
+			if len(values) > 0 {
+				command, _ := ParseNginxKeyword(values[0])
+				if command == NginxCommandCiphersuites {
+					continue
+				}
+				var translated Directive
+				switch command {
+				case NginxCommandGroups:
+					translated = DirectiveGroups
+				case NginxCommandCurves:
+					translated = DirectiveCurves
+				case NginxCommandMinProtocol:
+					translated = DirectiveMinProtocol
+				case NginxCommandProtocol:
+					translated = DirectiveProtocol
+				case NginxCommandECDHParameters:
+					translated = DirectiveECDHParameters
+				}
+				if translated != "" {
+					deferredCommands = append(deferredCommands, ConfCommand{Command: translated, Values: append([]string(nil), values[1:]...), Scope: currentScope})
+				} else {
+					obs.Unparsed = appendUnique(obs.Unparsed, DirectiveSSLConfCommand)
+					obs.GroupsSource, obs.VersionSrc = ValueExplicit, ValueExplicit
+				}
 			}
-			if len(values) >= 2 && command == NginxCommandMinProtocol {
-				setMin(&obs, values[1], ValueExplicit)
-				handled = true
-			}
-			if len(values) >= 2 && command == NginxCommandProtocol {
-				parseProtocolCommand(&obs, values[1:])
-				handled = true
-			}
-			_ = handled
 		case DirectiveSSLProtocol, DirectiveSSLProtocols:
 			if software == SoftwareApache {
 				parseApacheProtocolSet(&obs, values)
@@ -693,12 +1103,91 @@ func parseConfigFlat(data []byte, software Software, inheritedSystemDefault, ini
 			}
 		}
 	}
+	obs.ConfCommands = append(obs.ConfCommands, deferredCommands...)
+	if applyCommands {
+		for _, command := range deferredCommands {
+			groupCommand := command.Command == DirectiveGroups || command.Command == DirectiveCurves || command.Command == DirectiveECDHParameters
+			currentScope := obs.VersionScope
+			if groupCommand {
+				currentScope = obs.GroupsScope
+			}
+			if currentScope != "" && !ScopeCanOverride(currentScope, command.Scope) {
+				continue
+			}
+			if len(command.Values) == 0 || hasPlaceholder(strings.Join(command.Values, " ")) {
+				unresolved(&obs, command.Command)
+				if command.Command == DirectiveGroups || command.Command == DirectiveCurves || command.Command == DirectiveECDHParameters {
+					obs.GroupsSource, obs.GroupsScope = ValueExplicit, command.Scope
+				} else {
+					obs.VersionSrc, obs.VersionScope = ValueExplicit, command.Scope
+				}
+				continue
+			}
+			obs.Scope = command.Scope
+			switch command.Command {
+			case DirectiveGroups, DirectiveCurves:
+				obs.Groups, obs.UnknownGroups = nil, false
+				obs.GroupsScope = command.Scope
+				parseGroups(&obs, strings.Join(command.Values, " "), ValueExplicit)
+			case DirectiveMinProtocol:
+				setMin(&obs, command.Values[0], ValueExplicit)
+			case DirectiveProtocol:
+				parseProtocolCommand(&obs, command.Values)
+			case DirectiveDHParameters:
+				obs.DHParamPaths = append(obs.DHParamPaths, command.Values[0])
+				obs.DHParamScope = command.Scope
+			case DirectiveECDHParameters:
+				unresolved(&obs, DirectiveECDHParameters)
+				obs.GroupsSource, obs.GroupsScope = ValueExplicit, command.Scope
+			}
+		}
+	}
 	if systemDefaultRef != "" {
 		obs.OpenSSLSystemDefaultRef = systemDefaultRef
 	} else {
 		obs.OpenSSLSystemDefaultRef = inheritedSystemDefault
 	}
 	return obs, includes, nil
+}
+
+func repeatedOpenSSLStructure(lines []string) bool {
+	sections := make(map[string]struct{})
+	activationKeys := make(map[string]struct{})
+	for _, raw := range lines {
+		line := strings.TrimSpace(raw)
+		comment := strings.IndexAny(line, "#;")
+		if comment >= 0 {
+			line = strings.TrimSpace(line[:comment])
+		}
+		if line == "" {
+			continue
+		}
+		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+			section := strings.ToLower(strings.TrimSpace(line[1 : len(line)-1]))
+			if _, found := sections[section]; found {
+				return true
+			}
+			sections[section] = struct{}{}
+			continue
+		}
+		pair := strings.SplitN(line, "=", 2)
+		if len(pair) != 2 {
+			continue
+		}
+		fields := strings.Fields(strings.TrimSpace(pair[0]))
+		if len(fields) != 1 {
+			continue
+		}
+		key := CanonicalKeyword(fields[0], SoftwareOpenSSL)
+		switch key {
+		case string(DirectiveOpenSSLConf), string(DirectiveSSLConf), string(DirectiveSystemDefault):
+			if _, found := activationKeys[key]; found {
+				return true
+			}
+			activationKeys[key] = struct{}{}
+		}
+	}
+	return false
 }
 
 func nginxStatements(data []byte) ([]string, error) {
@@ -753,6 +1242,9 @@ func nginxStatements(data []byte) ([]string, error) {
 			}
 		case ';':
 			flush(";")
+			if len(statements) > maxConfigStatements {
+				return nil, ErrConfigStatementLimit
+			}
 			placeholder, lastDollar, tokenStart = false, false, true
 		case '{':
 			if lastDollar {
@@ -762,7 +1254,14 @@ func nginxStatements(data []byte) ([]string, error) {
 				continue
 			}
 			flush(" {")
+			if len(statements) > maxConfigStatements {
+				return nil, ErrConfigStatementLimit
+			}
 			depth++
+			if depth > maxConfigBlockDepth {
+				return nil, errConfigBlockDepth
+			}
+			placeholder, lastDollar, tokenStart = false, false, true
 		case '}':
 			if placeholder {
 				current.WriteByte(c)
@@ -778,6 +1277,10 @@ func nginxStatements(data []byte) ([]string, error) {
 				return nil, errors.New("unbalanced nginx brace")
 			}
 			statements = append(statements, "}")
+			if len(statements) > maxConfigStatements {
+				return nil, ErrConfigStatementLimit
+			}
+			placeholder, lastDollar, tokenStart = false, false, true
 		case '\n', '\r', '\t', ' ':
 			if current.Len() > 0 {
 				current.WriteByte(' ')
@@ -798,17 +1301,168 @@ func nginxStatements(data []byte) ([]string, error) {
 	return statements, nil
 }
 
+func haproxyStatements(data []byte) ([]string, error) {
+	physical, err := continuedConfigStatements(data, SoftwareHAProxy)
+	if err != nil {
+		return nil, err
+	}
+	logical := make([]string, 0, len(physical))
+	for _, raw := range physical {
+		line := strings.TrimSpace(raw)
+		if line == "" {
+			continue
+		}
+		if _, err := haproxyTokens(line); err != nil {
+			return nil, err
+		}
+		logical = append(logical, line)
+	}
+	return logical, nil
+}
+
+func haproxyTokens(line string) ([]string, error) {
+	var tokens []string
+	var token strings.Builder
+	quote := byte(0)
+	escaped := false
+	started := false
+	flush := func() {
+		if started {
+			tokens = append(tokens, token.String())
+			token.Reset()
+			started = false
+		}
+	}
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		if escaped {
+			token.WriteByte(c)
+			started = true
+			escaped = false
+			continue
+		}
+		if c == '\\' {
+			escaped = true
+			started = true
+			continue
+		}
+		if quote != 0 {
+			if c == quote {
+				quote = 0
+			} else {
+				token.WriteByte(c)
+			}
+			started = true
+			continue
+		}
+		if c == '\'' || c == '"' {
+			quote = c
+			started = true
+			continue
+		}
+		if c == '#' {
+			break
+		}
+		if c == ' ' || c == '\t' {
+			flush()
+			continue
+		}
+		token.WriteByte(c)
+		started = true
+	}
+	if quote != 0 || escaped {
+		return nil, errors.New("malformed HAProxy quoting or escape")
+	}
+	flush()
+	return tokens, nil
+}
+
 func hasPlaceholder(value string) bool {
 	return strings.Contains(value, "${") || strings.Contains(value, "$") || strings.Contains(value, "%{")
 }
 
 func PlainStatement(statement string, software Software) bool {
-	if software == SoftwareHAProxy {
-		if comment := strings.IndexByte(statement, '#'); comment >= 0 {
-			statement = statement[:comment]
+	if comment := strings.IndexByte(statement, '#'); comment >= 0 {
+		if comment > 0 && statement[comment-1] != ' ' && statement[comment-1] != '\t' && statement[comment-1] != '\r' && statement[comment-1] != '\n' {
+			return false
+		}
+		statement = statement[:comment]
+	}
+	if strings.ContainsAny(statement, "\\$") || strings.Contains(statement, "%{") {
+		return false
+	}
+	if !strings.ContainsAny(statement, "\"'") {
+		return true
+	}
+	if strings.Contains(statement, "'") {
+		return false
+	}
+	return plainDoubleQuotedPathStatement(statement, software)
+}
+
+func plainDoubleQuotedPathStatement(statement string, software Software) bool {
+	line := strings.TrimSpace(statement)
+	if software == SoftwareNginx {
+		line = strings.TrimSpace(strings.TrimSuffix(line, ";"))
+	}
+	if strings.Count(line, "\"") != 2 {
+		return false
+	}
+	fields := strings.Fields(line)
+	if len(fields) == 0 {
+		return false
+	}
+	pathToken := ""
+	if software == SoftwareOpenSSL {
+		first := fields[0]
+		if equal := strings.IndexByte(first, '='); equal >= 0 {
+			if CanonicalKeyword(first[:equal], software) != string(OpenSSLInclude) || len(fields) != 1 {
+				return false
+			}
+			pathToken = first[equal+1:]
+		} else {
+			if CanonicalKeyword(first, software) != string(OpenSSLInclude) {
+				return false
+			}
+			switch {
+			case len(fields) == 2 && strings.HasPrefix(fields[1], "="):
+				pathToken = strings.TrimPrefix(fields[1], "=")
+			case len(fields) == 2:
+				pathToken = fields[1]
+			case len(fields) == 3 && fields[1] == "=":
+				pathToken = fields[2]
+			default:
+				return false
+			}
+		}
+	} else {
+		keyword := CanonicalKeyword(fields[0], software)
+		switch software {
+		case SoftwareNginx:
+			directive, _ := ParseNginxDirective(keyword)
+			if directive != NginxInclude && directive != NginxSSLCertificate && directive != NginxSSLDHParam || len(fields) != 2 {
+				return false
+			}
+			pathToken = fields[1]
+		case SoftwareApache:
+			directive, _ := ParseApacheDirective(keyword)
+			switch {
+			case (directive == ApacheInclude || directive == ApacheIncludeOptional || directive == ApacheServerRoot || directive == ApacheSSLCertificateFile) && len(fields) == 2:
+				pathToken = fields[1]
+			case directive == ApacheSSLOpenSSLConfCmd && len(fields) == 3 && strings.EqualFold(CanonicalKeyword(fields[1], software), string(ApacheCommandDHParameters)):
+				pathToken = fields[2]
+			default:
+				return false
+			}
+		default:
+			return false
 		}
 	}
-	return !strings.ContainsAny(statement, "\"'\\$") && !strings.Contains(statement, "%{")
+	if len(pathToken) < 2 || pathToken[0] != '"' || pathToken[len(pathToken)-1] != '"' {
+		return false
+	}
+	value := pathToken[1 : len(pathToken)-1]
+	return value != "" && !strings.ContainsAny(value, "\"'\\$") && !strings.Contains(value, "%{")
 }
 
 func containsString(values []string, wanted string) bool {
@@ -832,100 +1486,8 @@ func apacheTag(line string) (ApacheKeyword, bool) {
 	if len(fields) == 0 {
 		return "", opening
 	}
-	keyword, _ := ParseApacheKeyword(fields[0])
+	keyword, _ := ParseApacheKeyword(CanonicalKeyword(fields[0], SoftwareApache))
 	return keyword, opening
-}
-
-func haproxyMinimum(optionSets ...[]string) (catalog.TLSVersion, bool) {
-	versions := []catalog.TLSVersion{catalog.VersionTLS10, catalog.VersionTLS11, catalog.VersionTLS12, catalog.VersionTLS13}
-	enabled := map[catalog.TLSVersion]bool{}
-	for _, version := range versions {
-		enabled[version] = true
-	}
-	var minimum, maximum catalog.TLSVersion
-	configured := false
-	for _, options := range optionSets {
-		setHasForce := false
-		for _, raw := range options {
-			option, err := ParseHAProxyOption(raw)
-			if err == nil && (option == HAProxyForceSSLv3 || option == HAProxyForceTLSv10 || option == HAProxyForceTLSv11 || option == HAProxyForceTLSv12 || option == HAProxyForceTLSv13) {
-				setHasForce = true
-				break
-			}
-		}
-		if setHasForce {
-			for _, version := range versions {
-				enabled[version] = false
-			}
-		}
-		for i := 0; i < len(options); i++ {
-			option, err := ParseHAProxyOption(options[i])
-			if err != nil {
-				continue
-			}
-			configured = true
-			switch option {
-			case HAProxySSLMinVersion, HAProxySSLMaxVersion:
-				if i+1 >= len(options) {
-					return "", true
-				}
-				version, versionErr := catalog.ParseTLSVersion(options[i+1])
-				if versionErr != nil {
-					return "", true
-				}
-				if option == HAProxySSLMinVersion {
-					minimum = version
-				} else {
-					maximum = version
-				}
-				i++
-			case HAProxyNoTLSv10:
-				enabled[catalog.VersionTLS10] = false
-			case HAProxyNoTLSv11:
-				enabled[catalog.VersionTLS11] = false
-			case HAProxyNoTLSv12:
-				enabled[catalog.VersionTLS12] = false
-			case HAProxyNoTLSv13:
-				enabled[catalog.VersionTLS13] = false
-			case HAProxyForceTLSv10, HAProxyForceTLSv11, HAProxyForceTLSv12, HAProxyForceTLSv13:
-				version := catalog.VersionTLS10
-				switch option {
-				case HAProxyForceTLSv11:
-					version = catalog.VersionTLS11
-				case HAProxyForceTLSv12:
-					version = catalog.VersionTLS12
-				case HAProxyForceTLSv13:
-					version = catalog.VersionTLS13
-				}
-				enabled[version] = true
-			case HAProxyForceSSLv3:
-			case HAProxyNoSSLv3:
-			}
-		}
-	}
-	if minimum != "" {
-		for _, version := range versions {
-			if version < minimum {
-				enabled[version] = false
-			}
-		}
-	}
-	if maximum != "" {
-		for _, version := range versions {
-			if version > maximum {
-				enabled[version] = false
-			}
-		}
-	}
-	for _, version := range versions {
-		if enabled[version] {
-			return version, configured
-		}
-	}
-	if configured {
-		return "", true
-	}
-	return "", false
 }
 
 func ParseHAProxyOption(raw string) (HAProxyOption, error) {
@@ -954,6 +1516,151 @@ func unresolved(obs *Observation, directive Directive) {
 	}
 	obs.Unresolved = appendUnique(obs.Unresolved, directive)
 }
+
+func withholdNonPlain(obs *Observation, rawKey string, values []string, software Software, scope Scope) bool {
+	key := CanonicalKeyword(rawKey, software)
+	directive, err := parseSoftwareDirective(key, software)
+	if err != nil {
+		return false
+	}
+	switch software {
+	case SoftwareNginx:
+		switch directive {
+		case DirectiveInclude, DirectiveIncludeOptional:
+			withholdAll(obs, directive, scope, true)
+			return true
+		case DirectiveSSLCertificate, DirectiveSSLCertificateFile:
+			return true
+		case DirectiveOpenSSLConf, DirectiveSSLConf:
+			withholdAll(obs, directive, scope, false)
+			return true
+		case Directive(NginxListen), Directive(NginxLegacySSL):
+			withholdAll(obs, DirectiveUnknown, scope, false)
+			obs.TLSContext, obs.TLSConfigured, obs.TLSStatusUnresolved = true, true, true
+			return true
+		case DirectiveSSLConfCommand:
+			if len(values) == 0 {
+				withholdAll(obs, DirectiveUnknown, scope, false)
+				return true
+			}
+			command, commandErr := ParseNginxKeyword(CanonicalKeyword(values[0], software))
+			if commandErr != nil {
+				withholdAll(obs, DirectiveUnknown, scope, false)
+				return true
+			}
+			switch command {
+			case NginxCommandGroups, NginxCommandCurves, NginxCommandECDHParameters:
+				withholdDimension(obs, DirectiveGroups, scope, true, false, false)
+			case NginxCommandMinProtocol, NginxCommandProtocol:
+				withholdDimension(obs, DirectiveProtocol, scope, false, true, false)
+			case NginxCommandCiphersuites:
+				return true
+			default:
+				withholdAll(obs, DirectiveUnknown, scope, false)
+			}
+			return true
+		}
+	case SoftwareApache:
+		switch directive {
+		case DirectiveSSLEngine:
+			withholdAll(obs, DirectiveSSLEngine, scope, true)
+			return true
+		case DirectiveSSLProtocol:
+			withholdDimension(obs, directive, scope, false, true, false)
+			return true
+		case DirectiveSSLOpenSSLConfCmd:
+			if len(values) > 0 {
+				command, _ := ParseApacheKeyword(CanonicalKeyword(values[0], SoftwareApache))
+				switch command {
+				case ApacheCommandCiphersuites:
+					return true
+				case ApacheCommandGroups, ApacheCommandCurves, ApacheCommandECDHParameters:
+					withholdDimension(obs, DirectiveGroups, scope, true, false, false)
+				case ApacheCommandMinProtocol, ApacheCommandProtocol:
+					withholdDimension(obs, DirectiveProtocol, scope, false, true, false)
+				case ApacheCommandDHParameters:
+					withholdDimension(obs, DirectiveDHParameters, scope, false, false, true)
+				default:
+					withholdAll(obs, directive, scope, false)
+				}
+			} else {
+				withholdAll(obs, directive, scope, false)
+			}
+			return true
+		case DirectiveInclude, DirectiveIncludeOptional, DirectiveServerRoot:
+			withholdAll(obs, DirectiveUnknown, scope, true)
+			return true
+		case DirectiveSSLCertificateFile:
+			return true
+		}
+	case SoftwareHAProxy:
+		if isNonGradingDirective(software, key) {
+			return true
+		}
+		if directive == DirectiveHAProxyBindOptions || directive == DirectiveHAProxyBindCurves {
+			withholdAll(obs, DirectiveUnknown, scope, false)
+			return true
+		}
+		switch directive {
+		case DirectiveHAProxyBind:
+			withholdAll(obs, DirectiveUnknown, scope, true)
+			return true
+		case DirectiveHAProxyBindOptions:
+			withholdDimension(obs, DirectiveHAProxyBindOptions, scope, false, true, false)
+			return true
+		case DirectiveSSLMinVer:
+			withholdDimension(obs, DirectiveSSLMinVer, scope, false, true, false)
+			return true
+		case DirectiveHAProxyBindCurves:
+			withholdDimension(obs, DirectiveHAProxyBindCurves, scope, true, false, false)
+			return true
+		case DirectiveSSLDHParamFile, DirectiveCRTBase, DirectiveCABase, DirectiveCAFile:
+			withholdAll(obs, DirectiveUnknown, scope, false)
+			return true
+		}
+	case SoftwareOpenSSL:
+		if directive == DirectiveInclude {
+			withholdAll(obs, directive, scope, true)
+			return true
+		}
+		if directive == DirectiveOpenSSLConf || directive == DirectiveSSLConf || directive == DirectiveSystemDefault {
+			withholdAll(obs, directive, scope, true)
+			return true
+		}
+	}
+	group, protocol := dimensionDirectives(directive, values, software)
+	dh := directive == DirectiveDHParameters || directive == DirectiveSSLDHParam || directive == DirectiveSSLDHParamFile
+	if group || protocol || dh {
+		withholdDimension(obs, directive, scope, group, protocol, dh)
+		return true
+	}
+	return false
+}
+
+func withholdAll(obs *Observation, directive Directive, scope Scope, activation bool) {
+	unresolved(obs, directive)
+	obs.GroupsSource, obs.VersionSrc = ValueExplicit, ValueExplicit
+	obs.GroupsScope, obs.VersionScope, obs.DHParamScope = scope, scope, scope
+	if activation {
+		obs.TLSContext = true
+		obs.TLSConfigured = true
+		obs.TLSStatusUnresolved = true
+	}
+}
+
+func withholdDimension(obs *Observation, directive Directive, scope Scope, groups, protocols, dh bool) {
+	unresolved(obs, directive)
+	if groups {
+		obs.GroupsSource, obs.GroupsScope = ValueExplicit, scope
+	}
+	if protocols {
+		obs.VersionSrc, obs.VersionScope = ValueExplicit, scope
+	}
+	if dh {
+		obs.DHParamScope = scope
+	}
+}
+
 func appendUnique(dst []Directive, value Directive) []Directive {
 	for _, old := range dst {
 		if old == value {
@@ -963,14 +1670,20 @@ func appendUnique(dst []Directive, value Directive) []Directive {
 	return append(dst, value)
 }
 
-func snapshotInclude(obs Observation, includePath string, optional bool, scope Scope, context int, section string) Include {
-	obs.Groups = append([]catalog.Group(nil), obs.Groups...)
-	obs.CertPaths = append([]string(nil), obs.CertPaths...)
-	obs.CAPaths = append([]string(nil), obs.CAPaths...)
-	obs.DHParamPaths = append([]string(nil), obs.DHParamPaths...)
-	obs.Unresolved = append([]Directive(nil), obs.Unresolved...)
-	obs.Unparsed = append([]Directive(nil), obs.Unparsed...)
-	return Include{Path: includePath, Optional: optional, Scope: scope, Context: context, Inherited: obs, Section: section}
+func newInclude(includePath string, optional bool, scope Scope, context int, section string, family NginxKeyword) Include {
+	return Include{Path: includePath, Optional: optional, Scope: scope, Context: context, Section: section, Family: family}
+}
+
+func nginxContextFamily(blocks []string) NginxKeyword {
+	var family NginxKeyword
+	for _, block := range blocks {
+		keyword, _ := ParseNginxKeyword(block)
+		switch keyword {
+		case NginxBlockHTTP, NginxBlockStream, NginxBlockMail:
+			family = keyword
+		}
+	}
+	return family
 }
 func appendUniqueGroup(dst []catalog.Group, value catalog.Group) []catalog.Group {
 	for _, old := range dst {
@@ -1015,6 +1728,23 @@ func parseProtocolSet(obs *Observation, values []string, source ValueSource) {
 }
 
 func parseProtocolCommand(obs *Observation, values []string) {
+	first := ""
+	for _, raw := range values {
+		for _, token := range strings.Split(raw, ",") {
+			if strings.TrimSpace(token) != "" {
+				first = strings.TrimSpace(token)
+				break
+			}
+		}
+		if first != "" {
+			break
+		}
+	}
+	if !strings.EqualFold(first, string(OpenSSLProtocolNone)) {
+		unresolved(obs, DirectiveProtocol)
+		obs.VersionSrc = ValueExplicit
+		return
+	}
 	enabled := map[catalog.TLSVersion]bool{}
 	versions := []catalog.TLSVersion{catalog.VersionTLS10, catalog.VersionTLS11, catalog.VersionTLS12, catalog.VersionTLS13}
 	configured := false
@@ -1077,6 +1807,13 @@ func parseGroups(obs *Observation, value string, source ValueSource) {
 func parseApacheProtocolSet(obs *Observation, values []string) {
 	active := map[catalog.TLSVersion]bool{}
 	known := []catalog.TLSVersion{catalog.VersionTLS10, catalog.VersionTLS11, catalog.VersionTLS12, catalog.VersionTLS13}
+	if len(values) > 0 && len(values[0]) > 0 && (values[0][0] == '+' || values[0][0] == '-') {
+		obs.ApacheProtocolRelative = true
+		for _, version := range known {
+			active[version] = true
+		}
+	}
+	ssl2Enabled, ssl3Enabled := false, false
 	for _, raw := range values {
 		operator := '+'
 		value := raw
@@ -1092,8 +1829,10 @@ func parseApacheProtocolSet(obs *Observation, values []string) {
 			continue
 		}
 		if keyword == ApacheProtocolSSLv3 || keyword == ApacheProtocolSSLv2 {
-			if operator != '-' && operator != '!' {
-				active[catalog.VersionTLS10] = true
+			if keyword == ApacheProtocolSSLv3 {
+				ssl3Enabled = operator != '-' && operator != '!'
+			} else {
+				ssl2Enabled = operator != '-' && operator != '!'
 			}
 			continue
 		}
@@ -1110,6 +1849,9 @@ func parseApacheProtocolSet(obs *Observation, values []string) {
 			minimum = version
 			break
 		}
+	}
+	if ssl2Enabled || ssl3Enabled {
+		minimum = catalog.VersionTLS10
 	}
 	if minimum == "" {
 		unresolved(obs, DirectiveSSLProtocol)
@@ -1133,7 +1875,7 @@ func dimensionDirectives(directive Directive, values []string, software Software
 			}
 			command, _ := ParseNginxKeyword(values[0])
 			switch command {
-			case NginxCommandGroups, NginxCommandCurves:
+			case NginxCommandGroups, NginxCommandCurves, NginxCommandECDHParameters:
 				return true, false
 			case NginxCommandMinProtocol, NginxCommandProtocol:
 				return false, true
@@ -1149,6 +1891,10 @@ func dimensionDirectives(directive Directive, values []string, software Software
 // ScopeCanOverride reports whether candidate settings have equal or greater
 // precedence than the existing scope.
 func ScopeCanOverride(existing, candidate Scope) bool {
+	if (existing == ScopeHTTP || existing == ScopeStream || existing == ScopeMail) &&
+		(candidate == ScopeHTTP || candidate == ScopeStream || candidate == ScopeMail) && existing != candidate {
+		return false
+	}
 	return scopeRank(candidate) >= scopeRank(existing)
 }
 func scopeRank(scope Scope) int {
@@ -1158,6 +1904,8 @@ func scopeRank(scope Scope) int {
 	case ScopeGlobal, "":
 		return 0
 	case ScopeHTTP:
+		return 1
+	case ScopeStream, ScopeMail:
 		return 1
 	case ScopeServer, ScopeBind, ScopeClient:
 		return 2
@@ -1185,10 +1933,23 @@ func (value *Software) UnmarshalText(data []byte) error {
 
 func ParseScope(raw string) (Scope, error) {
 	switch Scope(raw) {
-	case ScopeGlobal, ScopeServer, ScopeBind, ScopeMandatory, ScopeClient, ScopeSystemDefault:
+	case ScopeGlobal, ScopeServer, ScopeBind, ScopeMandatory, ScopeClient, ScopeSystemDefault, ScopeHTTP, ScopeStream, ScopeMail:
 		return Scope(raw), nil
 	}
 	return "", errors.New("unknown TLS configuration scope")
+}
+
+func IsServingContext(observation Observation) bool {
+	switch observation.Software {
+	case SoftwareNginx:
+		return observation.Scope == ScopeServer
+	case SoftwareApache:
+		return observation.Scope == ScopeGlobal || observation.Scope == ScopeServer
+	case SoftwareHAProxy:
+		return observation.Scope == ScopeBind
+	default:
+		return true
+	}
 }
 func (value *Scope) UnmarshalText(data []byte) error {
 	parsed, err := ParseScope(string(data))

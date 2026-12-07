@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("<IfModule mod_ssl.c>\n<VirtualHost *:443>\nSSLEngine on\nSSLProtocol -all +TLSv1.3\n</VirtualHost>\n</IfModule>")

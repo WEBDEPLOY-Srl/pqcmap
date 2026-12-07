@@ -618,6 +618,7 @@ var plainStringFieldAllowlist = map[string]string{
 	"catalog.ReasonSpec.Summary":                    "human-readable reason summary",
 	"catalog.ReasonSpec.Notes":                      "human-readable profile-specific guidance",
 	"catalog.Finding.Observed":                      "open-ended check evidence fields",
+	"tlsconf.ConfCommand.Values":                    "in-memory directive arguments; parser never emits these values",
 }
 
 func checkPlainStringFieldPolicy(sourcePath string, source []byte) []string {
@@ -780,6 +781,7 @@ var closedLiteralExemptions = map[string]string{
 	"SecP384r1MLKEM1024":                 "TLS named-group wire value parsed from handshake observations",
 	"X25519":                             "TLS named-group wire value parsed from handshake observations",
 	"X25519MLKEM768":                     "TLS named-group wire value parsed from handshake observations",
+	"mail":                               "pre-existing mail protocol labels in fixtures; distinct from nginx mail-block parser state",
 	"mlkem768x25519-sha256":              "SSH KEX wire name emitted by OpenSSH and parsed by probe/sshprobe",
 	"sntrup761x25519-sha512":             "SSH KEX wire name emitted by OpenSSH and parsed by probe/sshprobe",
 	"ssh-mldsa44-ed25519":                "SSH host-key wire name emitted by OpenSSH and parsed by probe/sshprobe",

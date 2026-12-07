@@ -25,7 +25,11 @@
           "anchor": "advisory-2",
           "title": "A hybrid group is configured with no classical group weaker than P-384",
           "observed": {
+            "contextsGraded": 1,
+            "contextsSkippedNonTLS": 0,
+            "contextsWithheld": 0,
             "groupCount": 2,
+            "outsideRootCertificateReferences": 0,
             "scope": "system-default",
             "software": "openssl-cnf"
           },
@@ -39,6 +43,10 @@
           "title": "Only TLS 1.3 is enabled",
           "observed": {
             "configured": true,
+            "contextsGraded": 1,
+            "contextsSkippedNonTLS": 0,
+            "contextsWithheld": 0,
+            "outsideRootCertificateReferences": 0,
             "scope": "system-default",
             "software": "openssl-cnf"
           },

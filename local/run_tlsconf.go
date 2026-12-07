@@ -9,7 +9,9 @@ import (
 	"errors"
 	"io"
 	"math/big"
+	"os"
 	"path"
+	"sort"
 	"strings"
 
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
@@ -19,7 +21,27 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
-type configParser func([]byte, string) (tlsconf.Observation, []tlsconf.Include, error)
+type configParser func([]byte, string, string) (tlsconf.Observation, []tlsconf.Include, error)
+
+var (
+	errConfigIncludeDepth       = errors.New("configuration include depth cap exceeded")
+	errConfigLineContinuation   = errors.New("configuration line continuation unsupported")
+	errConfigIncludeOperations  = errors.New("configuration include operation cap exceeded")
+	errConfigDirectiveWork      = errors.New("configuration directive work cap exceeded")
+	errConfigLineWork           = errors.New("configuration line work cap exceeded")
+	errConfigIncludeSyntax      = errors.New("configuration include syntax unresolved")
+	errApacheServerRootOrdering = errors.New("Apache ServerRoot ordering unsupported")
+	errUnsupportedGlobSyntax    = errors.New("unsupported configuration glob syntax")
+	errIncludeGlobDirectory     = errors.New("configuration include glob matched directory")
+	errConfigGlobWork           = errors.New("configuration glob work cap exceeded")
+	errConfigGlobBudget         = errors.New("configuration glob work budget exceeded")
+	errConfigGlobOutsideRoots   = errors.New("configuration glob path outside approved roots")
+	errConfigIncludeMissing     = errors.New("configuration include missing")
+	errConfigFileWork           = errors.New("configuration file work cap exceeded")
+	errConfigIncludeCycle       = errors.New("configuration include cycle detected")
+	errConfigByteWork           = errors.New("configuration byte work cap exceeded")
+	errConfigIncludeUnavailable = errors.New("configuration include unavailable")
+)
 
 var tlsconfParsers = map[tlsconf.Software]configParser{}
 
@@ -44,8 +66,8 @@ func init() {
 		registerRunner(tool, func(ctx context.Context, opt Options) Result {
 			parse := tlsconfParsers[software]
 			if parse == nil {
-				parse = func(data []byte, section string) (tlsconf.Observation, []tlsconf.Include, error) {
-					return tlsconf.ParseConfigWithSystemDefault(data, software, section)
+				parse = func(data []byte, activeDefault, section string) (tlsconf.Observation, []tlsconf.Include, error) {
+					return tlsconf.ParseConfigWithState(data, software, activeDefault, section)
 				}
 			}
 			return runTLSConf(ctx, opt, tool, software, parse)
@@ -54,9 +76,42 @@ func init() {
 }
 
 type configBudget struct {
-	bytes, files, directives, lines int
-	seen                            map[string]bool
-	entry, base                     string
+	bytes, files, directives, lines   int
+	handoffReferences, directoryWalks int
+	includeWork                       int
+	globDirectories, globEntries      int
+	apacheServerRoots                 int
+	apacheIncludeSeen                 bool
+	seen                              map[string]bool
+	rawFiles                          map[string][]byte
+	statements                        map[string][]string
+	plainStatements                   map[string][]bool
+	handoffSeen                       map[string]bool
+	entry, base                       string
+}
+
+func (budget *configBudget) ReserveGlobDirectory() bool {
+	if budget.globDirectories+budget.globEntries >= 10000 {
+		return false
+	}
+	budget.globDirectories++
+	return true
+}
+
+func (budget *configBudget) RemainingGlobEntries() int {
+	remaining := 10000 - budget.globDirectories - budget.globEntries
+	if remaining < 0 {
+		return 0
+	}
+	return remaining
+}
+
+func (budget *configBudget) ReserveGlobEntries(count int) bool {
+	if count < 0 || count > budget.RemainingGlobEntries() {
+		return false
+	}
+	budget.globEntries += count
+	return true
 }
 
 func runTLSConf(_ context.Context, opt Options, tool catalog.ToolID, software tlsconf.Software, parse configParser) Result {
@@ -66,39 +121,57 @@ func runTLSConf(_ context.Context, opt Options, tool catalog.ToolID, software tl
 	if !ok {
 		return a.entryFailed(entry)
 	}
-	budget := configBudget{bytes: len(raw), files: 1, seen: map[string]bool{entry: true}, entry: entry, base: path.Dir(entry)}
+	base := path.Dir(entry)
+	if software == tlsconf.SoftwareApache {
+		base = ""
+	}
+	budget := configBudget{bytes: len(raw), files: 1, seen: map[string]bool{entry: true}, rawFiles: map[string][]byte{entry: raw}, statements: map[string][]string{}, plainStatements: map[string][]bool{}, handoffSeen: map[string]bool{}, entry: entry, base: base}
 	inheritedSystemDefault := ""
-	if software == tlsconf.SoftwareOpenSSL && strings.HasSuffix(entry, "/crypto-policies/back-ends/opensslcnf.config") {
+	if software == tlsconf.SoftwareOpenSSL && entry == catalog.ConfigRootOpenSSLBackend() {
 		inheritedSystemDefault = tlsconf.OpenSSLStandaloneSystemDefault
 	}
-	obs, err := parseTree(a, entry, raw, software, parse, &budget, 0, tlsconf.ScopeGlobal, inheritedSystemDefault)
+	expanded, err := expandTLSConfig(a, entry, raw, software, &budget, 0, inheritedSystemDefault, "", map[string]bool{entry: true})
+	obs, _, parseErr := parse(expanded, inheritedSystemDefault, "")
+	if err == nil {
+		err = parseErr
+	}
 	if err != nil {
 		obs.Complete = false
-		a.fail(codes.CodeParseError, "%s: configuration parse incomplete; grades withheld", entry)
+		if isConfigIncludeError(err) {
+			obs.Unresolved = appendDirective(obs.Unresolved, tlsconf.DirectiveInclude)
+		}
+		a.fail(codes.CodeParseError, "%s: %s; grades withheld", entry, configParseErrorDetail(err))
 		a.ungraded = true
+	}
+	resolveTLSConfigPaths(&obs, budget.base, software)
+	for i := range obs.Contexts {
+		resolveTLSConfigPaths(&obs.Contexts[i], budget.base, software)
 	}
 	if !obs.Complete {
 		a.ungraded = true
+	}
+	obs.Profile = opt.Profile
+	for i := range obs.Contexts {
+		obs.Contexts[i].Profile = opt.Profile
 	}
 	if software == tlsconf.SoftwareOpenSSL && obs.OpenSSLSystemDefaultRef != "" && !obs.OpenSSLSystemDefaultSeen {
 		obs.Unresolved = appendDirective(obs.Unresolved, tlsconf.DirectiveOpenSSLConf)
 		obs.GroupsSource = tlsconf.ValueExplicit
 		obs.VersionSrc = tlsconf.ValueExplicit
 	}
-	if software == tlsconf.SoftwareNginx && obs.ServerContexts > 1 || (software == tlsconf.SoftwareApache || software == tlsconf.SoftwareHAProxy) && obs.ServerContexts > 1 {
-		if obs.ServerGroupsSet {
-			obs.Unresolved = appendDirective(obs.Unresolved, obs.ServerGroupDirective)
-			obs.GroupsSource = tlsconf.ValueExplicit
-			obs.GroupsScope = tlsconf.ScopeServer
-		}
-		if obs.ServerVersionsSet {
-			obs.Unresolved = appendDirective(obs.Unresolved, obs.ServerVersionDirective)
-			obs.VersionSrc = tlsconf.ValueExplicit
-			obs.VersionScope = tlsconf.ScopeServer
-		}
-	}
 	if software == tlsconf.SoftwareHAProxy {
-		for _, certPath := range obs.CertPaths {
+		certificateReferences := append([]string(nil), obs.CertPaths...)
+		for _, certPath := range certificateReferences {
+			certPath = path.Clean(certPath)
+			if budget.handoffSeen[certPath] {
+				continue
+			}
+			if budget.handoffReferences >= 64 {
+				a.skip("HAProxy certificate directory", report.UncheckedTruncated, "certificate handoff reference cap reached")
+				break
+			}
+			budget.handoffSeen[certPath] = true
+			budget.handoffReferences++
 			listed, complete := listHAProxyCertificateDirectory(a, certPath, &budget)
 			obs.CertPaths = append(obs.CertPaths, listed...)
 			if !complete {
@@ -110,6 +183,11 @@ func runTLSConf(_ context.Context, opt Options, tool catalog.ToolID, software tl
 	x509Roots := append(x509FileRoots(), opt.AllowRoots...)
 	certificatePaths, outsideCertificatePaths := referencedCertificatePaths(obs.CertPaths, x509Roots)
 	obs.CertificatesOutsideRoots = outsideCertificatePaths
+	for i := range obs.Contexts {
+		_, outside := referencedCertificatePaths(obs.Contexts[i].CertPaths, x509Roots)
+		obs.Contexts[i].CertificatesOutsideRoots = outside
+	}
+	dhBitsByPath := map[string]int{}
 	for _, parameterFile := range obs.DHParamPaths {
 		if budget.seen[parameterFile] {
 			continue
@@ -117,34 +195,160 @@ func runTLSConf(_ context.Context, opt Options, tool catalog.ToolID, software tl
 		if budget.files >= 128 {
 			obs.Complete = false
 			obs.Unresolved = appendDirective(obs.Unresolved, tlsconf.DirectiveDHParameters)
+			propagateConfigIssue(&obs, parameterFile, tlsconf.DirectiveDHParameters, false)
 			a.ungraded = true
-			a.fail(codes.CodeParseError, "configuration file budget exceeded; grades withheld")
+			a.fail(codes.CodeParseError, "configuration file cap exceeded; grades withheld")
 			continue
 		}
 		budget.seen[parameterFile] = true
 		budget.files++
-		data, ok, _ := a.readConfigInclude(parameterFile, int64((1<<20)-budget.bytes))
+		data, ok, reason := a.readConfigInclude(parameterFile, int64((1<<20)-budget.bytes))
 		if !ok {
 			obs.Unresolved = appendDirective(obs.Unresolved, tlsconf.DirectiveDHParameters)
+			propagateConfigIssue(&obs, parameterFile, tlsconf.DirectiveDHParameters, false)
+			a.ungraded = true
+			if reason == discover.ReasonTruncated {
+				a.fail(codes.CodeParseError, "DH parameter byte cap exceeded; grades withheld")
+			} else {
+				a.fail(codes.CodeParseError, "DH parameter file unavailable; grades withheld")
+			}
 			continue
 		}
 		budget.bytes += len(data)
+		budget.rawFiles[parameterFile] = data
 		if budget.bytes > 1<<20 {
 			obs.Complete = false
 			obs.Unresolved = appendDirective(obs.Unresolved, tlsconf.DirectiveDHParameters)
+			propagateConfigIssue(&obs, parameterFile, tlsconf.DirectiveDHParameters, false)
 			a.ungraded = true
-			a.fail(codes.CodeParseError, "configuration byte budget exceeded; grades withheld")
+			a.fail(codes.CodeParseError, "configuration byte cap exceeded; grades withheld")
 			continue
 		}
 		bits, parseErr := dhParameterBits(data)
 		if parseErr != nil {
 			obs.Unparsed = appendUniqueDirectives(obs.Unparsed, tlsconf.DirectiveDHParameters)
+			propagateConfigIssue(&obs, parameterFile, tlsconf.DirectiveDHParameters, true)
+			for i := range obs.Contexts {
+				if hasPath(obs.Contexts[i].DHParamPaths, parameterFile) {
+					obs.Contexts[i].Unparsed = appendUniqueDirectives(obs.Contexts[i].Unparsed, tlsconf.DirectiveDHParameters)
+				}
+			}
+			a.ungraded = true
+			a.fail(codes.CodeParseError, "DH parameter file malformed; grades withheld")
 			continue
 		}
+		dhBitsByPath[parameterFile] = bits
 		if obs.DHParamBits == 0 || bits < obs.DHParamBits {
 			obs.DHParamBits = bits
 		}
 	}
+	for i := range obs.Contexts {
+		for _, parameterFile := range obs.Contexts[i].DHParamPaths {
+			bits := dhBitsByPath[parameterFile]
+			if bits > 0 && (obs.Contexts[i].DHParamBits == 0 || bits < obs.Contexts[i].DHParamBits) {
+				obs.Contexts[i].DHParamBits = bits
+			}
+		}
+	}
+	applyTLSDefaults(&obs, software)
+	for i := range obs.Contexts {
+		applyTLSDefaults(&obs.Contexts[i], software)
+		obs.Contexts[i].Profile = opt.Profile
+	}
+	switch software {
+	case tlsconf.SoftwareNginx:
+		obs.DefaultBasis = tlsconf.DefaultNginxOldestSupported
+	case tlsconf.SoftwareApache:
+		obs.DefaultBasis = tlsconf.DefaultApacheBuildDependent
+	case tlsconf.SoftwareHAProxy:
+		obs.DefaultBasis = tlsconf.DefaultHAProxy32MinTLS12
+	case tlsconf.SoftwareOpenSSL:
+		obs.DefaultBasis = tlsconf.DefaultOpenSSLNoSystemDefault
+	}
+	for i := range obs.Contexts {
+		obs.Contexts[i].DefaultBasis = obs.DefaultBasis
+	}
+	for _, serving := range obs.Contexts {
+		if tlsconf.IsServingContext(serving) && serving.TLSContext && (serving.TLSStatusUnresolved || len(serving.Unresolved) > 0 || len(serving.Unparsed) > 0) {
+			a.ungraded = true
+			a.fail(codes.CodeParseError, "TLS serving context has unresolved grade-relevant configuration; verdict withheld")
+			break
+		}
+	}
+	if software == tlsconf.SoftwareOpenSSL && (len(obs.Unresolved) > 0 || len(obs.Unparsed) > 0) {
+		a.ungraded = true
+		a.fail(codes.CodeParseError, "OpenSSL TLS configuration has unresolved grade-relevant values; verdict withheld")
+	}
+	if obs.Complete && (software == tlsconf.SoftwareNginx || software == tlsconf.SoftwareApache || software == tlsconf.SoftwareHAProxy) {
+		if len(obs.Contexts) == 0 && obs.ServerContexts == 0 {
+			obs.NoTLSContexts = true
+			a.skip(entry, report.UncheckedPlaintextOrUnknown, "no TLS serving context")
+		}
+	}
+	if len(obs.Contexts) > 0 {
+		servingContexts, tlsContexts, skippedContexts := 0, 0, 0
+		for _, context := range obs.Contexts {
+			if !tlsconf.IsServingContext(context) {
+				continue
+			}
+			servingContexts++
+			if context.TLSContext {
+				tlsContexts++
+			} else {
+				skippedContexts++
+			}
+		}
+		obs.ContextsSkippedNonTLS = skippedContexts
+		if (servingContexts == 0 || tlsContexts == 0) && obs.Complete {
+			obs.NoTLSContexts = true
+			a.skip(entry, report.UncheckedPlaintextOrUnknown, "no TLS serving context")
+		}
+	}
+	findings := catalog.RunChecks(tool, catalog.Observations{catalog.ObservationLocal: obs})
+	result := a.finish(a.newTarget(entry), findings)
+	result.CertificatePaths = certificatePaths
+	result.CertificatesOutside = outsideCertificatePaths
+	return result
+}
+
+func isConfigIncludeError(err error) bool {
+	for _, sentinel := range []error{
+		errConfigIncludeDepth,
+		errConfigIncludeOperations,
+		errConfigIncludeSyntax,
+		errConfigDirectiveWork,
+		errConfigLineWork,
+		errConfigIncludeMissing,
+		errConfigFileWork,
+		errConfigIncludeCycle,
+		errConfigByteWork,
+		errConfigIncludeUnavailable,
+		errConfigGlobWork,
+		errConfigGlobOutsideRoots,
+		errUnsupportedGlobSyntax,
+		errIncludeGlobDirectory,
+	} {
+		if errors.Is(err, sentinel) {
+			return true
+		}
+	}
+	return false
+}
+
+func propagateConfigIssue(observation *tlsconf.Observation, file string, directive tlsconf.Directive, unparsed bool) {
+	for i := range observation.Contexts {
+		if !hasPath(observation.Contexts[i].DHParamPaths, file) {
+			continue
+		}
+		if unparsed {
+			observation.Contexts[i].Unparsed = appendUniqueDirectives(observation.Contexts[i].Unparsed, directive)
+		} else {
+			observation.Contexts[i].Unresolved = appendDirective(observation.Contexts[i].Unresolved, directive)
+		}
+	}
+}
+
+func applyTLSDefaults(obs *tlsconf.Observation, software tlsconf.Software) {
 	if obs.GroupsSource == "" {
 		obs.GroupsSource = tlsconf.ValueDefault
 		obs.GroupsScope = obs.Scope
@@ -166,21 +370,6 @@ func runTLSConf(_ context.Context, opt Options, tool catalog.ToolID, software tl
 			obs.Scope = tlsconf.ScopeSystemDefault
 		}
 	}
-	switch software {
-	case tlsconf.SoftwareNginx:
-		obs.DefaultBasis = tlsconf.DefaultNginxOldestSupported
-	case tlsconf.SoftwareApache:
-		obs.DefaultBasis = tlsconf.DefaultApacheBuildDependent
-	case tlsconf.SoftwareHAProxy:
-		obs.DefaultBasis = tlsconf.DefaultHAProxy32MinTLS12
-	case tlsconf.SoftwareOpenSSL:
-		obs.DefaultBasis = tlsconf.DefaultOpenSSLNoSystemDefault
-	}
-	findings := catalog.RunChecks(tool, catalog.Observations{catalog.ObservationLocal: obs})
-	result := a.finish(a.newTarget(entry), findings)
-	result.CertificatePaths = certificatePaths
-	result.CertificatesOutside = outsideCertificatePaths
-	return result
 }
 
 func x509FileRoots() []string {
@@ -220,6 +409,11 @@ func referencedCertificatePaths(paths, roots []string) ([]string, int) {
 }
 
 func listHAProxyCertificateDirectory(a *auditor, p string, budget *configBudget) ([]string, bool) {
+	if budget.directoryWalks >= 64 {
+		a.skip("HAProxy certificate directory", report.UncheckedTruncated, "certificate directory walk cap reached")
+		return nil, false
+	}
+	budget.directoryWalks++
 	dir, _, reason, err := a.opt.OpenDir(p, append(x509FileRoots(), a.opt.AllowRoots...))
 	if err != nil || dir == nil {
 		if reason != discover.ReasonNotRegularFile && reason != discover.ReasonNotFound {
@@ -233,64 +427,443 @@ func listHAProxyCertificateDirectory(a *auditor, p string, budget *configBudget)
 		a.skip("HAProxy certificate directory", report.UncheckedTruncated, "directory could not be listed for certificate handoff")
 		return nil, true
 	}
-	budget.files++
-	if len(entries) > 32 || budget.files+len(entries) > 128 {
-		budget.files += len(entries)
+	if len(entries) > 32 {
 		a.skip("HAProxy certificate directory", report.UncheckedTruncated, "certificate handoff capped; TLS grades retained")
 		return nil, true
 	}
-	budget.files += len(entries)
 	paths := make([]string, 0, len(entries))
 	for _, entry := range entries {
 		if !entry.Type().IsRegular() {
 			continue
 		}
 		ext := strings.ToLower(path.Ext(entry.Name()))
-		if ext == ".crt" || ext == ".pem" || ext == ".cer" || ext == ".der" {
+		if ext == catalog.CertificateExtCRT() || ext == catalog.CertificateExtPEM() || ext == catalog.CertificateExtCER() || ext == catalog.CertificateExtDER() {
 			paths = append(paths, path.Join(p, entry.Name()))
 		}
 	}
 	return paths, true
 }
 
-func parseTree(a *auditor, current string, raw []byte, software tlsconf.Software, parse configParser, budget *configBudget, depth int, inheritedScope tlsconf.Scope, inheritedSystemDefault string) (tlsconf.Observation, error) {
-	obs, includes, err := parse(raw, inheritedSystemDefault)
+func expandTLSConfig(a *auditor, current string, raw []byte, software tlsconf.Software, budget *configBudget, depth int, inheritedSystemDefault, initialSection string, active map[string]bool) ([]byte, error) {
+	if depth > 4 {
+		return nil, errConfigIncludeDepth
+	}
+	if software == tlsconf.SoftwareNginx && nginxContinuationAffectsTLS(raw) {
+		return nil, errConfigLineContinuation
+	}
+	statements, tokenized := budget.statements[current]
+	plain := budget.plainStatements[current]
+	if !tokenized {
+		newStatements, tokenErr := tlsconf.SourceStatements(raw, software)
+		if tokenErr != nil {
+			return nil, tokenErr
+		}
+		statements = newStatements
+		budget.statements[current] = statements
+		plain = make([]bool, len(statements))
+		for i, statement := range statements {
+			plain[i] = tlsconf.PlainStatement(statement, software)
+		}
+		budget.plainStatements[current] = plain
+	}
+	for _, statement := range statements {
+		if !isConfigIncludeStatement(statement, software) {
+			continue
+		}
+		budget.includeWork++
+		if budget.includeWork > 4096 {
+			return nil, errConfigIncludeOperations
+		}
+	}
+	obs, includes, err := tlsconf.ParseConfigStatementsForSplicing(raw, software, inheritedSystemDefault, initialSection, statements)
 	if err != nil {
-		return obs, err
+		return nil, err
 	}
-	if software == tlsconf.SoftwareApache && depth > 0 && obs.ServerContexts > 0 {
-		obs.ServerContexts--
+	budget.directives += obs.DirectiveCount
+	budget.lines += obs.LineCount
+	if budget.directives > 10000 {
+		return nil, errConfigDirectiveWork
 	}
-	if inheritedScope != tlsconf.ScopeGlobal {
-		if obs.Scope == tlsconf.ScopeGlobal {
-			obs.Scope = inheritedScope
-		}
-		if obs.GroupsScope == tlsconf.ScopeGlobal {
-			obs.GroupsScope = inheritedScope
-		}
-		if obs.VersionScope == tlsconf.ScopeGlobal {
-			obs.VersionScope = inheritedScope
-		}
-		if obs.DHParamScope == tlsconf.ScopeGlobal {
-			obs.DHParamScope = inheritedScope
-		}
-		if software == tlsconf.SoftwareNginx && inheritedScope == tlsconf.ScopeServer {
-			if obs.GroupsSource != "" {
-				obs.ServerGroupsSet = true
+	if budget.lines > 10000 {
+		return nil, errConfigLineWork
+	}
+	base := budget.base
+	if software == tlsconf.SoftwareApache {
+		if obs.ServerRoot != "" {
+			root := obs.ServerRoot
+			if !strings.HasPrefix(root, "/") {
+				root = path.Join(apacheDefaultRoot(budget.entry), base, root)
 			}
-			if obs.VersionSrc != "" {
-				obs.ServerVersionsSet = true
+			base = path.Clean(root)
+		} else if base == "" {
+			base = apacheDefaultRoot(budget.entry)
+		}
+	}
+	if depth == 0 {
+		budget.base = base
+	}
+	used := make([]bool, len(includes))
+	var expanded strings.Builder
+	for statementIndex, statement := range statements {
+		plainTokenStatement := plain[statementIndex]
+		if isConfigIncludeStatement(statement, software) && !plainTokenStatement {
+			return nil, errConfigIncludeSyntax
+		}
+		includePath, isInclude := sourceIncludePath(statement, software, plainTokenStatement)
+		if isConfigIncludeStatement(statement, software) {
+			if software == tlsconf.SoftwareApache {
+				budget.apacheIncludeSeen = true
+			}
+		}
+		if software == tlsconf.SoftwareApache {
+			fields := strings.Fields(strings.TrimSpace(statement))
+			if len(fields) > 0 {
+				keyword, _ := tlsconf.ParseApacheDirective(tlsconf.CanonicalKeyword(fields[0], software))
+				if keyword == tlsconf.ApacheServerRoot {
+					budget.apacheServerRoots++
+					if budget.apacheServerRoots > 1 || budget.apacheIncludeSeen {
+						return nil, errApacheServerRootOrdering
+					}
+				}
+			}
+		}
+		if !isInclude {
+			expanded.WriteString(rewriteRelativeTLSPaths(statement, current, base, software, plainTokenStatement))
+			expanded.WriteByte('\n')
+			continue
+		}
+		includeIndex := findInclude(includes, used, includePath)
+		if includeIndex < 0 {
+			expanded.WriteString(statement)
+			expanded.WriteByte('\n')
+			continue
+		}
+		used[includeIndex] = true
+		include := includes[includeIndex]
+		pattern := strings.Trim(include.Path, "\"'")
+		if !strings.HasPrefix(pattern, "/") {
+			pattern = path.Join(relativeIncludeBase(current, budget.entry, software, base), pattern)
+		}
+		if strings.ContainsAny(pattern, "[]{}!") {
+			return nil, errUnsupportedGlobSyntax
+		}
+		patternHasMeta := strings.ContainsAny(pattern, "*?")
+		var paths []string
+		if patternHasMeta {
+			budget.includeWork++
+			if budget.includeWork > 4096 {
+				return nil, errConfigIncludeOperations
+			}
+			result := a.globWithConfigBudget(pattern, budget)
+			if software == tlsconf.SoftwareApache && len(result.DirectoryMatches) > 0 {
+				return nil, errIncludeGlobDirectory
+			}
+			if result.Err != nil && result.Reason == discover.ReasonPathOutsideRoots {
+				return nil, errConfigGlobOutsideRoots
+			}
+			paths = append(paths, result.Matches...)
+			sort.Strings(paths)
+			complete := (result.Err == nil || result.Reason == discover.ReasonNotFound) && !result.Truncated
+			if software == tlsconf.SoftwareNginx && result.Err == nil && !result.Truncated {
+				complete = true
+			}
+			if !complete {
+				if result.Truncated {
+					a.skip("included configuration", report.UncheckedTruncated, "include expansion truncated")
+				}
+				return nil, errConfigGlobWork
+			}
+		} else {
+			paths = []string{pattern}
+		}
+		if len(paths) == 0 {
+			if include.Optional || software == tlsconf.SoftwareNginx && patternHasMeta {
+				continue
+			}
+			return nil, errConfigIncludeMissing
+		}
+		for _, file := range paths {
+			if budget.files >= 128 {
+				return nil, errConfigFileWork
+			}
+			file = path.Clean(file)
+			if active[file] {
+				return nil, errConfigIncludeCycle
+			}
+			child, cached := budget.rawFiles[file]
+			if !cached {
+				remaining := int64((1 << 20) - budget.bytes)
+				if remaining <= 0 {
+					return nil, errConfigByteWork
+				}
+				var reason discover.Reason
+				child, cached, reason = a.readConfigInclude(file, remaining)
+				if !cached {
+					if include.Optional && reason == discover.ReasonNotFound {
+						continue
+					}
+					return nil, errConfigIncludeUnavailable
+				}
+				budget.rawFiles[file] = child
+				budget.seen[file] = true
+			}
+			budget.files++
+			budget.bytes += len(child)
+			if budget.bytes > 1<<20 {
+				return nil, errConfigByteWork
+			}
+			childSystemDefault := obs.OpenSSLSystemDefaultRef
+			if childSystemDefault == "" {
+				childSystemDefault = inheritedSystemDefault
+			}
+			active[file] = true
+			childText, childErr := expandTLSConfig(a, file, child, software, budget, depth+1, childSystemDefault, include.Section, active)
+			delete(active, file)
+			if childErr != nil {
+				return nil, childErr
+			}
+			expanded.Write(childText)
+		}
+	}
+	return []byte(expanded.String()), nil
+}
+
+func isConfigIncludeStatement(statement string, software tlsconf.Software) bool {
+	fields := strings.Fields(strings.TrimSpace(statement))
+	if len(fields) == 0 {
+		return false
+	}
+	first := fields[0]
+	if software == tlsconf.SoftwareOpenSSL {
+		if equal := strings.IndexByte(first, '='); equal >= 0 {
+			first = first[:equal]
+		}
+	}
+	keyword := tlsconf.CanonicalKeyword(first, software)
+	switch software {
+	case tlsconf.SoftwareNginx:
+		return strings.EqualFold(keyword, string(tlsconf.DirectiveInclude))
+	case tlsconf.SoftwareApache:
+		directive, _ := tlsconf.ParseApacheDirective(keyword)
+		return directive == tlsconf.ApacheInclude || directive == tlsconf.ApacheIncludeOptional
+	case tlsconf.SoftwareOpenSSL:
+		return strings.EqualFold(keyword, string(tlsconf.OpenSSLInclude))
+	default:
+		return false
+	}
+}
+
+func sourceIncludePath(statement string, software tlsconf.Software, plain bool) (string, bool) {
+	if !plain {
+		return "", false
+	}
+	line := strings.TrimSpace(statement)
+	if software == tlsconf.SoftwareNginx {
+		line = strings.TrimSpace(strings.TrimSuffix(line, ";"))
+		fields := strings.Fields(line)
+		if len(fields) > 1 && strings.EqualFold(tlsconf.CanonicalKeyword(fields[0], software), string(tlsconf.DirectiveInclude)) {
+			return strings.Trim(fields[1], "\"'"), true
+		}
+	}
+	if software == tlsconf.SoftwareOpenSSL {
+		fields := strings.Fields(line)
+		if len(fields) > 0 {
+			first := fields[0]
+			if equal := strings.IndexByte(first, '='); equal >= 0 && strings.EqualFold(tlsconf.CanonicalKeyword(first[:equal], software), string(tlsconf.OpenSSLInclude)) {
+				if value := first[equal+1:]; value != "" {
+					return strings.Trim(value, "\"'"), true
+				}
+				if len(fields) > 1 {
+					return strings.TrimPrefix(strings.Trim(fields[1], "\"'"), "="), true
+				}
+			}
+		}
+		if len(fields) > 1 && strings.EqualFold(tlsconf.CanonicalKeyword(fields[0], software), string(tlsconf.OpenSSLInclude)) {
+			if fields[1] == "=" && len(fields) > 2 {
+				return strings.Trim(fields[2], "\"'"), true
+			}
+			return strings.Trim(fields[1], "\"'"), true
+		}
+	}
+	if software == tlsconf.SoftwareApache {
+		fields := strings.Fields(line)
+		if len(fields) > 1 {
+			keyword, _ := tlsconf.ParseApacheDirective(tlsconf.CanonicalKeyword(fields[0], software))
+			if keyword == tlsconf.ApacheInclude || keyword == tlsconf.ApacheIncludeOptional {
+				return strings.Trim(fields[1], "\"'"), true
 			}
 		}
 	}
-	if obs.ServerRoot != "" {
-		root := obs.ServerRoot
-		if !strings.HasPrefix(root, "/") {
-			root = path.Join(budget.base, root)
+	return "", false
+}
+
+func findInclude(includes []tlsconf.Include, used []bool, includePath string) int {
+	for i, include := range includes {
+		if !used[i] && path.Clean(strings.Trim(include.Path, "\"'")) == path.Clean(includePath) {
+			return i
 		}
-		budget.base = path.Clean(root)
 	}
-	base := relativeIncludeBase(current, budget.entry, software, budget.base)
+	return -1
+}
+
+func rewriteRelativeTLSPaths(statement, current, apacheBase string, software tlsconf.Software, plain bool) string {
+	if !plain {
+		return statement
+	}
+	fields := strings.Fields(statement)
+	if len(fields) < 2 {
+		return statement
+	}
+	suffix := ""
+	if software == tlsconf.SoftwareNginx && strings.HasSuffix(statement, ";") {
+		suffix = ";"
+	}
+	base := path.Dir(current)
+	if software == tlsconf.SoftwareApache && apacheBase != "" {
+		base = apacheBase
+	}
+	resolve := func(index int) {
+		if index >= len(fields) || strings.Contains(fields[index], "$") {
+			return
+		}
+		value := strings.Trim(fields[index], "\"';")
+		if value == "" {
+			return
+		}
+		if !strings.HasPrefix(value, "/") {
+			value = path.Join(base, value)
+		}
+		fields[index] = value
+	}
+	switch software {
+	case tlsconf.SoftwareNginx:
+		keyword, _ := tlsconf.ParseNginxDirective(tlsconf.CanonicalKeyword(fields[0], software))
+		if keyword == tlsconf.NginxSSLDHParam || keyword == tlsconf.NginxSSLCertificate {
+			resolve(1)
+		}
+	case tlsconf.SoftwareApache:
+		keyword, _ := tlsconf.ParseApacheDirective(tlsconf.CanonicalKeyword(fields[0], software))
+		if keyword == tlsconf.ApacheSSLCertificateFile {
+			resolve(1)
+		} else if keyword == tlsconf.ApacheSSLOpenSSLConfCmd && len(fields) > 2 && strings.EqualFold(fields[1], string(tlsconf.DirectiveDHParameters)) {
+			resolve(2)
+		}
+	case tlsconf.SoftwareOpenSSL:
+		pair := strings.SplitN(statement, "=", 2)
+		if len(pair) == 2 && strings.EqualFold(strings.TrimSpace(pair[0]), string(tlsconf.DirectiveDHParameters)) {
+			value := strings.Trim(strings.TrimSpace(pair[1]), "\"'")
+			if !strings.HasPrefix(value, "/") && !strings.Contains(value, "$") {
+				return pair[0] + " = " + path.Join(base, value)
+			}
+		}
+	}
+	return strings.Join(fields, " ") + suffix
+}
+
+func configParseErrorDetail(err error) string {
+	switch {
+	case errors.Is(err, tlsconf.ErrConfigLineLimit):
+		return "configuration line cap exceeded"
+	case errors.Is(err, tlsconf.ErrDirectiveLimit), errors.Is(err, errConfigDirectiveWork):
+		return "configuration directive cap exceeded"
+	case errors.Is(err, errConfigLineWork):
+		return "configuration line work cap exceeded"
+	case errors.Is(err, tlsconf.ErrConfigStatementLimit):
+		return "configuration statement cap exceeded"
+	case errors.Is(err, tlsconf.ErrConfigBlockDepth):
+		return "configuration block depth cap exceeded"
+	case errors.Is(err, errConfigIncludeDepth):
+		return "configuration include depth cap exceeded"
+	case errors.Is(err, errConfigFileWork):
+		return "configuration file cap exceeded"
+	case errors.Is(err, errConfigIncludeOperations):
+		return "configuration include operation cap exceeded"
+	case errors.Is(err, errConfigLineContinuation):
+		return "configuration line continuation unsupported"
+	case errors.Is(err, tlsconf.ErrRepeatedOpenSSLStructure):
+		return "repeated OpenSSL configuration structure"
+	case errors.Is(err, errUnsupportedGlobSyntax):
+		return "unsupported configuration glob syntax"
+	case errors.Is(err, errIncludeGlobDirectory):
+		return "configuration include glob matched directory"
+	case errors.Is(err, errConfigGlobOutsideRoots):
+		return "configuration glob path outside approved roots"
+	case errors.Is(err, errConfigByteWork):
+		return "configuration byte cap exceeded"
+	case errors.Is(err, errConfigGlobWork):
+		return "configuration glob cap exceeded"
+	case errors.Is(err, errConfigGlobBudget):
+		return "configuration glob work cap exceeded"
+	case errors.Is(err, errApacheServerRootOrdering):
+		return "Apache ServerRoot ordering unsupported"
+	default:
+		return "configuration parse incomplete"
+	}
+}
+
+func nginxContinuationAffectsTLS(data []byte) bool {
+	lines := strings.Split(string(data), "\n")
+	for index, raw := range lines {
+		line := strings.TrimSuffix(raw, "\r")
+		trimmed := strings.TrimRight(line, " \t")
+		if !strings.HasSuffix(trimmed, "\\") {
+			continue
+		}
+		prefix := strings.TrimSuffix(trimmed, "\\")
+		segmentStart := strings.LastIndexAny(prefix, ";{}") + 1
+		joined := prefix[segmentStart:]
+		for next := index + 1; next < len(lines); next++ {
+			part := strings.TrimSuffix(lines[next], "\r")
+			part = strings.TrimRight(part, " \t")
+			continues := strings.HasSuffix(part, "\\")
+			if continues {
+				part = strings.TrimSuffix(part, "\\")
+			}
+			joined += strings.TrimLeft(part, " \t")
+			if !continues {
+				break
+			}
+		}
+		if nginxJoinedStatementCouldAffectTLS(joined) {
+			return true
+		}
+	}
+	return false
+}
+
+func nginxJoinedStatementCouldAffectTLS(statement string) bool {
+	line := strings.TrimSpace(statement)
+	if line == "" || strings.HasPrefix(line, "#") {
+		return false
+	}
+	if strings.HasSuffix(line, "{") {
+		header := strings.TrimSpace(strings.TrimSuffix(line, "{"))
+		fields := strings.Fields(header)
+		if len(fields) == 0 {
+			return false
+		}
+		keyword, _ := tlsconf.ParseNginxKeyword(tlsconf.CanonicalKeyword(fields[0], tlsconf.SoftwareNginx))
+		return keyword == tlsconf.NginxBlockHTTP || keyword == tlsconf.NginxBlockStream || keyword == tlsconf.NginxBlockMail || keyword == tlsconf.NginxBlockServer
+	}
+	line = strings.TrimSpace(strings.TrimSuffix(line, ";"))
+	fields := strings.Fields(line)
+	if len(fields) == 0 {
+		return false
+	}
+	keyword := tlsconf.CanonicalKeyword(fields[0], tlsconf.SoftwareNginx)
+	directive, err := tlsconf.ParseNginxDirective(keyword)
+	if err != nil {
+		return strings.HasPrefix(strings.ToLower(keyword), string(tlsconf.NginxSSLDirectivePrefix))
+	}
+	switch directive {
+	case tlsconf.NginxInclude, tlsconf.NginxListen, tlsconf.NginxLegacySSL, tlsconf.NginxSSLProtocols, tlsconf.NginxSSLECDHCurve, tlsconf.NginxSSLConfCommand, tlsconf.NginxSSLCertificate, tlsconf.NginxSSLDHParam:
+		return true
+	default:
+		return false
+	}
+}
+
+func resolveTLSConfigPaths(obs *tlsconf.Observation, base string, software tlsconf.Software) {
 	if obs.CRTBase != "" && !strings.HasPrefix(obs.CRTBase, "/") {
 		obs.CRTBase = path.Join(base, obs.CRTBase)
 	}
@@ -321,119 +894,6 @@ func parseTree(a *auditor, current string, raw []byte, software tlsconf.Software
 			obs.DHParamPaths[i] = path.Join(base, p)
 		}
 	}
-	budget.directives += obs.DirectiveCount
-	budget.lines += obs.LineCount
-	if budget.directives > 10000 || budget.lines > 10000 {
-		obs.Complete = false
-		return obs, errors.New("configuration work budget exceeded")
-	}
-	if depth > 4 {
-		obs.Complete = false
-		obs.Unresolved = appendDirective(obs.Unresolved, tlsconf.DirectiveInclude)
-		a.ungraded = true
-		a.fail(codes.CodeParseError, "configuration include depth exceeded; grades withheld")
-		return obs, nil
-	}
-	for _, include := range includes {
-		optional := include.Optional
-		pattern := include.Path
-		patternHasMeta := strings.ContainsAny(pattern, "*?[")
-		if !strings.HasPrefix(pattern, "/") {
-			pattern = path.Join(relativeIncludeBase(current, budget.entry, software, obs.ServerRoot), pattern)
-		}
-		var paths []string
-		if patternHasMeta {
-			result := a.opt.Files.Glob(pattern, a.roots)
-			paths = result.Matches
-			complete := (result.Err == nil || result.Reason == discover.ReasonNotFound) && !result.Truncated
-			if software == tlsconf.SoftwareNginx && result.Err == nil && !result.Truncated {
-				complete = true
-			}
-			if !complete {
-				obs.Complete = false
-				obs.Unresolved = appendDirective(obs.Unresolved, tlsconf.DirectiveInclude)
-				a.ungraded = true
-				if result.Err != nil {
-					a.note("included configuration", result.Reason, nil, false)
-				}
-				if result.Truncated {
-					a.skip("included configuration", report.UncheckedTruncated, "include expansion truncated")
-				}
-				a.fail(codes.CodeParseError, "configuration include expansion incomplete; grades withheld")
-				continue
-			}
-		} else {
-			paths = []string{pattern}
-		}
-		if len(paths) == 0 {
-			if optional || software == tlsconf.SoftwareNginx && patternHasMeta {
-				continue
-			}
-			obs.Complete = false
-			obs.Unresolved = appendDirective(obs.Unresolved, tlsconf.DirectiveInclude)
-			a.ungraded = true
-			a.fail(codes.CodeParseError, "configuration include missing; grades withheld")
-			continue
-		}
-		remaining := 128 - budget.files
-		if len(paths) > remaining {
-			obs.Complete = false
-			obs.Unresolved = appendDirective(obs.Unresolved, tlsconf.DirectiveInclude)
-			a.ungraded = true
-			a.fail(codes.CodeParseError, "configuration file budget exceeded; grades withheld")
-			if remaining < 0 {
-				remaining = 0
-			}
-			paths = paths[:remaining]
-		}
-		for _, file := range paths {
-			if budget.seen[file] {
-				continue
-			}
-			if budget.files >= 128 {
-				obs.Complete = false
-				obs.Unresolved = appendDirective(obs.Unresolved, tlsconf.DirectiveInclude)
-				a.ungraded = true
-				a.fail(codes.CodeParseError, "configuration file budget exceeded; grades withheld")
-				continue
-			}
-			budget.seen[file] = true
-			budget.files++
-			child, ok, reason := a.readConfigInclude(file, int64((1<<20)-budget.bytes))
-			if !ok {
-				if include.Optional && reason == discover.ReasonNotFound {
-					continue
-				}
-				obs.Complete = false
-				obs.Unresolved = appendDirective(obs.Unresolved, tlsconf.DirectiveInclude)
-				a.ungraded = true
-				a.fail(codes.CodeParseError, "configuration include unavailable; grades withheld")
-				continue
-			}
-			budget.bytes += len(child)
-			if budget.bytes > 1<<20 {
-				obs.Complete = false
-				obs.Unresolved = appendDirective(obs.Unresolved, tlsconf.DirectiveInclude)
-				a.ungraded = true
-				a.fail(codes.CodeParseError, "configuration byte budget exceeded; grades withheld")
-				continue
-			}
-			childSystemDefault := obs.OpenSSLSystemDefaultRef
-			if childSystemDefault == "" {
-				childSystemDefault = inheritedSystemDefault
-			}
-			other, childErr := parseTree(a, file, child, software, parse, budget, depth+1, include.Scope, childSystemDefault)
-			if childErr != nil {
-				obs.Complete = false
-				obs.Unresolved = appendDirective(obs.Unresolved, tlsconf.DirectiveInclude)
-				a.ungraded = true
-				a.fail(codes.CodeParseError, "included configuration parse incomplete; grades withheld")
-				continue
-			}
-			mergeObservation(&obs, other)
-		}
-	}
-	return obs, nil
 }
 
 func relativeIncludeBase(current, entry string, software tlsconf.Software, configured string) string {
@@ -444,14 +904,19 @@ func relativeIncludeBase(current, entry string, software tlsconf.Software, confi
 		if configured != "" {
 			return configured
 		}
-		if strings.HasPrefix(entry, "/etc/apache2/") {
-			return "/etc/apache2"
-		}
-		if strings.HasPrefix(entry, "/etc/httpd/") {
-			return "/etc/httpd"
-		}
+		return apacheDefaultRoot(entry)
 	}
 	return path.Dir(current)
+}
+
+func apacheDefaultRoot(entry string) string {
+	if strings.HasPrefix(entry, catalog.ConfigRootApacheDebian()+string(os.PathSeparator)) {
+		return catalog.ConfigRootApacheDebian()
+	}
+	if strings.HasPrefix(entry, catalog.ConfigRootApacheRHEL()+string(os.PathSeparator)) {
+		return catalog.ConfigRootApacheRHEL()
+	}
+	return path.Dir(entry)
 }
 
 func (a *auditor) readConfigInclude(file string, remaining int64) ([]byte, bool, discover.Reason) {
@@ -463,9 +928,32 @@ func (a *auditor) readConfigInclude(file string, remaining int64) ([]byte, bool,
 	defer f.Close()
 	data, err := discover.ReadBounded(f, remaining)
 	if err != nil {
+		var tooLarge *discover.ErrTooLarge
+		if errors.As(err, &tooLarge) {
+			return nil, false, discover.ReasonTruncated
+		}
 		return nil, false, discover.ReasonNone
 	}
 	return data, true, discover.ReasonNone
+}
+
+func (a *auditor) globWithConfigBudget(pattern string, budget *configBudget) discover.GlobResult {
+	if files, ok := a.opt.Files.(discover.BudgetedFileAccess); ok {
+		return files.GlobWithBudget(pattern, a.roots, budget)
+	}
+	result := a.opt.Files.Glob(pattern, a.roots)
+	for i := 0; i < result.Directories; i++ {
+		if !budget.ReserveGlobDirectory() {
+			result.Truncated = true
+			result.TruncatedDetail = "aggregate glob directory budget exceeded"
+			break
+		}
+	}
+	if !budget.ReserveGlobEntries(result.Entries) {
+		result.Truncated = true
+		result.TruncatedDetail = "aggregate glob entry budget exceeded"
+	}
+	return result
 }
 
 func appendDirective(values []tlsconf.Directive, value tlsconf.Directive) []tlsconf.Directive {
@@ -477,57 +965,13 @@ func appendDirective(values []tlsconf.Directive, value tlsconf.Directive) []tlsc
 	return append(values, value)
 }
 
-func mergeObservation(dst *tlsconf.Observation, src tlsconf.Observation) {
-	if src.OpenSSLSystemDefaultRef != "" {
-		dst.OpenSSLSystemDefaultRef = src.OpenSSLSystemDefaultRef
-	}
-	if src.CRTBase != "" {
-		dst.CRTBase = src.CRTBase
-	}
-	if src.CABase != "" {
-		dst.CABase = src.CABase
-	}
-	if src.ServerRoot != "" {
-		dst.ServerRoot = src.ServerRoot
-	}
-	dst.OpenSSLSystemDefaultSeen = dst.OpenSSLSystemDefaultSeen || src.OpenSSLSystemDefaultSeen
-	dst.ServerContexts += src.ServerContexts
-	if src.ServerGroupsSet {
-		dst.ServerGroupsSet = true
-		if src.ServerGroupDirective != "" {
-			dst.ServerGroupDirective = src.ServerGroupDirective
+func hasPath(paths []string, target string) bool {
+	for _, value := range paths {
+		if value == target {
+			return true
 		}
 	}
-	if src.ServerVersionsSet {
-		dst.ServerVersionsSet = true
-		if src.ServerVersionDirective != "" {
-			dst.ServerVersionDirective = src.ServerVersionDirective
-		}
-	}
-	if !src.Complete {
-		dst.Complete = false
-	}
-	if (src.GroupsSource == tlsconf.ValueExplicit || src.GroupsSource == tlsconf.ValueSystemDefault) && (dst.GroupsSource == "" || tlsconf.ScopeCanOverride(dst.GroupsScope, src.GroupsScope)) {
-		dst.Groups = src.Groups
-		dst.GroupsSource = src.GroupsSource
-		dst.GroupsScope = src.GroupsScope
-		dst.UnknownGroups = src.UnknownGroups
-		dst.Scope = src.Scope
-	}
-	if src.MinVersion != "" && (dst.MinVersion == "" || tlsconf.ScopeCanOverride(dst.VersionScope, src.VersionScope)) {
-		dst.MinVersion = src.MinVersion
-		dst.VersionScope = src.VersionScope
-		dst.VersionSrc = src.VersionSrc
-		dst.Scope = src.Scope
-	}
-	if src.DHParamScope != "" && (dst.DHParamScope == "" || tlsconf.ScopeCanOverride(dst.DHParamScope, src.DHParamScope)) {
-		dst.DHParamScope = src.DHParamScope
-	}
-	dst.CertPaths = append(dst.CertPaths, src.CertPaths...)
-	dst.CAPaths = append(dst.CAPaths, src.CAPaths...)
-	dst.DHParamPaths = append(dst.DHParamPaths, src.DHParamPaths...)
-	dst.Unresolved = appendUniqueDirectives(dst.Unresolved, src.Unresolved...)
-	dst.Unparsed = appendUniqueDirectives(dst.Unparsed, src.Unparsed...)
+	return false
 }
 
 func dhParameterBits(data []byte) (int, error) {

@@ -9,7 +9,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/local/tlsconf"
 )
 
-func init() { registerTLSConfParser(tlsconf.SoftwareApache, apacheconfig.ParseWithState) }
+func init() { registerTLSConfParser(tlsconf.SoftwareApache, apacheconfig.ParseWithSectionState) }
 func RunApacheConfig(ctx context.Context, opt Options) Result {
-	return runTLSConf(ctx, opt, catalog.ToolApacheConfig, tlsconf.SoftwareApache, apacheconfig.ParseWithState)
+	return runTLSConf(ctx, opt, catalog.ToolApacheConfig, tlsconf.SoftwareApache, apacheconfig.ParseWithSectionState)
 }

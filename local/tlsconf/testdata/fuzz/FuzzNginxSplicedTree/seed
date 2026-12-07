@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("http { server { listen 443 ssl; ssl_protocols TLSv1.3; } }")

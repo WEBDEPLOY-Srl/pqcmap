@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("[system_default_sect]\nMinProtocol = TLSv1.2\nGroups = X25519MLKEM768:secp384r1\n")

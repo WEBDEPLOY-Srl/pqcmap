@@ -36,6 +36,10 @@ func Glob(pattern string, roots []string) GlobResult {
 	return GlobResult{Reason: ReasonUnsupportedPlatform, Err: &PathError{Path: pattern, Component: pattern, Reason: ReasonUnsupportedPlatform, Err: errUnsupportedPlatform}}
 }
 
+func GlobWithBudget(pattern string, roots []string, _ GlobWorkBudget) GlobResult {
+	return Glob(pattern, roots)
+}
+
 // ValidateOperatorRoot is unsupported outside Linux in phase 2.
 func ValidateOperatorRoot(dir string) (string, error) {
 	return "", &PathError{Path: dir, Component: dir, Reason: ReasonUnsupportedPlatform, Err: errUnsupportedPlatform}

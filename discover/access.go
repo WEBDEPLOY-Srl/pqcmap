@@ -21,6 +21,16 @@ type FileAccess interface {
 	Glob(pattern string, roots []string) GlobResult
 }
 
+type GlobWorkBudget interface {
+	ReserveGlobDirectory() bool
+	RemainingGlobEntries() int
+	ReserveGlobEntries(count int) bool
+}
+
+type BudgetedFileAccess interface {
+	GlobWithBudget(pattern string, roots []string, budget GlobWorkBudget) GlobResult
+}
+
 // WalkAccess is the production FileAccess.
 type WalkAccess struct{}
 
@@ -28,6 +38,9 @@ func (WalkAccess) Open(p string, roots []string) (*os.File, string, Reason, erro
 	return OpenUnderRoots(p, roots)
 }
 func (WalkAccess) Glob(pattern string, roots []string) GlobResult { return Glob(pattern, roots) }
+func (WalkAccess) GlobWithBudget(pattern string, roots []string, budget GlobWorkBudget) GlobResult {
+	return GlobWithBudget(pattern, roots, budget)
+}
 
 // runLog collects unchecked entries and operator notices of one run.
 type runLog struct {

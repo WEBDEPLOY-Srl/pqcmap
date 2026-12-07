@@ -9,7 +9,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/local/tlsconf"
 )
 
-func init() { registerTLSConfParser(tlsconf.SoftwareOpenSSL, opensslcnf.ParseWithSystemDefault) }
+func init() { registerTLSConfParser(tlsconf.SoftwareOpenSSL, opensslcnf.ParseWithSectionState) }
 func RunOpenSSLCNF(ctx context.Context, opt Options) Result {
-	return runTLSConf(ctx, opt, catalog.ToolOpenSSLCNF, tlsconf.SoftwareOpenSSL, opensslcnf.ParseWithSystemDefault)
+	return runTLSConf(ctx, opt, catalog.ToolOpenSSLCNF, tlsconf.SoftwareOpenSSL, opensslcnf.ParseWithSectionState)
 }

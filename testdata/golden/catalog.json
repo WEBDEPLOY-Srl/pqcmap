@@ -3816,7 +3816,9 @@
         ],
         "rootOnly": null,
         "roots": [
-          "/etc/nginx"
+          "/etc/nginx",
+          "/usr/share/nginx",
+          "/etc/letsencrypt"
         ],
         "packages": [
           "nginx"

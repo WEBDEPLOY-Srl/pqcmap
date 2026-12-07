@@ -44,3 +44,7 @@
 ./local/apacheconfig FuzzApacheConfig
 ./local/haproxyconfig FuzzHAProxyConfig
 ./local/opensslcnf FuzzOpenSSLCnf
+./local/tlsconf FuzzNginxSplicedTree
+./local/tlsconf FuzzApacheSplicedTree
+./local/tlsconf FuzzHAProxyTree
+./local/tlsconf FuzzOpenSSLCnfTree

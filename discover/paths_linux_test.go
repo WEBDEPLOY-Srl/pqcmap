@@ -470,6 +470,19 @@ func TestGlobLiteralAndNoMatch(t *testing.T) {
 	}
 }
 
+func TestGlobReportsFinalDirectoryMatches(t *testing.T) {
+	base := fixture(t)
+	root := filepath.Join(base, "etc/apache2")
+	dir := filepath.Join(root, "conf-enabled", "site.d")
+	file := filepath.Join(root, "conf-enabled", "site.conf")
+	writeFile(t, filepath.Join(dir, "nested.conf"), "x", 0o644)
+	writeFile(t, file, "x", 0o644)
+	result := Glob(filepath.Join(root, "conf-enabled", string(testPathGlobWildcard)), []string{root})
+	if result.Err != nil || result.Truncated || len(result.Matches) != 1 || result.Matches[0] != file || len(result.DirectoryMatches) != 1 || result.DirectoryMatches[0] != dir {
+		t.Fatalf("matches=%v directory matches=%v truncated=%v err=%v", result.Matches, result.DirectoryMatches, result.Truncated, result.Err)
+	}
+}
+
 func TestGlobUnreadableDirectoryIsRootRequired(t *testing.T) {
 	skipIfRoot(t)
 	base := fixture(t)
@@ -868,6 +881,48 @@ func TestGlobWorkBudget(t *testing.T) {
 	res = (&walker{globEntries: 12}).glob(pattern, []string{root})
 	if !res.Truncated || res.TruncatedDetail != "glob work budget: more than 12 entries listed" || len(res.Matches) >= 20 {
 		t.Fatalf("entries budget: matches=%d truncated=%v detail=%q", len(res.Matches), res.Truncated, res.TruncatedDetail)
+	}
+}
+
+type testAggregateGlobBudget struct {
+	max, directories, entries int
+}
+
+func (budget *testAggregateGlobBudget) ReserveGlobDirectory() bool {
+	if budget.directories+budget.entries >= budget.max {
+		return false
+	}
+	budget.directories++
+	return true
+}
+
+func (budget *testAggregateGlobBudget) RemainingGlobEntries() int {
+	return budget.max - budget.directories - budget.entries
+}
+
+func (budget *testAggregateGlobBudget) ReserveGlobEntries(count int) bool {
+	if count < 0 || count > budget.RemainingGlobEntries() {
+		return false
+	}
+	budget.entries += count
+	return true
+}
+
+func TestGlobWithBudgetStopsInsideOneLargeDirectory(t *testing.T) {
+	base := fixture(t)
+	root := filepath.Join(base, "var/lib/pqcmap")
+	dir := filepath.Join(root, "glob")
+	for i := 0; i < 200; i++ {
+		writeFile(t, filepath.Join(dir, fmt.Sprintf("entry-%03d.other", i)), "x", 0o644)
+	}
+	budget := &testAggregateGlobBudget{max: 64}
+	pattern := filepath.Join(dir, "*.absent")
+	result := GlobWithBudget(pattern, []string{root}, budget)
+	if !result.Truncated || result.TruncatedDetail != "aggregate glob entry budget exceeded" {
+		t.Fatalf("truncated=%v detail=%q", result.Truncated, result.TruncatedDetail)
+	}
+	if result.Entries != 63 || budget.entries != 63 || budget.directories != 1 {
+		t.Fatalf("glob work entries=%d dirs=%d budget entries=%d dirs=%d", result.Entries, result.Directories, budget.entries, budget.directories)
 	}
 }
 

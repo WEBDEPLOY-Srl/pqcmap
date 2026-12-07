@@ -81,12 +81,28 @@ func (f fixture) Open(p string, roots []string) (*os.File, string, discover.Reas
 }
 
 func (f fixture) Glob(pattern string, roots []string) discover.GlobResult {
+	return f.glob(pattern, roots, nil)
+}
+
+func (f fixture) GlobWithBudget(pattern string, roots []string, budget discover.GlobWorkBudget) discover.GlobResult {
+	return f.glob(pattern, roots, budget)
+}
+
+func (f fixture) glob(pattern string, roots []string, budget discover.GlobWorkBudget) discover.GlobResult {
 	f.mu.Lock()
 	*f.globbed = append(*f.globbed, pattern)
 	f.mu.Unlock()
-	res := discover.Glob(f.base+pattern, f.roots(roots))
+	var res discover.GlobResult
+	if budget == nil {
+		res = discover.Glob(f.base+pattern, f.roots(roots))
+	} else {
+		res = discover.GlobWithBudget(f.base+pattern, f.roots(roots), budget)
+	}
 	for i, m := range res.Matches {
 		res.Matches[i] = strings.TrimPrefix(m, f.base)
+	}
+	for i, m := range res.DirectoryMatches {
+		res.DirectoryMatches[i] = strings.TrimPrefix(m, f.base)
 	}
 	if res.Err != nil {
 		res.Err.Component = strings.TrimPrefix(res.Err.Component, f.base)
