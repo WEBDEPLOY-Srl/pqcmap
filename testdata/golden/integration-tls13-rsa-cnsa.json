@@ -2,9 +2,9 @@
   "schemaVersion": "pqcmap-report/v1",
   "scanner": {
     "name": "pqcmap",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "commit": "development",
-    "catalogVersion": "2026.12"
+    "catalogVersion": "2026.12.1"
   },
   "profile": "cnsa",
   "generatedAt": "2026-12-04T10:00:00Z",
@@ -26,7 +26,7 @@
           "observed": {
             "selectedGroup": "X25519MLKEM768"
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/tls.groups.md#tlsgroupsdefault_hybrid"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tls.groups.md#tlsgroupsdefault_hybrid"
         },
         {
           "check": "tls.groups",
@@ -45,7 +45,7 @@
               "P-521"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/tls.groups.md#tlsgroupsno_interim_fallback"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tls.groups.md#tlsgroupsno_interim_fallback"
         },
         {
           "check": "tls.groups",
@@ -64,7 +64,7 @@
               "P-521"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/tls.groups.md#tlsgroupspq_only"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tls.groups.md#tlsgroupspq_only"
         },
         {
           "check": "tls.versions",
@@ -75,7 +75,7 @@
           "observed": {
             "tls12": "rejected"
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/tls.versions.md#tlsversionstls13_only"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tls.versions.md#tlsversionstls13_only"
         },
         {
           "check": "tls.certificate",
@@ -87,7 +87,7 @@
             "keyAlgorithm": "RSA-2048",
             "verifiedWithSystemRoots": false
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/tls.certificate.md#tlscertificatekey_rsa_2048_to_3071"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tls.certificate.md#tlscertificatekey_rsa_2048_to_3071"
         }
       ],
       "observations": {

@@ -2,26 +2,27 @@
 
 `pqcmap` helps operators and security teams check post-quantum readiness on hosts they own or are authorised to test.
 
-**Status:** pre-release; first public release planned as `0.2.0`.
+**Status:** `0.2.0` is the first public release.
 
 `pqcmap` is an open-source Go CLI and importable library for grading TLS, SSH, SMTP STARTTLS, and IMAP STARTTLS against NSA advisory PP-26-4956 and the pragmatic and CNSA profiles. It records what a server selects or offers, applies closed reason codes and outcomes, and emits text, Markdown, Prometheus, versioned JSON, and CycloneDX 1.6 CBOM reports.
 
 ## Install
 
-Requires Go 1.27.0 or later. Install the latest published version:
+Requires Go 1.27.0 or later. Install the published `0.2.0` release or the latest release:
 
 ```sh
+go install github.com/WEBDEPLOY-Srl/pqcmap/cmd/pqcmap@v0.2.0
 go install github.com/WEBDEPLOY-Srl/pqcmap/cmd/pqcmap@latest
 ```
 
-This command works after `v0.2.0` is tagged. Until then, [build from source](#building).
+Both commands work after the `v0.2.0` tag is published.
 
 ## Building
 
 Build the current checkout:
 
 ```sh
-GOTOOLCHAIN=local CGO_ENABLED=0 go build -o pqcmap ./cmd/pqcmap
+GOTOOLCHAIN=local CGO_ENABLED=0 go build -trimpath -o pqcmap ./cmd/pqcmap
 ```
 
 The binary builds on Windows. `scan` with explicit targets works there; `discover`, `check`, and `audit` require Linux and report `unsupported_platform` (exit 3) elsewhere.

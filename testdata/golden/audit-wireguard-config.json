@@ -3,9 +3,9 @@
   "schemaVersion": "pqcmap-report/v1",
   "scanner": {
     "name": "pqcmap",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "commit": "development",
-    "catalogVersion": "2026.12"
+    "catalogVersion": "2026.12.1"
   },
   "profile": "pragmatic",
   "generatedAt": "2026-12-04T10:00:00Z",
@@ -31,7 +31,7 @@
             ],
             "peersWithoutPSK": 1
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/wireguard.psk.md#wireguardpskmissing_on_peers"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/wireguard.psk.md#wireguardpskmissing_on_peers"
         }
       ],
       "observations": {
@@ -58,7 +58,7 @@
           "observed": {
             "peerCount": 1
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/wireguard.psk.md#wireguardpskall_peers_present"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/wireguard.psk.md#wireguardpskall_peers_present"
         }
       ],
       "observations": {

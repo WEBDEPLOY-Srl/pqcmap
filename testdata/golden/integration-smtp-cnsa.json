@@ -2,9 +2,9 @@
   "schemaVersion": "pqcmap-report/v1",
   "scanner": {
     "name": "pqcmap",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "commit": "development",
-    "catalogVersion": "2026.12"
+    "catalogVersion": "2026.12.1"
   },
   "profile": "cnsa",
   "generatedAt": "2026-12-04T10:00:00Z",
@@ -26,7 +26,7 @@
           "observed": {
             "starttlsOffered": "yes"
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/starttls.offered.md#starttlsofferedyes"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/starttls.offered.md#starttlsofferedyes"
         },
         {
           "check": "tls.groups",
@@ -37,7 +37,7 @@
           "observed": {
             "selectedGroup": "X25519MLKEM768"
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/tls.groups.md#tlsgroupsdefault_hybrid"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tls.groups.md#tlsgroupsdefault_hybrid"
         },
         {
           "check": "tls.groups",
@@ -61,7 +61,7 @@
               "MLKEM1024"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/tls.groups.md#tlsgroupsclassical_accepted_alone"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tls.groups.md#tlsgroupsclassical_accepted_alone"
         },
         {
           "check": "tls.groups",
@@ -77,7 +77,7 @@
               "P-521"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/tls.groups.md#tlsgroupsp384_accepted_alone"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tls.groups.md#tlsgroupsp384_accepted_alone"
         },
         {
           "check": "tls.groups",
@@ -93,7 +93,7 @@
               "P-521"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/tls.groups.md#tlsgroupsp521_accepted_alone"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tls.groups.md#tlsgroupsp521_accepted_alone"
         },
         {
           "check": "tls.versions",
@@ -104,7 +104,7 @@
           "observed": {
             "tls12": "accepted"
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/tls.versions.md#tlsversionstls12_accepted"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tls.versions.md#tlsversionstls12_accepted"
         },
         {
           "check": "tls.certificate",
@@ -116,7 +116,7 @@
             "keyAlgorithm": "ECDSA P-256",
             "verifiedWithSystemRoots": false
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/tls.certificate.md#tlscertificatekey_p256"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tls.certificate.md#tlscertificatekey_p256"
         }
       ],
       "observations": {

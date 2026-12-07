@@ -362,7 +362,7 @@ func TestReportEnumParsers(t *testing.T) {
 }
 
 func TestJSONUnmarshalValidatesTypedReportEnums(t *testing.T) {
-	r := New(catalog.Pragmatic, "0.1.1", "test")
+	r := New(catalog.Pragmatic, "test-version", "test")
 	r.Mode, r.Privilege = ModeScan, PrivilegeDefault
 	r.Targets = []Target{{ID: string(catalog.SchemeTLS) + "://example.org:443", Tool: catalog.ToolTLS, Address: "example.org:443", Name: "example.org", Source: TargetSourceArgument, Verdict: catalog.Pass, Findings: []Finding{}, Observations: Observations{TLS: nil, SSH: nil}, Errors: []Error{{Stage: codes.StageBaseline, Code: codes.CodeTimeout, Message: "probe timed out"}}}}
 	r.Unchecked = []Unchecked{{Kind: UncheckedKindSocket, Subject: "example.org:443", Reason: UncheckedNoTool, Detail: "not checked"}}

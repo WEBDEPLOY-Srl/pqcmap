@@ -1,6 +1,6 @@
 # Security policy
 
-Supported versions: latest stable release only. Pre-release snapshots are unsupported. Until 0.2.0, report issues against main.
+Supported versions: 0.2.x (latest release line). Pre-release snapshots are unsupported.
 
 Report vulnerabilities by email to `security@webdeploy.it` or using [GitHub private vulnerability reporting](https://github.com/WEBDEPLOY-Srl/pqcmap/security/advisories/new). Do not include credentials, private keys, or production scan output in a public issue.
 

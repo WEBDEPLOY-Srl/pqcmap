@@ -222,9 +222,9 @@
   "schemaVersion": "pqcmap-report/v1",
   "scanner": {
     "name": "pqcmap",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "commit": "development",
-    "catalogVersion": "2026.12"
+    "catalogVersion": "2026.12.1"
   },
   "profile": "pragmatic",
   "generatedAt": "2026-12-04T10:00:00Z",

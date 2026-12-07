@@ -1,4 +1,5 @@
 {
+  "catalogVersion": "2026.12.1",
   "tools": [
     {
       "id": "tls",

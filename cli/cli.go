@@ -21,7 +21,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
-var version = "0.1.1"
+var version = "0.2.0"
 var commit = "development"
 
 type command struct {
@@ -189,6 +189,7 @@ func versionUsage(prog string, w io.Writer) {
 }
 
 type catalogExport struct {
+	CatalogVersion     string                      `json:"catalogVersion"`
 	Tools              []catalog.Tool              `json:"tools"`
 	Coverage           []catalog.Coverage          `json:"coverage"`
 	CoverageSources    []catalog.CoverageSource    `json:"coverageSources"`
@@ -311,7 +312,8 @@ func catalogCmd(prog string, args []string, out, errOut io.Writer) int {
 		enc := json.NewEncoder(out)
 		enc.SetIndent("", "  ")
 		e := enc.Encode(catalogExport{
-			Tools: catalog.Default.Tools, Coverage: catalog.Default.Coverage,
+			CatalogVersion: catalog.CatalogVersion,
+			Tools:          catalog.Default.Tools, Coverage: catalog.Default.Coverage,
 			CoverageSources: catalog.CoverageSources, SupportedProtocols: catalog.SupportedProtocols,
 			SocketIdentified: report.SocketIdentifiedValues, NameSources: report.NameSourceValues,
 			SoftwareSources: report.SoftwareSourceValues,

@@ -367,7 +367,7 @@ func TestPhaseTwoReportAdditionsValidate(t *testing.T) {
 		return schema.Validate(decoded)
 	}
 	validReport := map[string]any{
-		"schemaVersion": report.ReportSchemaV1, "scanner": map[string]any{"name": report.ScannerPQCMap, "version": "0.1.1", "commit": "test", "catalogVersion": "2026.12"},
+		"schemaVersion": report.ReportSchemaV1, "scanner": map[string]any{"name": report.ScannerPQCMap, "version": "test-version", "commit": "test", "catalogVersion": catalog.CatalogVersion},
 		"profile": catalog.Pragmatic, "mode": report.ModeDiscover, "privilege": report.PrivilegeDefault, "generatedAt": "2026-12-05T00:00:00Z",
 		"targets": []any{map[string]any{"id": string(catalog.SchemeTLS) + "://example.org:443", "tool": catalog.ToolTLS, "address": "example.org:443", "name": "example.org", "host": nil, "source": report.TargetSourceNmap, "verdict": catalog.Pass, "findings": []any{}, "observations": map[string]any{string(catalog.ObservationTLS): nil, string(catalog.ObservationSSH): nil, string(catalog.ObservationSTARTTLS): nil}, "errors": []any{}, "durationMs": 0}}, "summary": map[string]any{"targets": 1, string(catalog.Pass): 1, string(catalog.Warn): 0, string(catalog.Fail): 0, string(catalog.Error): 0},
 		"inventory": map[string]any{"hostname": "example.org", "platform": "linux/amd64", "sockets": []any{}, "names": map[string]any{"sources": []any{report.NameSourceHostname}, "count": 1}, "files": []any{}, "software": []any{}},
@@ -422,7 +422,7 @@ func TestTypedReportMarshalsAndValidates(t *testing.T) {
 	}
 
 	process, hint := "sshd", "https"
-	r := report.New(catalog.Pragmatic, "0.1.1", "test")
+	r := report.New(catalog.Pragmatic, "test-version", "test")
 	r.Mode, r.Privilege = report.ModeDiscover, report.PrivilegeDefault
 	r.Inventory = &report.Inventory{
 		Hostname: "example.org", Platform: "linux/amd64",

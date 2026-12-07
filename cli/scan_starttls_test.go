@@ -210,7 +210,7 @@ func TestMailReportGoldens(t *testing.T) {
 				if got := sessions(); got != 10 {
 					t.Fatalf("mail prelude sessions=%d, want 10", got)
 				}
-				r := report.New(profile, "0.1.1", "development")
+				r := report.New(profile, version, "development")
 				r.Targets = []report.Target{target}
 				r.Recount()
 				var output bytes.Buffer

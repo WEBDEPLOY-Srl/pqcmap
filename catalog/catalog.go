@@ -26,7 +26,7 @@ const (
 	KindSSH        Kind    = "ssh"
 	KindSTARTTLS   Kind    = "starttls"
 	KindLocal      Kind    = "local"
-	CatalogVersion         = "2026.12"
+	CatalogVersion         = "2026.12.1"
 )
 
 type ReasonSpec struct {

@@ -26,7 +26,7 @@ func TestReadOnlyCommands(t *testing.T) {
 	for _, tc := range []struct {
 		args     []string
 		contains string
-	}{{[]string{string(CommandCatalog), "-" + string(FlagJSON)}, fmt.Sprintf(`"id": "%s"`, catalog.ToolTLS)}, {[]string{string(CommandExplain), string(catalog.ReasonTLSGroupsClassicalAcceptedAlone)}, "### " + string(catalog.ReasonTLSGroupsClassicalAcceptedAlone)}, {[]string{string(CommandExplain), string(catalog.CheckSSHKEX)}, "# " + string(catalog.CheckSSHKEX) + ":"}, {[]string{string(CommandVersion)}, fmt.Sprintf("%s 0.1.1", ProgramPQCMap)}} {
+	}{{[]string{string(CommandCatalog), "-" + string(FlagJSON)}, fmt.Sprintf(`"id": "%s"`, catalog.ToolTLS)}, {[]string{string(CommandExplain), string(catalog.ReasonTLSGroupsClassicalAcceptedAlone)}, "### " + string(catalog.ReasonTLSGroupsClassicalAcceptedAlone)}, {[]string{string(CommandExplain), string(catalog.CheckSSHKEX)}, "# " + string(catalog.CheckSSHKEX) + ":"}, {[]string{string(CommandVersion)}, fmt.Sprintf("%s %s", ProgramPQCMap, version)}} {
 		var out, errOut bytes.Buffer
 		if code := run(tc.args, &out, &errOut); code != 0 {
 			t.Fatalf("%v: code %d: %s", tc.args, code, errOut.String())
@@ -108,8 +108,8 @@ func TestUnknownCommandPrintsUsageToStderr(t *testing.T) {
 }
 
 func TestGoldenVersionNormalizationIsFieldScoped(t *testing.T) {
-	input := []byte(`{"note":"release 0.1.1","scanner":{"version":"0.1.1"},"docUrl":"https://example.org/blob/v0.1.1/docs/check.md"}`)
-	want := []byte(`{"note":"release 0.1.1","scanner":{"version":"0.1.0"},"docUrl":"https://example.org/blob/v0.1.0/docs/check.md"}`)
+	input := []byte(fmt.Sprintf(`{"note":"release test-version","scanner":{"version":"%s"},"docUrl":"https://example.org/blob/v%s/docs/check.md"}`, version, version))
+	want := []byte(fmt.Sprintf(`{"note":"release test-version","scanner":{"version":"%s"},"docUrl":"https://example.org/blob/v%s/docs/check.md"}`, version, version))
 	if got := normalizeGolden(input); !bytes.Equal(got, want) {
 		t.Fatalf("scoped version normalization\n got: %s\nwant: %s", got, want)
 	}
@@ -149,6 +149,9 @@ func TestCatalogJSONMatchesGolden(t *testing.T) {
 	var out, errOut bytes.Buffer
 	if code := run([]string{string(CommandCatalog), "-" + string(FlagJSON)}, &out, &errOut); code != 0 {
 		t.Fatalf("catalog exit = %d: %s", code, errOut.String())
+	}
+	if !strings.Contains(out.String(), fmt.Sprintf(`"catalogVersion": "%s"`, catalog.CatalogVersion)) {
+		t.Fatalf("catalog JSON omits catalog version %s", catalog.CatalogVersion)
 	}
 	path := filepath.Join("..", "testdata", "golden", "catalog.json")
 	if *updateGolden {
@@ -267,8 +270,8 @@ func normalizeGolden(data []byte) []byte {
 	data = durationField.ReplaceAll(data, []byte(`${1}0`))
 	data = fingerprintField.ReplaceAll(data, []byte(`${1}"normalized"`))
 	data = certificateExpiryField.ReplaceAll(data, []byte(`${1}"2026-12-04T10:00:00Z"`))
-	data = scannerVersionField.ReplaceAll(data, []byte(`${1}"0.1.0"`))
-	data = docURLVersionField.ReplaceAll(data, []byte(`${1}0.1.0${2}`))
+	data = scannerVersionField.ReplaceAll(data, []byte(`${1}"`+version+`"`))
+	data = docURLVersionField.ReplaceAll(data, []byte(`${1}`+version+`${2}`))
 	return targetPortField.ReplaceAll(data, []byte(`${1}:<port>${2}`))
 }
 

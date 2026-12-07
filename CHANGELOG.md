@@ -1,26 +1,59 @@
 # Changelog
 
+All notable changes to this project are documented here.
+
 ## [Unreleased]
+
+## [0.2.0] - 2026-12-07
 
 ### Added
 
-- Add CycloneDX 1.6 CBOM output for observed network cryptography.
-- Map local cryptographic audits into CBOM assets and occurrences.
-
-### Fixed
-
-- Support Windows builds; validate operator files with `Lstat` and `os.SameFile` on non-Unix platforms.
-- Open stored reports on Windows without following reparse points; remove `report.Observations.Local` so schema-v1 omits the reserved field.
-- Explain stored reports with identifiers from newer catalogs.
-- Fail Unix FIFO tests on `mkfifo` errors; verify Windows vet and 386 builds in CI; document catalog identifier lookup.
-- Map local GnuPG algorithms by recognized curve names and composite reasons; omit failed WireGuard inventories.
-- Use stable local TLS protocol references and namespaced WireGuard PSK properties.
+- Add Linux host discovery and checking for local listeners, configuration files, package versions, and coverage gaps; accept nmap XML for remote inventory.
+- Add local audits for OpenSSH, Caddy, WireGuard, GnuPG keyrings, X.509 files, and JWKS files.
+- Add SMTP and IMAP STARTTLS scanning, bounded target files, stored-report rendering, and Markdown and Prometheus output.
+- Add CycloneDX 1.6 CBOM output for observed network cryptography and local audit evidence.
+- Publish report identifier sets in `pqcmap catalog --json`.
+- Include the catalog version in `pqcmap catalog --json`.
 
 ### Changed
 
+- Rename pqgrade to pqcmap (module path, binary, metric prefix, SSH identification, report scanner name).
+- Reserve `observations.local` in report schema v1 and keep local-audit evidence in `findings[].observed`.
 - Omit `observations.starttls` from JSON reports when STARTTLS has no TLS observation.
-- Publish report identifier sets in `pqcmap catalog --json`.
-- Renamed from pqgrade to pqcmap (module path, binary, metric prefix, SSH identification, report scanner name).
-- `observations.local` is absent and reserved in report schema v1; local-audit evidence stays in `findings[].observed`.
-- Amend report schema v1 for catalog identifiers; reserve `dkim_selector_unknown` for 0.3.0 DNS support.
-- Omit `observations.starttls` from JSON reports when STARTTLS has no TLS observation.
+- Amend report schema v1 for catalog identifiers; keep catalog identifier fields open and reserve `dkim_selector_unknown` for future DNS support.
+- Support Windows builds and explicit-target scans; require Linux for local discovery and audits.
+
+### Fixed
+
+- Support Windows operator-file checks and open stored reports without following reparse points.
+- Explain stored reports containing identifiers from newer catalogs.
+- Map local GnuPG algorithms by recognized curve names and composite reasons; omit failed WireGuard inventories.
+- Use stable local TLS protocol references and namespaced WireGuard PSK properties.
+- Bound discovery work and input parsing, verify walked paths, sanitize remote input, and retain incomplete discovery results in the coverage manifest.
+- Verify Windows vet and 386 builds in CI; fail Unix FIFO tests when `mkfifo` fails.
+
+## [0.1.1] - 2026-12-04
+
+### Added
+
+- Add command-specific help, text and Markdown report guidance, and profile-specific evidence.
+
+### Changed
+
+- Refine text report wrapping and evidence selection; correct catalog attributions and hybrid and P-521 guidance.
+- Set the RSA certificate size range to 3072 bits and above.
+
+### Fixed
+
+- Quote remote report values and wrap report headers safely.
+
+## [0.1.0] - 2026-12-04
+
+### Added
+
+- Add TLS and SSH posture checks against the pragmatic profile, with bounded probes and versioned JSON reports.
+- Add a catalog and CLI for scanning TLS and SSH targets, with text and JSON output.
+- Add source-policy checks and normalized golden-report tests.
+
+[Unreleased]: https://github.com/WEBDEPLOY-Srl/pqcmap/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/WEBDEPLOY-Srl/pqcmap/releases/tag/v0.2.0

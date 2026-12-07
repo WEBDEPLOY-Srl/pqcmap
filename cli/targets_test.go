@@ -213,7 +213,7 @@ func TestTargetsFileReportGolden(t *testing.T) {
 	if smtpSessions() != 10 || imapSessions() != 10 {
 		t.Fatalf("mail prelude sessions smtp=%d imap=%d, want 10 each", smtpSessions(), imapSessions())
 	}
-	r := report.New(catalog.Pragmatic, "0.1.1", "development")
+	r := report.New(catalog.Pragmatic, version, "development")
 	r.Mode = report.ModeScan
 	r.Targets = targetsReport
 	r.Recount()

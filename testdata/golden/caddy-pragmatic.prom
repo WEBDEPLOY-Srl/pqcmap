@@ -1,6 +1,6 @@
 # HELP pqcmap_info Scanner build and run information.
 # TYPE pqcmap_info gauge
-pqcmap_info{version="0.1.0",commit="development",catalogVersion="2026.12",profile="pragmatic",mode=""} 1
+pqcmap_info{version="0.2.0",commit="development",catalogVersion="2026.12.1",profile="pragmatic",mode=""} 1
 # HELP pqcmap_scan_timestamp_seconds Report generation time in Unix seconds.
 # TYPE pqcmap_scan_timestamp_seconds gauge
 pqcmap_scan_timestamp_seconds 1.7963784e+09

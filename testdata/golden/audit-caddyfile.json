@@ -11,9 +11,9 @@
   "schemaVersion": "pqcmap-report/v1",
   "scanner": {
     "name": "pqcmap",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "commit": "development",
-    "catalogVersion": "2026.12"
+    "catalogVersion": "2026.12.1"
   },
   "profile": "cnsa",
   "generatedAt": "2026-12-04T10:00:00Z",
@@ -37,7 +37,7 @@
               "legacy.example.org"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/caddy.tls.md#caddytlscurves_unset"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/caddy.tls.md#caddytlscurves_unset"
         },
         {
           "check": "caddy.tls",
@@ -54,7 +54,7 @@
               "site.example.org"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/caddy.tls.md#caddytlscurves_hybrid_p384_only"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/caddy.tls.md#caddytlscurves_hybrid_p384_only"
         },
         {
           "check": "caddy.tls",
@@ -71,7 +71,7 @@
               "site.example.org"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/caddy.tls.md#caddytlskey_type_p384_or_rsa4096"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/caddy.tls.md#caddytlskey_type_p384_or_rsa4096"
         },
         {
           "check": "caddy.tls",
@@ -84,7 +84,7 @@
               "legacy.example.org"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/caddy.tls.md#caddytlsprotocols_allow_tls12"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/caddy.tls.md#caddytlsprotocols_allow_tls12"
         },
         {
           "check": "caddy.tls",
@@ -97,7 +97,7 @@
               "site.example.org"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/caddy.tls.md#caddytlsprotocols_tls13_only"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/caddy.tls.md#caddytlsprotocols_tls13_only"
         }
       ],
       "observations": {
