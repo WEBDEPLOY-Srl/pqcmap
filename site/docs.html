@@ -48,11 +48,11 @@
 <li><a href="security.html">Security</a></li>
 <li><a href="privacy.html">Privacy</a></li>
 </ul>
-<p class="status"><strong>Status:</strong> pre-release. No packaged release exists yet; the first public release is planned as 0.2.0.</p>
+<p class="status"><strong>Latest release:</strong> <a href="download.html">0.2.0</a> (2026-12-07).</p>
 </nav>
 <main id="main">
 <h1>Documentation</h1>
-<p>Usage reference for the command line, in the style of a manual page. It describes the current source.</p>
+<p>Usage reference for the command line, in the style of a manual page. It describes version 0.2.0.</p>
 
 <div class="man-section">
 <h2>Name</h2>
@@ -64,7 +64,7 @@ pqcmap scan [flags] TARGET... | --targets FILE
 pqcmap discover [flags]
 pqcmap check [flags]
 pqcmap audit TOOL [PATH] [flags]
-pqcmap render --format text|markdown|prom FILE.json
+pqcmap render --format text|markdown|prom|cbom FILE.json
 pqcmap catalog [--json]
 pqcmap explain CHECK-ID|REASON
 pqcmap version [--json]
@@ -142,7 +142,7 @@ and needs root. The only programs an audit ever runs are <code>gpg</code> (for <
 <code>scan</code>.</dd>
 <dt>audit TOOL [PATH] [flags]</dt><dd>Grade one local configuration, keyring or key file, without any network connection. See
 <a href="#audit">Audit</a>.</dd>
-<dt>render --format text|markdown|prom FILE.json</dt><dd>Re-render a stored JSON report. It makes no network connections.
+<dt>render --format text|markdown|prom|cbom FILE.json</dt><dd>Re-render a stored JSON report. It makes no network connections.
 It accepts every schema version it knows, and rejects invalid JSON and unknown versions with exit status 2.</dd>
 <dt>catalog [--json]</dt><dd>List the tools and checks. With <code>--json</code>, export the catalog: every declared
 reason with its outcome and anchor in both profiles, and the protocols that have no check yet.</dd>
@@ -160,7 +160,7 @@ software, and how to verify. Given a reason code it shows only that reason.</dd>
 <thead><tr><th scope="col">Option</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead>
 <tbody>
 <tr><td><code>--profile NAME</code></td><td><code>pragmatic</code></td><td>Grading profile: <code>pragmatic</code> or <code>cnsa</code>.</td></tr>
-<tr><td><code>--format FORMAT</code></td><td>automatic</td><td>Output format: <code>text</code>, <code>json</code>, <code>markdown</code> or <code>prom</code> (Prometheus text exposition). When unset, text if standard output is a terminal, JSON otherwise.</td></tr>
+<tr><td><code>--format FORMAT</code></td><td>automatic</td><td>Output format: <code>text</code>, <code>json</code>, <code>markdown</code>, <code>prom</code> (Prometheus text exposition) or <code>cbom</code> (CycloneDX 1.6 JSON CBOM). When unset, text if standard output is a terminal, JSON otherwise.</td></tr>
 <tr><td><code>--targets FILE</code></td><td>none</td><td>Read targets from a file (<code>-</code> for standard input) instead of the command line.</td></tr>
 <tr><td><code>--out FILE</code></td><td>none</td><td>Write the report to a file.</td></tr>
 <tr><td><code>--fail-on LEVEL</code></td><td><code>fail</code></td><td>Exit 1 on <code>fail</code>, or on <code>warn</code> as well.</td></tr>
@@ -217,12 +217,15 @@ software, and how to verify. Given a reason code it shows only that reason.</dd>
 <pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> sudo pqcmap check --format json --out check.json</code></pre>
 <p>Check whether a mail server offers STARTTLS, and grade its TLS:</p>
 <pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> pqcmap scan smtp://mail.example.net:25 imap://mail.example.net:143</code></pre>
+<p>Write a CycloneDX CBOM, or re-render a stored JSON report as one:</p>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> pqcmap scan --format cbom --out cbom.json tls://example.net
+<span class="p">$</span> pqcmap render --format cbom report.json</code></pre>
 <p>Write a Markdown report, then re-render a stored JSON report as Prometheus text:</p>
 <pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> pqcmap scan --targets targets.txt --format markdown --out report.md
 <span class="p">$</span> pqcmap render --format prom report.json</code></pre>
 <p>Grade against CNSA, fail the run on warnings, and keep a JSON report:</p>
 <pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> pqcmap scan --profile cnsa --fail-on warn --format json --out report.json tls://example.net</code></pre>
-<p>Ask what a reason means and how to fix it. The output below is the real text of the current source; the program
+<p>Ask what a reason means and how to fix it. The output below is an example; the program
 name is shown as pqcmap.</p>
 <pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> pqcmap explain tls.groups.classical_accepted_alone
 ### tls.groups.classical_accepted_alone

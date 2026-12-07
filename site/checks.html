@@ -48,11 +48,11 @@
 <li><a href="security.html">Security</a></li>
 <li><a href="privacy.html">Privacy</a></li>
 </ul>
-<p class="status"><strong>Status:</strong> pre-release. No packaged release exists yet; the first public release is planned as 0.2.0.</p>
+<p class="status"><strong>Latest release:</strong> <a href="download.html">0.2.0</a> (2026-12-07).</p>
 </nav>
 <main id="main">
 <h1>Checks</h1>
-<p>The tools and checks in the current source: <code>tls</code>, <code>ssh</code>, <code>smtp-starttls</code> and
+<p>The tools and checks in 0.2.0: <code>tls</code>, <code>ssh</code>, <code>smtp-starttls</code> and
 <code>imap-starttls</code>. A <em>tool</em> probes a kind of endpoint; a <em>check</em> grades one
 aspect of what the tool observed; each check can end in one of several <em>reasons</em>, and every reason has an
 outcome in each profile (<code>pass</code>, <code>warn</code>, <code>fail</code>, <code>info</code> or
@@ -60,13 +60,12 @@ outcome in each profile (<code>pass</code>, <code>warn</code>, <code>fail</code>
 full text of any check.</p>
 <p>The local configuration audits (<code>pqcmap audit</code>) add the checks <code>sshd.config</code>,
 <code>ssh.kex</code>, <code>ssh.hostkeys</code>, <code>wireguard.psk</code>, <code>caddy.tls</code> and
-<code>gnupg.keys</code>, and grade certificate files and JWKS files with <code>tls.certificate</code>. <span class="tag-now">in the current source; first release 0.2.0</span> This page does not describe them yet.</p>
-<div class="note" role="note">The full per-check reference, with what it checks, how it checks it, why it matters, what to do
-per server software, every result and references, arrives with 0.2.0. This page is a summary.</div>
+<code>gnupg.keys</code>, and grade certificate files and JWKS files with <code>tls.certificate</code>. <span class="tag-now">in 0.2.0</span></p>
+<div class="note" role="note">This page is a summary. The per-check guides, with what each check examines, how, why it matters, what to do and every result, are in the <a href="https://github.com/WEBDEPLOY-Srl/pqcmap/tree/v0.2.0/docs/checks">repository</a>.</div>
 
 <div class="tablewrap" tabindex="0" role="region" aria-labelledby="cap5">
 <table class="wide">
-<caption id="cap5">Checks in the current source</caption>
+<caption id="cap5">Checks in 0.2.0</caption>
 <thead><tr><th scope="col">Check</th><th scope="col">Tool</th><th scope="col">What it examines</th><th scope="col">Advisory actions</th><th scope="col">Reasons</th></tr></thead>
 <tbody>
 <tr><th scope="row"><code>tls.groups</code></th><td>tls, smtp-starttls, imap-starttls</td>
@@ -76,7 +75,7 @@ per server software, every result and references, arrives with 0.2.0. This page 
 <tr><th scope="row"><code>tls.certificate</code></th><td>tls, smtp-starttls, imap-starttls</td>
 <td>The leaf certificate's public-key algorithm and size, signature algorithm, validity dates, subject and issuer. Validity is recorded, not graded.</td><td>3, 4</td><td>14</td></tr>
 <tr><th scope="row"><code>starttls.offered</code></th><td>smtp-starttls, imap-starttls</td>
-<td>Whether the mail server offers an <code>STARTTLS</code> upgrade, refuses it, or gives no clear answer. It never sends a message or authenticates. The TLS checks then grade the upgraded connection. <span class="tag-now">in the current source; first release 0.2.0</span></td><td>2</td><td>3</td></tr>
+<td>Whether the mail server offers an <code>STARTTLS</code> upgrade, refuses it, or gives no clear answer. It never sends a message or authenticates. The TLS checks then grade the upgraded connection. <span class="tag-now">in 0.2.0</span></td><td>2</td><td>3</td></tr>
 <tr><th scope="row"><code>ssh.kex</code></th><td>ssh</td>
 <td>The key exchange algorithms the server offers in its <code>SSH_MSG_KEXINIT</code>. The result is a grade of the offered set, not an observed negotiation.</td><td>1, 2, 6</td><td>10</td></tr>
 <tr><th scope="row"><code>ssh.hostkeys</code></th><td>ssh</td>
@@ -101,7 +100,7 @@ Inconclusive: <code>error</code>.</li>
 outcomes, more strictly in <em>cnsa</em>.</li>
 </ul>
 
-<h2>Known gaps in the current source</h2>
+<h2>Known gaps in 0.2.0</h2>
 <p>These protocols are listed in the catalog with no check, so a run does not grade them. <code>discover</code> and
 <code>check</code> list a listener on one of these ports as unchecked and put the protocol in the coverage manifest;
 <code>scan</code> reports carry no manifest. The release in which a gap is planned to close is shown where one has been

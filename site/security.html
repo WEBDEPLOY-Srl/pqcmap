@@ -48,7 +48,7 @@
 <li><a href="security.html" aria-current="page">Security</a></li>
 <li><a href="privacy.html">Privacy</a></li>
 </ul>
-<p class="status"><strong>Status:</strong> pre-release. No packaged release exists yet; the first public release is planned as 0.2.0.</p>
+<p class="status"><strong>Latest release:</strong> <a href="download.html">0.2.0</a> (2026-12-07).</p>
 </nav>
 <main id="main">
 <h1>Security</h1>
@@ -86,7 +86,7 @@ contacted from the host namespace.</li>
 else. Connections to each host are at least 1 s apart. pqcmap reads that file with a strict parser and never starts a
 port scan.</li>
 </ul>
-<p>These commands, and the SMTP and IMAP probes, are in the current source and first released in 0.2.0.</p>
+<p>These commands, and the SMTP and IMAP probes, are in 0.2.0.</p>
 
 <h2>What pqcmap never sends</h2>
 <ul>
@@ -109,7 +109,7 @@ path they were not permitted to read is listed as unchecked with the reason <cod
 with <code>sudo</code>. As root they also read root-only sources and map sockets to processes. Sources that were not
 attempted in a run are recorded in the coverage manifest under <code>sourcesSkipped</code>, separately from the known
 unchecked items. A directory that cannot be listed is not enumerated, so unprivileged coverage is partial by design.</p>
-<p>The local configuration audits (<code>pqcmap audit</code>) are <span class="tag-now">in the current source; first release 0.2.0</span>. They read files only and open
+<p>The local configuration audits (<code>pqcmap audit</code>) are <span class="tag-now">in 0.2.0</span>. They read files only and open
 no network connection.</p>
 
 <h2>Handle reports with care</h2>
@@ -122,8 +122,7 @@ into public issue trackers.</p>
 <p>If you find a security problem in pqcmap itself, please report it privately rather than in a public issue, and do not
 include credentials, private keys or production scan output in the report.</p>
 <p>Send reports by email to <a href="mailto:security@webdeploy.it">security@webdeploy.it</a>.</p>
-<p>GitHub private vulnerability reporting is <span class="tag-plan">planned for 0.2.0</span>, once the public repository
-exists.</p>
+<p>You can also report privately with <a href="https://github.com/WEBDEPLOY-Srl/pqcmap/security/advisories/new">GitHub private vulnerability reporting</a>.</p>
 </main>
 </div>
 <footer>

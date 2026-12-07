@@ -48,7 +48,7 @@
 <li><a href="security.html">Security</a></li>
 <li><a href="privacy.html">Privacy</a></li>
 </ul>
-<p class="status"><strong>Status:</strong> pre-release. No packaged release exists yet; the first public release is planned as 0.2.0.</p>
+<p class="status"><strong>Latest release:</strong> <a href="download.html">0.2.0</a> (2026-12-07).</p>
 </nav>
 <main id="main">
 <h1>Related tools</h1>
@@ -57,7 +57,7 @@ set out to replace them. Its job is the <strong>host-side inventory</strong>, wh
 actually uses cryptography for, including services reachable only on localhost and the configuration behind each
 service, and the <strong>advisory grading</strong>, which means grading what it finds against NSA advisory PP-26-4956
 with an anchor per grade and fix guidance per server software. Much of that host-side work is
-<span class="tag-now">in the current source; first release 0.2.0</span>; no release exists yet.</p>
+<span class="tag-now">in 0.2.0</span>.</p>
 <div class="note" role="note">The descriptions below come from each project's public documentation and may be out of date.
 pqcmap's authors have not benchmarked these tools. Check each project for its current features.</div>
 
@@ -77,7 +77,7 @@ pqcmap's authors have not benchmarked these tools. Check each project for its cu
 <td>pqcmap treats SSH as one service among many on a host and grades it with the same profiles as TLS.</td></tr>
 <tr><th scope="row"><a href="https://github.com/cbomkit/cbomkit-theia">cbomkit-theia</a> (CBOMkit)</th>
 <td>Scans directories and container images for cryptographic assets such as certificates, keys and OpenSSL configuration, and produces a CycloneDX cryptographic bill of materials. It does not probe live services or grade.</td>
-<td>pqcmap grades what is configured and what is live. A CycloneDX CBOM output is <span class="tag-plan">planned for 0.2.0</span>.</td></tr>
+<td>pqcmap grades what is configured and what is live. A CycloneDX CBOM output (<code>--format cbom</code>) is <span class="tag-now">in 0.2.0</span>.</td></tr>
 </tbody>
 </table>
 </div>

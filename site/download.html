@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Download pqcmap | Post-Quantum Crypto Scanner</title>
-<meta name="description" content="pqcmap is pre-release; no package is available yet. The first public release, 0.2.0, is planned to include source and checksums.">
+<title>Download pqcmap 0.2.0 | Post-Quantum Crypto Scanner</title>
+<meta name="description" content="Download pqcmap 0.2.0, released 2026-12-07: source archive, catalog, report schema and SHA256SUMS, with build and go install steps.">
 <meta name="color-scheme" content="light">
 <link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/logo/favicon-16.png">
 <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Download pqcmap | Post-Quantum Crypto Scanner">
-<meta property="og:description" content="pqcmap is pre-release; no package is available yet. The first public release, 0.2.0, is planned to include source and checksums.">
+<meta property="og:title" content="Download pqcmap 0.2.0 | Post-Quantum Crypto Scanner">
+<meta property="og:description" content="Download pqcmap 0.2.0, released 2026-12-07: source archive, catalog, report schema and SHA256SUMS, with build and go install steps.">
 <link rel="canonical" href="https://pqcmap.org/download.html">
 <meta property="og:url" content="https://pqcmap.org/download.html">
 <meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
@@ -20,8 +20,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Download pqcmap | Post-Quantum Crypto Scanner">
-<meta name="twitter:description" content="pqcmap is pre-release; no package is available yet. The first public release, 0.2.0, is planned to include source and checksums.">
+<meta name="twitter:title" content="Download pqcmap 0.2.0 | Post-Quantum Crypto Scanner">
+<meta name="twitter:description" content="Download pqcmap 0.2.0, released 2026-12-07: source archive, catalog, report schema and SHA256SUMS, with build and go install steps.">
 <meta name="twitter:image" content="https://pqcmap.org/assets/logo/og-image.png">
 <link rel="stylesheet" href="assets/style.css">
 <script src="/assets/analytics.js" defer></script>
@@ -48,20 +48,24 @@
 <li><a href="security.html">Security</a></li>
 <li><a href="privacy.html">Privacy</a></li>
 </ul>
-<p class="status"><strong>Status:</strong> pre-release. No packaged release exists yet; the first public release is planned as 0.2.0.</p>
+<p class="status"><strong>Latest release:</strong> <a href="download.html">0.2.0</a> (2026-12-07).</p>
 </nav>
 <main id="main">
 <h1>Download</h1>
-<div class="warn" role="note"><strong>There is no release yet.</strong> The first public release is planned as
-<strong>0.2.0</strong>. Source code and checksums will be published with it, and this page will be updated then.
-Nothing on this page can be downloaded today.</div>
+<div class="note" role="note"><strong>pqcmap 0.2.0</strong> was released on 2026-12-07. Files and release notes are on the
+<a href="https://github.com/WEBDEPLOY-Srl/pqcmap/releases/tag/v0.2.0">0.2.0 release page on GitHub</a>.</div>
 
-<h2>What will be published</h2>
+<h2>Release files</h2>
 <ul>
-<li>The source archive of the 0.2.0 release.</li>
-<li>A file of checksums for the archive. The algorithm will be stated with the release.</li>
+<li><code>pqcmap-0.2.0.tar.gz</code>: the source archive.</li>
+<li><code>catalog-2026.12.1.json</code>: the catalog, version 2026.12.1.</li>
+<li><code>report-v1.schema.json</code>: the JSON schema of report version 1.</li>
+<li><code>SHA256SUMS</code>: SHA-256 checksums of the release files.</li>
 </ul>
-<p>pqcmap is free software under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>. Build instructions and supported platforms will be confirmed with the release.</p>
+<p>pqcmap is free software under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>.</p>
+
+<h2>Verify the files</h2>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> sha256sum -c SHA256SUMS</code></pre>
 
 <h2>Requirements</h2>
 <ul>
@@ -73,20 +77,14 @@ planned for 0.3.0. On other platforms they report <code>unsupported_platform</co
 only to the targets you name.</li>
 </ul>
 
-<h2>Build from source (planned form, not live)</h2>
-<div class="note" role="note">These steps show the intended procedure. The archive name, the checksum file and the
-source location do not exist yet, so the commands will not work today. They are written as placeholders on purpose.</div>
-<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="c"># 1. fetch the release archive and its checksum file (locations to be published with 0.2.0)</span>
-<span class="c"># 2. verify the archive (SHA-256 assumed here)</span>
-<span class="p">$</span> sha256sum -c pqcmap-0.2.0.sha256
-
-<span class="c"># 3. unpack it and build a static binary</span>
-<span class="p">$</span> tar xf pqcmap-0.2.0.tar.gz &amp;&amp; cd pqcmap-0.2.0
-<span class="p">$</span> GOTOOLCHAIN=local CGO_ENABLED=0 go build -o pqcmap ./cmd/pqcmap
-
-<span class="c"># 4. check the build</span>
+<h2>Build from source</h2>
+<p>Unpack the source archive and build a static binary:</p>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> tar xf pqcmap-0.2.0.tar.gz &amp;&amp; cd pqcmap-0.2.0
+<span class="p">$</span> GOTOOLCHAIN=local CGO_ENABLED=0 go build -trimpath -o pqcmap ./cmd/pqcmap
 <span class="p">$</span> ./pqcmap version</code></pre>
-<!-- OWNER: archive and checksum locations. Add the real download locations here when the first release is published. -->
+
+<h2>Install with Go</h2>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> go install github.com/WEBDEPLOY-Srl/pqcmap/cmd/pqcmap@v0.2.0</code></pre>
 
 <h2>Status by release</h2>
 <div class="tablewrap" tabindex="0" role="region" aria-labelledby="cap1">
@@ -94,14 +92,12 @@ source location do not exist yet, so the commands will not work today. They are 
 <caption id="cap1">What exists and what is planned</caption>
 <thead><tr><th scope="col">Release</th><th scope="col">Status</th><th scope="col">Contents</th></tr></thead>
 <tbody>
-<tr><th scope="row">Current source</th><td>Development version 0.1.1; not packaged</td>
+<tr><th scope="row">0.2.0</th><td>Released 2026-12-07</td>
 <td>Commands <code>scan</code>, <code>catalog</code>, <code>explain</code>, <code>version</code>, <code>discover</code> and
 <code>check</code> (including <code>--from-nmap</code>), <code>render</code> and <code>audit</code>. TLS, SSH, SMTP and
 IMAP STARTTLS checks, local configuration audits for sshd, Caddy, WireGuard, GnuPG, certificate files and JWKS files,
-two profiles, text, JSON, Markdown and Prometheus reports, <code>scan --targets</code>, the unchecked list and
-coverage manifest.</td></tr>
-<tr><th scope="row">0.2.0</th><td>Planned; first public release</td>
-<td>Everything in the current source, plus CycloneDX CBOM output and a frozen JSON schema.</td></tr>
+two profiles, text, JSON, Markdown, Prometheus and CycloneDX 1.6 CBOM reports, <code>scan --targets</code>, the
+unchecked list and coverage manifest, and report schema version 1.</td></tr>
 <tr><th scope="row">0.3.0</th><td>Planned</td>
 <td>More configuration audits (nginx, Apache httpd, HAProxy, Postfix, Dovecot, OpenSSL, OpenVPN), more protocols
 (POP3, LDAP, PostgreSQL and MySQL TLS, QUIC), DNSSEC and DKIM record checks, fuzzing of every parser, a maintained
