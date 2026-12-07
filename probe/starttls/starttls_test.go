@@ -24,6 +24,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/ldap"
+	"github.com/WEBDEPLOY-Srl/pqcmap/probe/mysql"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/pgwire"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/pop3"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
@@ -90,6 +91,216 @@ func TestPOP3STLSHandsSameConnectionToTLS(t *testing.T) {
 		t.Fatalf("fake POP3 server: %v", serverErr)
 	default:
 	}
+}
+
+func TestMySQLSSLRequestHandoffAndNoAuthenticationPacket(t *testing.T) {
+	listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	greetings := make(chan []byte, 10)
+	requests := make(chan []byte, 10)
+	serverErrors := make(chan error, 10)
+	config := &tls.Config{Certificates: []tls.Certificate{startTLSCertificate(t)}}
+	go func() {
+		for session := range 10 {
+			connection, acceptErr := listener.Accept()
+			if acceptErr != nil {
+				serverErrors <- acceptErr
+				return
+			}
+			go func(session int, connection net.Conn) {
+				defer connection.Close()
+				_ = connection.SetDeadline(time.Now().Add(4 * time.Second))
+				greeting := mysqlGreeting(mysql.ClientSSL|mysql.ClientProtocol41, "8.4-test")
+				if _, writeErr := connection.Write(greeting); writeErr != nil {
+					serverErrors <- writeErr
+					return
+				}
+				greetings <- greeting
+				request := make([]byte, len(mysql.SSLRequest()))
+				if _, readErr := io.ReadFull(connection, request); readErr != nil {
+					serverErrors <- readErr
+					return
+				}
+				requests <- request
+				tlsConnection := tls.Server(connection, config)
+				if handshakeErr := tlsConnection.Handshake(); handshakeErr != nil {
+					if session == 0 {
+						serverErrors <- handshakeErr
+					}
+					return
+				}
+				var auth [1]byte
+				n, readErr := tlsConnection.Read(auth[:])
+				if n != 0 || readErr == nil {
+					serverErrors <- errors.New("client sent a MySQL handshake response or authentication data")
+				}
+			}(session, connection)
+		}
+	}()
+	dial := func(ctx context.Context) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, string(catalog.NetworkTCP), listener.Addr().String())
+	}
+	got := scanWithDial(context.Background(), Options{Address: "unused", SNI: "database.invalid", Timeout: 3 * time.Second, Dial: dial}, catalog.UpgradeMySQL, dial)
+	if got.Outcome != OfferYes || got.Greeting != "8.4-test" || got.TLS == nil || got.TLS.Baseline.Result != tlsprobe.Accepted {
+		t.Fatalf("MySQL scan = %+v; TLS = %+v", got, got.TLS)
+	}
+	for range 10 {
+		if greeting := <-greetings; len(greeting) > mysql.MaxGreetingBytes {
+			t.Fatalf("MySQL greeting length = %d", len(greeting))
+		}
+		if request := <-requests; string(request) != string(mysql.SSLRequest()) {
+			t.Fatalf("SSL Request = % x, want % x", request, mysql.SSLRequest())
+		}
+	}
+	select {
+	case serverErr := <-serverErrors:
+		t.Fatalf("fake MySQL server: %v", serverErr)
+	default:
+	}
+}
+
+func TestMySQLWithoutSSLAndHostileGreetingsSendNoRequest(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		greeting []byte
+		outcome  OfferOutcome
+		code     codes.ErrorCode
+	}{
+		{name: "CLIENT_SSL absent", greeting: mysqlGreeting(mysql.ClientProtocol41, "8.4"), outcome: OfferNo},
+		{name: "16 MiB packet length", greeting: []byte{0xff, 0xff, 0xff, mysql.GreetingSequence}, outcome: OfferInconclusive, code: codes.CodeParseError},
+		{name: "1025 packet length field", greeting: []byte{0x01, 0x04, 0, mysql.GreetingSequence}, outcome: OfferInconclusive, code: codes.CodeParseError},
+		{name: "1025 byte total packet", greeting: []byte{0xfd, 0x03, 0, mysql.GreetingSequence}, outcome: OfferInconclusive, code: codes.CodeParseError},
+		{name: "65 byte version", greeting: mysqlGreeting(mysql.ClientSSL, strings.Repeat("v", mysql.MaxVersionBytes+1)), outcome: OfferInconclusive, code: codes.CodeParseError},
+		{name: "capability halves absent", greeting: mysqlGreetingWithoutHighCapabilities(), outcome: OfferInconclusive, code: codes.CodeParseError},
+		{name: "empty close", greeting: nil, outcome: OfferInconclusive, code: codes.CodeProtocol},
+		{name: "server error packet", greeting: []byte{3, 0, 0, mysql.GreetingSequence, 0xff, 0x28, 0x04}, outcome: OfferInconclusive, code: codes.CodeProtocol},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer listener.Close()
+			serverRead := make(chan error, 1)
+			go func() {
+				connection, acceptErr := listener.Accept()
+				if acceptErr != nil {
+					serverRead <- acceptErr
+					return
+				}
+				defer connection.Close()
+				_ = connection.SetDeadline(time.Now().Add(2 * time.Second))
+				if _, writeErr := connection.Write(test.greeting); writeErr != nil {
+					serverRead <- writeErr
+					return
+				}
+				if len(test.greeting) == 0 {
+					_ = connection.Close()
+					serverRead <- io.EOF
+					return
+				}
+				var extra [1]byte
+				_, readErr := connection.Read(extra[:])
+				serverRead <- readErr
+			}()
+			dial := func(ctx context.Context) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, string(catalog.NetworkTCP), listener.Addr().String())
+			}
+			got := scanWithDial(context.Background(), Options{Address: "unused", Timeout: 2 * time.Second, Dial: dial}, catalog.UpgradeMySQL, dial)
+			if got.Outcome != test.outcome || got.ErrorCode != test.code {
+				t.Fatalf("MySQL result = %+v", got)
+			}
+			if test.code == codes.CodeUnset {
+				if got.TLS == nil || got.TLS.Baseline.Result != tlsprobe.Inconclusive {
+					t.Fatalf("no-SSL greeting unexpectedly reached TLS: %+v", got.TLS)
+				}
+			} else if got.TLS != nil || got.ErrorStage != codes.StagePrelude {
+				t.Fatalf("capped/malformed greeting produced TLS result: %+v", got)
+			}
+			if err := <-serverRead; !errors.Is(err, io.EOF) {
+				t.Fatalf("server read after greeting = %v; want close without SSL/auth packet", err)
+			}
+		})
+	}
+}
+
+func TestMySQLSecondaryServerErrorKeepsAcceptedBaseline(t *testing.T) {
+	listener, err := net.Listen(string(catalog.NetworkTCP), "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	serverResult := make(chan error, 1)
+	requests := make(chan []byte, 1)
+	serverConfig := &tls.Config{Certificates: []tls.Certificate{startTLSCertificate(t)}}
+	go func() {
+		first, acceptErr := listener.Accept()
+		if acceptErr != nil {
+			serverResult <- acceptErr
+			return
+		}
+		defer first.Close()
+		_ = first.SetDeadline(time.Now().Add(4 * time.Second))
+		if _, err := first.Write(mysqlGreeting(mysql.ClientSSL, "8.4")); err != nil {
+			serverResult <- err
+			return
+		}
+		request := make([]byte, 36)
+		if _, err := io.ReadFull(first, request); err != nil {
+			serverResult <- err
+			return
+		}
+		requests <- request
+		if err := tls.Server(first, serverConfig).Handshake(); err != nil {
+			serverResult <- err
+			return
+		}
+		second, err := listener.Accept()
+		if err != nil {
+			serverResult <- err
+			return
+		}
+		defer second.Close()
+		_ = second.SetDeadline(time.Now().Add(2 * time.Second))
+		_, err = second.Write([]byte{3, 0, 0, mysql.GreetingSequence, 0xff, 0x28, 0x04})
+		serverResult <- err
+	}()
+	dial := func(ctx context.Context) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, string(catalog.NetworkTCP), listener.Addr().String())
+	}
+	got := scanWithDial(context.Background(), Options{Address: "unused", SNI: "database.invalid", Timeout: 3 * time.Second, Dial: dial}, catalog.UpgradeMySQL, dial)
+	if got.Outcome != OfferYes || got.ErrorCode != codes.CodeProtocol || got.ErrorStage != codes.StagePrelude || got.TLS == nil || got.TLS.Baseline.Result != tlsprobe.Accepted {
+		t.Fatalf("second-session MySQL error = %+v; TLS = %+v", got, got.TLS)
+	}
+	if request := <-requests; string(request) != string(mysql.SSLRequest()) {
+		t.Fatalf("initial SSLRequest = % x", request)
+	}
+	if err := <-serverResult; err != nil {
+		t.Fatalf("fake MySQL server: %v", err)
+	}
+}
+
+func mysqlGreeting(flags mysql.CapabilityFlag, version string) []byte {
+	payload := []byte{mysql.HandshakeV10}
+	payload = append(payload, []byte(version)...)
+	payload = append(payload, 0)
+	payload = append(payload, 1, 2, 3, 4)
+	payload = append(payload, 1, 2, 3, 4, 5, 6, 7, 8, 0)
+	payload = append(payload, byte(flags), byte(flags>>8), 33, 0, 0, byte(flags>>16), byte(flags>>24), 21)
+	payload = append(payload, make([]byte, 10)...)
+	packet := append([]byte{byte(len(payload)), byte(len(payload) >> 8), byte(len(payload) >> 16), mysql.GreetingSequence}, payload...)
+	return packet
+}
+
+func mysqlGreetingWithoutHighCapabilities() []byte {
+	packet := mysqlGreeting(mysql.ClientSSL|mysql.ClientProtocol41, "8.4")
+	packet = packet[:len(packet)-13]
+	length := len(packet) - 4
+	packet[0], packet[1], packet[2] = byte(length), byte(length>>8), byte(length>>16)
+	return packet
 }
 
 func TestPGSQLSSLSameSocketHandoffAndNoStartupMessage(t *testing.T) {

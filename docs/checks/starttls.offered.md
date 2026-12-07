@@ -1,9 +1,9 @@
 # starttls.offered: STARTTLS availability
-Tool: imap-starttls, ldap-starttls, pgsql-tls, pop3-starttls, smtp-starttls | Advisory action: 2
+Tool: imap-starttls, ldap-starttls, mysql-tls, pgsql-tls, pop3-starttls, smtp-starttls | Advisory action: 2
 
 ## What it checks
 
-The check records whether SMTP, IMAP, POP3, LDAP or PostgreSQL accepts a StartTLS-style upgrade request, refuses it, or gives an inconclusive response. It never sends mail, binds, logs in, or starts a database session.
+The check records whether SMTP, IMAP, POP3, LDAP, PostgreSQL or MySQL accepts a StartTLS-style TLS upgrade, refuses it, or gives an inconclusive response. It never sends mail, binds, logs in, or starts a database session.
 
 ## How it checks it
 
@@ -18,21 +18,24 @@ For LDAP, the probe sends one 31-byte `ExtendedRequest` with message ID 1 and th
 
 For PostgreSQL, the probe sends the 8-byte `SSLRequest`, reads exactly one response byte, and starts TLS on the same connection only after `S`. `N` is recorded as an unavailable upgrade and closed. Any other byte is a protocol error. No `StartupMessage` is sent.
 
-SMTP and IMAP lines must end in CRLF, are limited to 1024 bytes, and each reply is limited to 64 lines. POP3 uses the stricter 512-byte line cap above. After a successful baseline, the scan uses a fresh protocol session for every TLS handshake: one baseline, eight single-group probes, and one TLS 1.2 probe, for ten sessions total. A failed prelude or baseline ends the scan early. `--timeout` (default 10 seconds) bounds each dial and session; `--min-interval` (default 250 ms) spaces sessions to one host. Every received line is sanitized before recording. No `MAIL FROM`, `AUTH`, `LOGIN`, `SELECT`, mail body, or local file is sent or read.
+For MySQL, the server sends a bounded Handshake V10 greeting first. Identification reads that greeting passively. A scan sends the 32-byte SSL Request payload only when its capability flags include `CLIENT_SSL`, then hands the same connection to TLS. It sends no username, handshake response, `LOGIN`, or `AUTH` packet. A greeting without `CLIENT_SSL` is recorded as unavailable; a server ERR packet is protocol refusal. MySQL may log these pre-authentication TLS closes as `Aborted connection`.
+
+
 
 ### Protocol prelude limits
 
-The following caps apply before TLS starts. A POP3 or LDAP cap violation is reported as `parse_error` at `prelude`, yields `starttls.offered.inconclusive`, and emits no graded TLS row.
+The following caps apply before TLS starts. A POP3, LDAP or MySQL cap violation is reported as `parse_error` at `prelude`, yields `starttls.offered.inconclusive`, and emits no graded TLS row.
 
 | Tool | Limits |
 |---|---|
 | `pop3-starttls` | Each line is at most 512 bytes; `CAPA` is at most 64 lines; pre-TLS reads total at most 32 KiB. This stricter aggregate cap is reachable before the phase 3 plan's 40 KiB cap. |
 | `ldap-starttls` | One `ExtendedResponse` is at most 4096 bytes; BER lengths are definite with at most 4 length octets; TLV nesting depth is at most 4; at most 32 TLVs; `resultCode` is a non-negative integer of at most 4 bytes. |
 | `pgsql-tls` | Exactly 1 response byte read after the 8-byte `SSLRequest`; no over-cap case. |
+| `mysql-tls` | Handshake V10 greeting is at most 1024 bytes; version string is at most 64 bytes. |
 
 ## Why it matters
 
-Without StartTLS, SMTP, IMAP, POP3, LDAP or PostgreSQL traffic remains plaintext on that connection. A successful request only establishes that the server accepted the upgrade; TLS findings separately grade the resulting TLS behavior. Anchor: PP-26-4956 action 2.
+Without StartTLS, SMTP, IMAP, POP3, LDAP, PostgreSQL or MySQL traffic remains plaintext on that connection. A successful request only establishes that the server accepted the upgrade; TLS findings separately grade the resulting TLS behavior. Anchor: PP-26-4956 action 2.
 
 ## What to do
 
@@ -91,6 +94,17 @@ ssl_cert_file = 'server.crt'
 ssl_key_file = 'server.key'
 ```
 
+### MySQL server
+
+Configure the server certificate and key in the `[mysqld]` section, then confirm the installed server reports TLS support:
+
+```text
+[mysqld]
+ssl_cert = server-cert.pem
+ssl_key = server-key.pem
+tls_version = TLSv1.2,TLSv1.3
+```
+
 ### POP3 server
 
 Enable POP3 and TLS on the POP3 listener. For Dovecot, configure a certificate and key, then confirm that `CAPA` advertises `STLS`:
@@ -109,6 +123,7 @@ Catalog: imap-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 Catalog: smtp-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 Catalog: ldap-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 Catalog: pgsql-tls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
+Catalog: mysql-tls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 Catalog: pop3-starttls pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 
 The server accepted the protocol upgrade request. LDAP's result code 0 is recorded as observed evidence. Pragmatic: pass (advisory-2); CNSA: pass (advisory-2). Action: keep StartTLS enabled and review the related TLS findings.
@@ -118,6 +133,7 @@ Catalog: imap-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: smtp-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: ldap-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: pgsql-tls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
+Catalog: mysql-tls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: pop3-starttls pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 
 The server refused the upgrade or completed its plaintext capability exchange without offering it. LDAP's nonzero result code is recorded as observed evidence. Pragmatic: fail (advisory-2); CNSA: fail (advisory-2). Action: enable StartTLS on the directory or mail listener and configure its certificate.
@@ -127,10 +143,11 @@ Catalog: imap-starttls pragmatic=error@none; cnsa=error@none
 Catalog: smtp-starttls pragmatic=error@none; cnsa=error@none
 Catalog: ldap-starttls pragmatic=error@none; cnsa=error@none
 Catalog: pgsql-tls pragmatic=error@none; cnsa=error@none
+Catalog: mysql-tls pragmatic=error@none; cnsa=error@none
 Catalog: pop3-starttls pragmatic=error@none; cnsa=error@none
 
 The server did not complete the expected greeting, capability exchange or upgrade response; LDAP malformed and over-cap responses are closed without grading TLS. This also includes an IMAP `* PREAUTH` greeting and a dropped connection after upgrade. Pragmatic: error (no grade); CNSA: error (no grade). Action: inspect the protocol error and server logs, then repeat the scan.
 
 ## References
 
-[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [OpenLDAP 2.6 Administrator's Guide](https://www.openldap.org/doc/admin26/guide.html); [slapd-config(5)](https://man7.org/linux/man-pages/man5/slapd-config.5.html); [PostgreSQL protocol flow](https://www.postgresql.org/docs/current/protocol-flow.html); [PostgreSQL SSL settings](https://www.postgresql.org/docs/current/runtime-config-connection.html); [RFC 1939](https://www.rfc-editor.org/rfc/rfc1939); [RFC 2449](https://www.rfc-editor.org/rfc/rfc2449); [RFC 2595](https://www.rfc-editor.org/rfc/rfc2595); [RFC 3207](https://www.rfc-editor.org/rfc/rfc3207); [RFC 4511](https://www.rfc-editor.org/rfc/rfc4511); [RFC 4513](https://www.rfc-editor.org/rfc/rfc4513).
+[NSA advisory PP-26-4956](https://github.com/hmillerbakewell/pqc-immediate-actions-check/blob/main/pqc-immediate-actions-check/references/advisory.pdf); [MySQL protocol handshake V10](https://dev.mysql.com/doc/dev/mysql-server/latest/page_protocol_connection_phase_packets_protocol_handshake_v10.html); [MySQL SSL Request packet](https://dev.mysql.com/doc/dev/mysql-server/latest/page_protocol_connection_phase_packets_protocol_ssl_request.html); [MySQL 9.7 server system variables](https://dev.mysql.com/doc/refman/9.7/en/server-system-variables.html); [OpenLDAP 2.6 Administrator's Guide](https://www.openldap.org/doc/admin26/guide.html); [slapd-config(5)](https://man7.org/linux/man-pages/man5/slapd-config.5.html); [PostgreSQL protocol flow](https://www.postgresql.org/docs/current/protocol-flow.html); [PostgreSQL SSL settings](https://www.postgresql.org/docs/current/runtime-config-connection.html); [RFC 1939](https://www.rfc-editor.org/rfc/rfc1939); [RFC 2449](https://www.rfc-editor.org/rfc/rfc2449); [RFC 2595](https://www.rfc-editor.org/rfc/rfc2595); [RFC 3207](https://www.rfc-editor.org/rfc/rfc3207); [RFC 4511](https://www.rfc-editor.org/rfc/rfc4511); [RFC 4513](https://www.rfc-editor.org/rfc/rfc4513).

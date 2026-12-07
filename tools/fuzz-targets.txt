@@ -28,3 +28,4 @@
 ./probe/starttls FuzzIMAPCapabilities
 ./probe/pop3 FuzzPOP3Lines
 ./probe/ldap FuzzLDAPTLV
+./probe/mysql FuzzMySQLGreeting

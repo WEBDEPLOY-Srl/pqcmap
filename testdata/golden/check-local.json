@@ -222,14 +222,6 @@
     ],
     "protocolsNotSupported": [
       {
-        "protocol": "mysql-tls",
-        "ports": [
-          3306
-        ],
-        "transport": "tcp",
-        "reason": "no_tool"
-      },
-      {
         "protocol": "ipsec-ike",
         "ports": [
           500,

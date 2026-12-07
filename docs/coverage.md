@@ -42,7 +42,7 @@ Every `discover` and `check` report carries a `coverage` object that states what
 
 ## `protocolsSupported`
 
-The protocols with a registered tool in this build: `tls`, `ssh`, `smtp-starttls`, `imap-starttls`, `pop3-starttls`, `ldap-starttls` and `pgsql-tls`. LDAPS, DNS-over-TLS and MQTT-TLS dedicated ports are graded by `tls` regardless of their application protocol.
+The protocols with a registered tool in this build: `tls`, `ssh`, `smtp-starttls`, `imap-starttls`, `pop3-starttls`, `ldap-starttls`, `pgsql-tls` and `mysql-tls`. LDAPS, DNS-over-TLS and MQTT-TLS dedicated ports are graded by `tls` regardless of their application protocol.
 
 ## `protocolsNotSupported`
 
@@ -50,7 +50,6 @@ Rows from `catalog.OpenGaps()`, derived from registered tools' `Closes` metadata
 
 | Protocol | Ports | Transport | Reason |
 |---|---|---|---|
-| `mysql-tls` | 3306 | `tcp` | `no_tool` |
 | `ipsec-ike` | 500, 4500 | `udp` | `no_tool` |
 | `openvpn` | 1194 | `tcp+udp` | `no_tool` |
 | `quic-http3` | 443 | `udp` | `no_tool` |

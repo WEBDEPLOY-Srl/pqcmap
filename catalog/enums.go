@@ -15,6 +15,7 @@ const (
 	ToolPOP3STARTTLS    ToolID = "pop3-starttls"
 	ToolLDAPSTARTTLS    ToolID = "ldap-starttls"
 	ToolPGSQLTLS        ToolID = "pgsql-tls"
+	ToolMySQLTLS        ToolID = "mysql-tls"
 	ToolSSHDConfig      ToolID = "sshd-config"
 	ToolWireGuardConfig ToolID = "wireguard-config"
 	ToolCaddyfile       ToolID = "caddyfile"
@@ -31,6 +32,7 @@ const (
 	SupportedPOP3STARTTLS SupportedProtocol = "pop3-starttls"
 	SupportedLDAPSTARTTLS SupportedProtocol = "ldap-starttls"
 	SupportedPGSQLTLS     SupportedProtocol = "pgsql-tls"
+	SupportedMySQLTLS     SupportedProtocol = "mysql-tls"
 )
 
 const (
@@ -116,7 +118,7 @@ const (
 
 // ToolIDs is the canonical tool order; the network-tool subsequence orders
 // the derived supported-protocol list.
-var ToolIDs = []ToolID{ToolTLS, ToolSSH, ToolSMTPSTARTTLS, ToolIMAPSTARTTLS, ToolPOP3STARTTLS, ToolLDAPSTARTTLS, ToolPGSQLTLS, ToolSSHDConfig, ToolWireGuardConfig, ToolCaddyfile, ToolGnuPGKeyring, ToolX509File, ToolJWKSFile}
+var ToolIDs = []ToolID{ToolTLS, ToolSSH, ToolSMTPSTARTTLS, ToolIMAPSTARTTLS, ToolPOP3STARTTLS, ToolLDAPSTARTTLS, ToolPGSQLTLS, ToolMySQLTLS, ToolSSHDConfig, ToolWireGuardConfig, ToolCaddyfile, ToolGnuPGKeyring, ToolX509File, ToolJWKSFile}
 
 var CheckIDs = []CheckID{CheckSSHHostkeys, CheckSSHKEX, CheckSSHVersion, CheckTLSCertificate, CheckTLSGroups, CheckTLSVersions, CheckSTARTTLSOffered}
 
@@ -203,10 +205,11 @@ const (
 )
 
 const PortHintPostgreSQL PortHintLabel = "postgresql"
+const PortHintMySQL PortHintLabel = "mysql"
 
 func ParsePortHintLabel(raw string) (PortHintLabel, error) {
 	value := PortHintLabel(raw)
-	if value == PortHintPostgreSQL {
+	if value == PortHintPostgreSQL || value == PortHintMySQL {
 		return value, nil
 	}
 	return "", fmt.Errorf("unknown catalog port hint %q", raw)
@@ -230,6 +233,7 @@ const (
 	SchemePOP3        Scheme = "pop3"
 	SchemeLDAP        Scheme = "ldap"
 	SchemePGSQL       Scheme = "pgsql"
+	SchemeMySQL       Scheme = "mysql"
 )
 
 func AuditScheme(tool ToolID) Scheme { return Scheme(string(SchemeAuditPrefix) + string(tool)) }
@@ -249,6 +253,8 @@ func ToolIDForScheme(scheme Scheme) ToolID {
 		return ToolLDAPSTARTTLS
 	case SchemePGSQL:
 		return ToolPGSQLTLS
+	case SchemeMySQL:
+		return ToolMySQLTLS
 	}
 	if strings.HasPrefix(string(scheme), string(SchemeAuditPrefix)) {
 		tool, _ := ParseToolID(strings.TrimPrefix(string(scheme), string(SchemeAuditPrefix)))
@@ -259,7 +265,7 @@ func ToolIDForScheme(scheme Scheme) ToolID {
 }
 func ParseScheme(raw string) (Scheme, error) {
 	switch Scheme(raw) {
-	case SchemeUnset, SchemeTLS, SchemeSSH, SchemeSMTP, SchemeIMAP, SchemePOP3, SchemeLDAP, SchemePGSQL:
+	case SchemeUnset, SchemeTLS, SchemeSSH, SchemeSMTP, SchemeIMAP, SchemePOP3, SchemeLDAP, SchemePGSQL, SchemeMySQL:
 		return Scheme(raw), nil
 	}
 	if strings.HasPrefix(raw, string(SchemeAuditPrefix)) {
@@ -309,12 +315,13 @@ const (
 	UpgradePOP3  UpgradeProtocol = "pop3"
 	UpgradeLDAP  UpgradeProtocol = "ldap"
 	UpgradePGSQL UpgradeProtocol = "pgsql"
+	UpgradeMySQL UpgradeProtocol = "mysql"
 )
 
 func ParseUpgradeProtocol(raw string) (UpgradeProtocol, error) {
 	v := UpgradeProtocol(raw)
 	switch v {
-	case UpgradeNone, UpgradeSMTP, UpgradeIMAP, UpgradePOP3, UpgradeLDAP, UpgradePGSQL:
+	case UpgradeNone, UpgradeSMTP, UpgradeIMAP, UpgradePOP3, UpgradeLDAP, UpgradePGSQL, UpgradeMySQL:
 		return v, nil
 	}
 	return "", fmt.Errorf("unknown STARTTLS protocol %q", raw)

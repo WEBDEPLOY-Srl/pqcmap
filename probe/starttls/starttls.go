@@ -55,6 +55,9 @@ func ScanLDAP(ctx context.Context, options Options) Observation {
 func ScanPGSQL(ctx context.Context, options Options) Observation {
 	return scan(ctx, options, catalog.UpgradePGSQL)
 }
+func ScanMySQL(ctx context.Context, options Options) Observation {
+	return scan(ctx, options, catalog.UpgradeMySQL)
+}
 
 func scan(ctx context.Context, options Options, protocol catalog.UpgradeProtocol) Observation {
 	return scanWithDial(ctx, options, protocol, options.Dial)
@@ -72,6 +75,7 @@ func scanWithDial(ctx context.Context, options Options, protocol catalog.Upgrade
 	probeCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	parseError := false
+	strictPreludeError := false
 	dial := func(dialCtx context.Context) (net.Conn, error) {
 		isFirstSession := firstSession
 		var connection net.Conn
@@ -106,6 +110,7 @@ func scanWithDial(ctx context.Context, options Options, protocol catalog.Upgrade
 		if err != nil {
 			if isPreludeParseError(err) {
 				parseError = true
+				strictPreludeError = true
 				out.ErrorStage = codes.StagePrelude
 				cancel()
 			}
@@ -115,8 +120,19 @@ func scanWithDial(ctx context.Context, options Options, protocol catalog.Upgrade
 					out.Outcome = OfferNo
 				} else if out.ErrorCode == codes.CodeUnset {
 					out.ErrorCode = codes.CodeProtocol
+					if strictPrelude(protocol) {
+						out.ErrorStage = codes.StagePrelude
+					}
+				}
+				if strictPrelude(protocol) && !isFirstSession {
+					strictPreludeError = true
+					cancel()
 				}
 				return nil, err
+			}
+			if strictPrelude(protocol) {
+				strictPreludeError = true
+				cancel()
 			}
 			if !errors.Is(err, errNoSTARTTLS) && out.ErrorCode == codes.CodeUnset {
 				out.ErrorCode = classifyPreludeError(err)
@@ -131,6 +147,15 @@ func scanWithDial(ctx context.Context, options Options, protocol catalog.Upgrade
 		out.Outcome = OfferInconclusive
 		out.ErrorCode = codes.CodeParseError
 		out.ErrorStage = codes.StagePrelude
+		return out
+	}
+	if strictPreludeError {
+		if out.Offered && tlsObservation.Baseline.Result == tlsprobe.Accepted {
+			out.Outcome = OfferYes
+			out.TLS = &tlsObservation
+		} else {
+			out.Outcome = OfferInconclusive
+		}
 		return out
 	}
 	out.TLS = &tlsObservation
@@ -189,6 +214,8 @@ func upgradePrelude(connection net.Conn, protocol catalog.UpgradeProtocol) (prel
 		return ldapPrelude(connection)
 	case catalog.UpgradePGSQL:
 		return pgsqlPrelude(connection)
+	case catalog.UpgradeMySQL:
+		return mysqlPrelude(connection)
 	default:
 		return preludeOutcome{}, errors.New("unsupported STARTTLS protocol")
 	}
@@ -196,6 +223,15 @@ func upgradePrelude(connection net.Conn, protocol catalog.UpgradeProtocol) (prel
 
 func isPreludeParseError(err error) bool {
 	return errors.Is(err, errPreludeParse)
+}
+
+func strictPrelude(protocol catalog.UpgradeProtocol) bool {
+	switch protocol {
+	case catalog.UpgradePOP3, catalog.UpgradeLDAP, catalog.UpgradePGSQL, catalog.UpgradeMySQL:
+		return true
+	default:
+		return false
+	}
 }
 
 var errPreludeParse = errors.New("prelude input is malformed or exceeds a cap")

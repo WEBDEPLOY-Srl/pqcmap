@@ -405,6 +405,7 @@ func TestCatalogEnumParsers(t *testing.T) {
 		{"observation key", func(s string) error { _, err := catalog.ParseObservationKey(s); return err }, string(catalog.ObservationTLS)},
 		{"network protocol", func(s string) error { _, err := catalog.ParseNetworkProtocol(s); return err }, string(catalog.NetworkTCP)},
 		{"port hint label", func(s string) error { _, err := catalog.ParsePortHintLabel(s); return err }, string(catalog.PortHintPostgreSQL)},
+		{"MySQL port hint label", func(s string) error { _, err := catalog.ParsePortHintLabel(s); return err }, string(catalog.PortHintMySQL)},
 		{"upgrade protocol", func(s string) error { _, err := catalog.ParseUpgradeProtocol(s); return err }, string(catalog.UpgradeSMTP)},
 		{"coverage source", func(s string) error { _, err := catalog.ParseCoverageSource(s); return err }, string(catalog.SourceNmapXML)},
 		{"supported protocol", func(s string) error { _, err := catalog.ParseSupportedProtocol(s); return err }, string(catalog.SupportedTLS)},

@@ -55,3 +55,10 @@ func TestPostgreSQLSSLRequestPortHintMapsToTool(t *testing.T) {
 		t.Fatalf("PostgreSQL port tool = %+v, %v", tool, ok)
 	}
 }
+
+func TestMySQLPortHintMapsToTool(t *testing.T) {
+	tool, ok := catalog.NetworkToolForPortHint(catalog.Default.Tools, 3306, catalog.NetworkTCP)
+	if !ok || tool.ID != catalog.ToolMySQLTLS || tool.Detection.Scheme != catalog.SchemeMySQL {
+		t.Fatalf("MySQL port tool = %+v, %v", tool, ok)
+	}
+}

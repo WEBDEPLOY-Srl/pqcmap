@@ -10,6 +10,7 @@ All notable changes to this project are documented here.
 - Add bounded POP3 STLS probing and TLS grading.
 - Add bounded LDAP StartTLS probing with result-code evidence.
 - Add silent PostgreSQL SSLRequest probing and TLS grading.
+- Add bounded MySQL greeting parsing and SSLRequest TLS probing.
 
 ### Changed
 
