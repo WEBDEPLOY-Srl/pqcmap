@@ -234,6 +234,8 @@ func render(prog string, args []string, stdout, stderr io.Writer) int {
 		err = stored.Markdown(stdout)
 	case report.FormatPrometheus:
 		err = stored.Prom(stdout)
+	case report.FormatCBOM:
+		err = stored.CBOM(stdout)
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "write report: %v\n", err)

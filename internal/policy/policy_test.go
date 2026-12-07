@@ -134,9 +134,11 @@ func scanTree(root string) []violation {
 		if privateIPv4.Match(data) || privateIPv6.Match(data) {
 			add(rel, "private-address")
 		}
-		for _, match := range domainToken.FindAllString(content, -1) {
-			if !publicDomainAllowed(match) {
-				add(rel, "unapproved-domain")
+		if !isPinnedCycloneDXSchema(rel) {
+			for _, match := range domainToken.FindAllString(content, -1) {
+				if !publicDomainAllowed(match) {
+					add(rel, "unapproved-domain")
+				}
 			}
 		}
 		if strings.HasSuffix(rel, ".go") {
@@ -179,6 +181,15 @@ func scanTree(root string) []violation {
 	}
 	return results
 }
+
+var pinnedCycloneDXSchemaFiles = map[string]bool{
+	"tools/schema/cyclonedx/bom-1.6.schema.json":  true,
+	"tools/schema/cyclonedx/spdx.schema.json":     true,
+	"tools/schema/cyclonedx/jsf-0.82.schema.json": true,
+	"tools/schema/cyclonedx/LICENSE":              true,
+}
+
+func isPinnedCycloneDXSchema(path string) bool { return pinnedCycloneDXSchemaFiles[path] }
 
 func checkDotImportPolicy(sourcePath string, source []byte) []string {
 	f, err := parser.ParseFile(token.NewFileSet(), sourcePath, source, 0)
@@ -408,48 +419,77 @@ func isDiscoveryPathsFile(sourcePath string) bool {
 
 // Each entry documents free-form output, wire data, or filesystem data that must remain string-valued.
 var plainStringFieldAllowlist = map[string]string{
-	"report.Scanner.Version":                    "build release version",
-	"report.Scanner.Commit":                     "build commit identifier",
-	"report.Scanner.CatalogVersion":             "catalog release version",
-	"report.Error.Message":                      "human-readable error detail",
-	"report.Finding.Title":                      "human-readable finding title",
-	"report.Finding.DocURL":                     "documentation URL",
-	"report.Finding.Observed":                   "open-ended check evidence fields",
-	"report.Target.ID":                          "dynamic target identifier",
-	"report.Target.Address":                     "host, port, or file path",
-	"report.Target.Name":                        "host or SNI name",
-	"report.Target.Host":                        "optional operator host label",
-	"report.StartTLSObservation.Greeting":       "server-supplied protocol greeting",
-	"report.StartTLSObservation.EHLOExtensions": "server-supplied SMTP extension names",
-	"report.StartTLSObservation.Capabilities":   "server-supplied IMAP capability names",
-	"report.Inventory.Hostname":                 "host name",
-	"report.Inventory.Platform":                 "runtime OS and architecture",
-	"report.Socket.Bind":                        "listening address",
-	"report.Socket.Process":                     "process name from the host",
-	"report.Socket.NetNS":                       "host namespace inode identifier",
-	"report.Socket.Hint":                        "human-readable detection hint",
-	"report.Socket.BannerPrefix":                "sanitized wire banner prefix",
-	"report.Socket.Targets":                     "dynamic target identifiers",
-	"report.File.Path":                          "operator or discovered filesystem path",
-	"report.File.Resolved":                      "resolved filesystem path",
-	"report.Software.Package":                   "package manager package name",
-	"report.Software.Version":                   "package version string",
-	"report.Software.Hint":                      "human-readable software hint",
-	"report.Unchecked.Subject":                  "dynamic host, path, or item identifier",
-	"report.Unchecked.Detail":                   "human-readable unchecked detail",
-	"report.Coverage.Notes":                     "human-readable coverage notes",
-	"catalog.Detection.Banners":                 "server-supplied or protocol banner prefixes",
-	"catalog.Detection.ConfigFiles":             "filesystem globs",
-	"catalog.Detection.RootOnly":                "filesystem globs",
-	"catalog.Detection.Roots":                   "filesystem roots",
-	"catalog.Detection.Packages":                "package manager names",
-	"catalog.Detection.Binaries":                "binary names",
-	"catalog.PortHint.Hint":                     "human-readable port hint",
-	"catalog.Tool.Name":                         "operator-facing tool label",
-	"catalog.Check.Title":                       "human-readable check title",
-	"catalog.ReasonSpec.Summary":                "human-readable reason summary",
-	"catalog.ReasonSpec.Notes":                  "human-readable profile-specific guidance",
-	"catalog.Finding.Observed":                  "open-ended check evidence fields",
+	"report.Scanner.Version":                        "build release version",
+	"report.Scanner.Commit":                         "build commit identifier",
+	"report.Scanner.CatalogVersion":                 "catalog release version",
+	"report.Error.Message":                          "human-readable error detail",
+	"report.Finding.Title":                          "human-readable finding title",
+	"report.Finding.DocURL":                         "documentation URL",
+	"report.Finding.Observed":                       "open-ended check evidence fields",
+	"report.Target.ID":                              "dynamic target identifier",
+	"report.Target.Address":                         "host, port, or file path",
+	"report.Target.Name":                            "host or SNI name",
+	"report.Target.Host":                            "optional operator host label",
+	"report.StartTLSObservation.Greeting":           "server-supplied protocol greeting",
+	"report.StartTLSObservation.EHLOExtensions":     "server-supplied SMTP extension names",
+	"report.StartTLSObservation.Capabilities":       "server-supplied IMAP capability names",
+	"report.Inventory.Hostname":                     "host name",
+	"report.Inventory.Platform":                     "runtime OS and architecture",
+	"report.Socket.Bind":                            "listening address",
+	"report.Socket.Process":                         "process name from the host",
+	"report.Socket.NetNS":                           "host namespace inode identifier",
+	"report.Socket.Hint":                            "human-readable detection hint",
+	"report.Socket.BannerPrefix":                    "sanitized wire banner prefix",
+	"report.Socket.Targets":                         "dynamic target identifiers",
+	"report.File.Path":                              "operator or discovered filesystem path",
+	"report.File.Resolved":                          "resolved filesystem path",
+	"report.Software.Package":                       "package manager package name",
+	"report.Software.Version":                       "package version string",
+	"report.Software.Hint":                          "human-readable software hint",
+	"report.Unchecked.Subject":                      "dynamic host, path, or item identifier",
+	"report.Unchecked.Detail":                       "human-readable unchecked detail",
+	"report.Coverage.Notes":                         "human-readable coverage notes",
+	"report.cbom.SerialNumber":                      "random RFC 4122 BOM identifier",
+	"report.cbomComponent.Name":                     "observed algorithm or target protocol label",
+	"report.cbomComponent.BOMRef":                   "BOM component reference",
+	"report.cbomCryptoProperties.OID":               "algorithm object identifier",
+	"report.cbomAlgorithm.ParameterSetIdentifier":   "algorithm parameter-set label",
+	"report.cbomCertificate.SubjectName":            "observed certificate subject",
+	"report.cbomCertificate.IssuerName":             "observed certificate issuer",
+	"report.cbomCertificate.NotValidAfter":          "certificate validity timestamp",
+	"report.cbomProtocol.CryptoRefs":                "BOM references to protocol algorithms",
+	"report.cbomCipherSuite.Name":                   "observed TLS cipher suite name",
+	"report.cbomDependency.Ref":                     "BOM component reference",
+	"report.cbomDependency.DependsOn":               "BOM component references",
+	"report.cbomComponent.Version":                  "scanner release version supplied to tool metadata",
+	"report.cbomOccurrence.Location":                "local-audit evidence location",
+	"report.cbomCertificate.SubjectPublicKeyRef":    "BOM reference to the public-key algorithm asset",
+	"report.cbomCertificate.SignatureAlgorithmRef":  "BOM reference to the certificate signature algorithm",
+	"report.cbomRelatedCryptoMaterial.AlgorithmRef": "BOM reference to the related public-key algorithm",
+	"report.tlsBaselineObservation.SelectedGroup":   "TLS negotiated group from handshake observation",
+	"report.tlsBaselineObservation.CipherSuite":     "TLS negotiated cipher-suite name",
+	"report.tlsProbeObservation.Offered":            "TLS group name used by an individual probe",
+	"report.tlsProbeObservation.SelectedGroup":      "TLS group selected by an individual probe",
+	"report.tlsLeafObservation.Subject":             "observed certificate subject name",
+	"report.tlsLeafObservation.Issuer":              "observed certificate issuer name",
+	"report.tlsLeafObservation.KeyAlgorithm":        "observed public-key algorithm label",
+	"report.tlsLeafObservation.SignatureAlgorithm":  "observed certificate signature algorithm label",
+	"report.sshObservationData.Banner":              "observed SSH protocol banner",
+	"report.sshObservationData.KEXOffered":          "observed SSH key-exchange names",
+	"report.sshObservationData.HostKeysOffered":     "observed SSH host-key names",
+	"report.sshObservationData.CiphersOffered":      "observed SSH cipher names",
+	"catalog.Detection.Banners":                     "server-supplied or protocol banner prefixes",
+	"catalog.Detection.ConfigFiles":                 "filesystem globs",
+	"catalog.Detection.RootOnly":                    "filesystem globs",
+	"catalog.Detection.Roots":                       "filesystem roots",
+	"catalog.Detection.Packages":                    "package manager names",
+	"catalog.Detection.Binaries":                    "binary names",
+	"catalog.PortHint.Hint":                         "human-readable port hint",
+	"catalog.Tool.Name":                             "operator-facing tool label",
+	"catalog.Check.Title":                           "human-readable check title",
+	"catalog.ReasonSpec.Summary":                    "human-readable reason summary",
+	"catalog.ReasonSpec.Notes":                      "human-readable profile-specific guidance",
+	"catalog.Finding.Observed":                      "open-ended check evidence fields",
 }
 
 func checkPlainStringFieldPolicy(sourcePath string, source []byte) []string {
@@ -474,23 +514,66 @@ func checkPlainStringFieldPolicy(sourcePath string, source []byte) []string {
 			if !ok {
 				continue
 			}
-			for _, field := range st.Fields.List {
-				if !isPlainStringField(field.Type) {
-					continue
-				}
-				for _, name := range field.Names {
-					if !name.IsExported() {
-						continue
-					}
-					key := pkg + "." + typeSpec.Name.Name + "." + name.Name
-					if strings.TrimSpace(plainStringFieldAllowlist[key]) == "" {
-						violations = append(violations, "unallowlisted-string-field:"+key)
-					}
-				}
-			}
+			violations = append(violations, inspectPlainStringFields(pkg, typeSpec.Name.Name, st)...)
 		}
 	}
 	return violations
+}
+
+func inspectPlainStringFields(pkg, path string, st *ast.StructType) []string {
+	var violations []string
+	for _, key := range collectPlainStringFields(pkg, path, st) {
+		if strings.TrimSpace(plainStringFieldAllowlist[key]) == "" {
+			violations = append(violations, "unallowlisted-string-field:"+key)
+		}
+	}
+	return violations
+}
+
+func collectPlainStringFields(pkg, path string, st *ast.StructType) []string {
+	var fields []string
+	for _, field := range st.Fields.List {
+		var names []string
+		if len(field.Names) > 0 {
+			for _, ident := range field.Names {
+				names = append(names, ident.Name)
+			}
+		} else if ident, ok := field.Type.(*ast.Ident); ok {
+			names = append(names, ident.Name)
+		} else if pointer, ok := field.Type.(*ast.StarExpr); ok {
+			if ident, ok := pointer.X.(*ast.Ident); ok {
+				names = append(names, ident.Name)
+			}
+		}
+		for _, name := range names {
+			if name == "" || !ast.IsExported(name) {
+				continue
+			}
+			fieldPath := path + "." + name
+			if isPlainStringField(field.Type) {
+				fields = append(fields, pkg+"."+fieldPath)
+			}
+			if nested := structType(field.Type); nested != nil {
+				fields = append(fields, collectPlainStringFields(pkg, fieldPath, nested)...)
+			}
+		}
+	}
+	return fields
+}
+
+func structType(expr ast.Expr) *ast.StructType {
+	switch typ := expr.(type) {
+	case *ast.StructType:
+		return typ
+	case *ast.StarExpr:
+		return structType(typ.X)
+	case *ast.ArrayType:
+		return structType(typ.Elt)
+	case *ast.MapType:
+		return structType(typ.Value)
+	default:
+		return nil
+	}
 }
 
 func isPlainStringField(expr ast.Expr) bool {
@@ -512,7 +595,7 @@ func isPlainStringField(expr ast.Expr) bool {
 }
 
 func publicDomainAllowed(domain string) bool {
-	for _, allowed := range []string{"example.org", "example.com", "example.net", "invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "apache.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org"} {
+	for _, allowed := range []string{"example.org", "example.com", "example.net", "invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "apache.org", "cyclonedx.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org"} {
 		if domain == allowed || strings.HasSuffix(domain, "."+allowed) {
 			return true
 		}
@@ -525,8 +608,31 @@ func publicDomainAllowed(domain string) bool {
 	return false
 }
 
+var closedLiteralExemptions = map[string]string{
+	"2.0":                                "SSH identification version carried as observed protocol data",
+	"RSA":                                "JWK key type used in parsed local-audit evidence",
+	"mlkem768nistp256-sha256":            "SSH key-exchange name from the local OpenSSH defaults table",
+	"DSA":                                "X.509 public-key algorithm label in free-text report evidence",
+	"ECDSA P-256":                        "X.509 public-key algorithm label in free-text report evidence",
+	"ECDSA P-384":                        "X.509 public-key algorithm label in free-text report evidence",
+	"ECDSA P-521":                        "X.509 public-key algorithm label in free-text report evidence",
+	"Ed25519":                            "public-key algorithm label in free-text SSH/TLS observations",
+	"ML-DSA-44":                          "public-key algorithm label in free-text report evidence",
+	"ML-DSA-65":                          "public-key algorithm label in free-text report evidence",
+	"ML-DSA-87":                          "public-key algorithm label in free-text report evidence",
+	"SecP256r1MLKEM768":                  "TLS named-group wire label in free-text observation fixtures",
+	"SecP384r1MLKEM1024":                 "TLS named-group wire label in free-text observation fixtures",
+	"X25519":                             "TLS named-group wire label in free-text observation fixtures",
+	"X25519MLKEM768":                     "TLS named-group wire label in free-text observation fixtures",
+	"mlkem768x25519-sha256":              "SSH KEX wire name in free-text observation fixtures",
+	"sntrup761x25519-sha512":             "SSH KEX wire name in free-text observation fixtures",
+	"ssh-mldsa44-ed25519":                "SSH host-key wire name in free-text observation fixtures",
+	"sk-ecdsa-sha2-nistp256@openssh.com": "SSH security-key ECDSA host-key wire name in existing checks",
+	"sk-ssh-ed25519@openssh.com":         "SSH security-key Ed25519 host-key wire name in existing checks",
+}
+
 func TestPublicDomainAllowlist(t *testing.T) {
-	for _, domain := range []string{"example.org", "api.example.com", "host.invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "www.apache.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org", "git.webdeploy.it", "webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org", "www.sitemaps.org"} {
+	for _, domain := range []string{"example.org", "api.example.com", "host.invalid", "github.com", "json-schema.org", "openssh.com", "libssh.org", "www.apache.org", "cyclonedx.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org", "git.webdeploy.it", "webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org", "www.sitemaps.org"} {
 		if !publicDomainAllowed(domain) {
 			t.Errorf("approved domain rejected: %s", domain)
 		}
@@ -546,18 +652,24 @@ func TestScanTreeReportsPolicyViolations(t *testing.T) {
 		"ula.txt":    "fd" + "00::1",
 		"no-spdx.go": "package bad\n",
 		"command.go": "// SPDX-License-Identifier: Apache-2.0\npackage bad\nimport " + "\"os/" + "exec\"",
+		"tools/schema/cyclonedx/bom-1.6.schema.json": "reference vendor.example." + "dev",
+		"tools/schema/cyclonedx/README.md":           "reference readme.example." + "dev",
 	}
 	for name, contents := range files {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, name)), 0o700); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(root, name), []byte(contents), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	want := map[string]bool{
-		"domain.txt:unapproved-domain":         false,
-		"shared.txt:private-address":           false,
-		"ula.txt:private-address":              false,
-		"no-spdx.go:missing-spdx":              false,
-		"command.go:exec-import-outside-local": false,
+		"domain.txt:unapproved-domain":                       false,
+		"tools/schema/cyclonedx/README.md:unapproved-domain": false,
+		"shared.txt:private-address":                         false,
+		"ula.txt:private-address":                            false,
+		"no-spdx.go:missing-spdx":                            false,
+		"command.go:exec-import-outside-local":               false,
 	}
 	for _, result := range scanTree(root) {
 		if result.visited {
@@ -572,6 +684,9 @@ func TestScanTreeReportsPolicyViolations(t *testing.T) {
 		if !found {
 			t.Errorf("scanTree did not report %s", key)
 		}
+	}
+	if !want["tools/schema/cyclonedx/README.md:unapproved-domain"] {
+		t.Fatal("repository-owned schema README domain was skipped")
 	}
 }
 
@@ -747,6 +862,80 @@ func TestPlainStringFieldPolicyRejectsUnlistedFields(t *testing.T) {
 	}
 }
 
+func TestPlainStringFieldPolicyRecursesIntoAnonymousStructs(t *testing.T) {
+	source := []byte("package report\ntype Nested struct { Parent struct { Label string } }\n")
+	got := checkPlainStringFieldPolicy("report/nested.go", source)
+	if len(got) != 1 || got[0] != "unallowlisted-string-field:report.Nested.Parent.Label" {
+		t.Fatalf("nested field violations: %v", got)
+	}
+	mapSource := []byte("package report\ntype NestedMap struct { Values map[string]struct { Label string } }\n")
+	got = checkPlainStringFieldPolicy("report/nested_map.go", mapSource)
+	if len(got) != 2 || !containsPolicyViolation(got, "unallowlisted-string-field:report.NestedMap.Values") || !containsPolicyViolation(got, "unallowlisted-string-field:report.NestedMap.Values.Label") {
+		t.Fatalf("map value field violations: %v", got)
+	}
+}
+
+func containsPolicyViolation(violations []string, expected string) bool {
+	for _, violation := range violations {
+		if violation == expected {
+			return true
+		}
+	}
+	return false
+}
+
+func TestPlainStringFieldAllowlistHasNoStaleEntries(t *testing.T) {
+	root := filepath.Clean(filepath.Join("..", ".."))
+	existing := map[string]bool{}
+	selectedCatalog := map[string]bool{"Detection": true, "PortHint": true, "Tool": true, "Check": true, "ReasonSpec": true, "Finding": true}
+	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") {
+			return walkErr
+		}
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		pkgPath := filepath.ToSlash(rel)
+		if !strings.HasPrefix(pkgPath, "report/") && !strings.HasPrefix(pkgPath, "catalog/") {
+			return nil
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		if err != nil {
+			return err
+		}
+		pkg := file.Name.Name
+		for _, decl := range file.Decls {
+			gen, ok := decl.(*ast.GenDecl)
+			if !ok || gen.Tok != token.TYPE {
+				continue
+			}
+			for _, raw := range gen.Specs {
+				typeSpec := raw.(*ast.TypeSpec)
+				if pkg == string(CatalogPackageName) && !selectedCatalog[typeSpec.Name.Name] {
+					continue
+				}
+				st, ok := typeSpec.Type.(*ast.StructType)
+				if !ok {
+					continue
+				}
+				for _, key := range collectPlainStringFields(pkg, typeSpec.Name.Name, st) {
+					existing[key] = true
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key := range plainStringFieldAllowlist {
+		if !existing[key] {
+			t.Errorf("stale plain-string allowlist entry %s", key)
+		}
+	}
+}
+
 func closedSetDefinitions(root string) (map[string]bool, map[string]map[int]bool) {
 	stringTypes := map[string]bool{}
 	closed := map[string]bool{}
@@ -853,7 +1042,7 @@ func scanClosedSetLiterals(root string, closed map[string]bool, enumConstPositio
 				return true
 			}
 			value, err := strconv.Unquote(lit.Value)
-			if err != nil || !closed[value] {
+			if err != nil || !closed[value] || closedLiteralExemptions[value] != "" {
 				return true
 			}
 			parent := parents[lit]
@@ -884,6 +1073,26 @@ func TestClosedSetLiteralCheckerRejectsPlantedValue(t *testing.T) {
 	got := scanClosedSetLiterals(planted, closed, consts)
 	if len(got) != 1 || got[0].rule != "raw-closed-set-literal:tls" {
 		t.Fatalf("planted enum literals: %v", got)
+	}
+}
+
+func TestClosedSetLiteralCheckerRejectsCrossPackageLiterals(t *testing.T) {
+	root := filepath.Clean(filepath.Join("..", ".."))
+	closed, consts := closedSetDefinitions(root)
+	planted := t.TempDir()
+	source := []byte("package cli\nimport \"github.com/WEBDEPLOY-Srl/pqcmap/report\"\ntype baseline struct { Result string }\nfunc f(obs struct { Baseline baseline }) bool { _ = report.Unchecked{Reason: \"unreachable\"}; return obs.Baseline.Result == \"accepted\" }\n")
+	if err := os.WriteFile(filepath.Join(planted, "bad.go"), source, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := scanClosedSetLiterals(planted, closed, consts)
+	values := map[string]bool{}
+	for _, item := range got {
+		values[item.rule] = true
+	}
+	for _, value := range []string{"unreach" + "able", "accept" + "ed"} {
+		if !values["raw-closed-set-literal:"+value] {
+			t.Errorf("cross-package literal %q was not detected: %v", value, got)
+		}
 	}
 }
 

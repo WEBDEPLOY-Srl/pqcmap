@@ -272,10 +272,12 @@ func scanSTARTTLS(ctx context.Context, t targetArg, options scanOptions, tool ca
 	address := effectiveAddress(t)
 	result := scan(ctx, starttls.Options{Address: address, SNI: t.sni, Timeout: options.timeout, MinInterval: options.interval})
 	target := report.Target{ID: t.raw, Tool: tool, Address: address, Name: t.name, Host: t.host, Source: t.source, Verdict: catalog.Pass, Findings: []report.Finding{}, Errors: []report.Error{}, Observations: report.Observations{}}
-	if result.Protocol == catalog.UpgradeSMTP {
-		target.Observations.STARTTLS = report.NewSMTPStartTLSObservation(result.Greeting, result.EHLOExtensions, result.Offered, result.TLS)
-	} else {
-		target.Observations.STARTTLS = report.NewIMAPStartTLSObservation(result.Greeting, result.Capabilities, result.Offered, result.TLS)
+	if result.TLS != nil {
+		if result.Protocol == catalog.UpgradeSMTP {
+			target.Observations.STARTTLS = report.NewSMTPStartTLSObservation(result.Greeting, result.EHLOExtensions, result.Offered, result.TLS)
+		} else {
+			target.Observations.STARTTLS = report.NewIMAPStartTLSObservation(result.Greeting, result.Capabilities, result.Offered, result.TLS)
+		}
 	}
 	var observations catalog.Observations = catalog.Observations{catalog.ObservationSTARTTLS: result}
 	if result.Outcome == starttls.OfferInconclusive || result.ErrorCode != codes.CodeUnset {

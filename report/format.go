@@ -21,15 +21,20 @@ const (
 	FormatJSON       Format = "json"
 	FormatMarkdown   Format = "markdown"
 	FormatPrometheus Format = "prom"
+	FormatCBOM       Format = "cbom"
 )
 
-func Formats() []Format       { return []Format{FormatText, FormatJSON, FormatMarkdown, FormatPrometheus} }
-func RenderFormats() []Format { return []Format{FormatText, FormatMarkdown, FormatPrometheus} }
+func Formats() []Format {
+	return []Format{FormatText, FormatJSON, FormatMarkdown, FormatPrometheus, FormatCBOM}
+}
+func RenderFormats() []Format {
+	return []Format{FormatText, FormatMarkdown, FormatPrometheus, FormatCBOM}
+}
 
 func ParseFormat(raw string) (Format, error) {
 	value := Format(raw)
 	switch value {
-	case FormatText, FormatJSON, FormatMarkdown, FormatPrometheus:
+	case FormatText, FormatJSON, FormatMarkdown, FormatPrometheus, FormatCBOM:
 		return value, nil
 	default:
 		return "", fmt.Errorf("unknown output format %q", raw)

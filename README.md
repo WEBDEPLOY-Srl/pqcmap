@@ -96,7 +96,7 @@ Several open-source tools check remote TLS and SSH endpoints for post-quantum su
 
 pqcmap's role is host-side inventory, including sockets, network namespaces, and configuration audits; advisory grading with two profiles and anchors; and coverage honesty through explicit unchecked results and a coverage manifest. See the check guides and output-format documentation for the grading and report contracts.
 
-CBOM output (CycloneDX 1.6) is planned for 0.2.0.
+`--format cbom` emits CycloneDX 1.6 CBOM JSON.
 
 ## Exit codes
 

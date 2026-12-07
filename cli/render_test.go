@@ -23,10 +23,10 @@ func TestRenderEveryGoldenInAllFormats(t *testing.T) {
 		t.Fatal("no report goldens found")
 	}
 	for _, path := range files {
-		if filepath.Base(path) == "catalog.json" {
+		if filepath.Base(path) == "catalog.json" || strings.HasSuffix(filepath.Base(path), ".cbom.json") {
 			continue
 		}
-		for _, format := range []report.Format{report.FormatText, report.FormatMarkdown, report.FormatPrometheus} {
+		for _, format := range []report.Format{report.FormatText, report.FormatMarkdown, report.FormatPrometheus, report.FormatCBOM} {
 			var out, stderr bytes.Buffer
 			if code := render(string(ProgramPQCMap), []string{"--format", string(format), path}, &out, &stderr); code != 0 {
 				t.Errorf("render %s %s: exit=%d stderr=%s", path, format, code, stderr.String())

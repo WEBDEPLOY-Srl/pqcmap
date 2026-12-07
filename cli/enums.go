@@ -106,6 +106,7 @@ const (
 	FormatJSON                    = report.FormatJSON
 	FormatMarkdown                = report.FormatMarkdown
 	FormatPrometheus              = report.FormatPrometheus
+	FormatCBOM                    = report.FormatCBOM
 )
 
 func ParseOutputFormat(raw string) (OutputFormat, error) {

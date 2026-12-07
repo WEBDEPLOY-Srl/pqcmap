@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Add CycloneDX 1.6 CBOM output for observed network cryptography.
+
 ### Fixed
 
 - Support Windows builds; validate operator files with `Lstat` and `os.SameFile` on non-Unix platforms.
@@ -11,6 +15,7 @@
 
 ### Changed
 
+- Omit `observations.starttls` from JSON reports when STARTTLS has no TLS observation.
 - Publish report identifier sets in `pqcmap catalog --json`.
 - Renamed from pqgrade to pqcmap (module path, binary, metric prefix, SSH identification, report scanner name).
 - `observations.local` is absent and reserved in report schema v1; local-audit evidence stays in `findings[].observed`.

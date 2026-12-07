@@ -124,6 +124,7 @@ type SoftwareSource string
 type NameSource string
 type ObservedResult string
 type targetCountUnit string
+type findingDisplayLabel string
 
 const (
 	ModeScan         Mode      = "scan"
@@ -214,6 +215,8 @@ const (
 	ObservedAccepted ObservedResult = "accepted"
 	ObservedRejected ObservedResult = "rejected"
 )
+
+const findingDisplayLabelSignature findingDisplayLabel = "signature"
 
 const (
 	UncheckedUnknownProtocol           UncheckedReason = "unknown_protocol"
@@ -629,7 +632,7 @@ func evidenceLabel(key catalog.EvidenceKey) string {
 	case catalog.EvidenceKeyAlgorithm:
 		return "leaf key"
 	case catalog.EvidenceSignatureAlgorithm:
-		return "signature"
+		return string(findingDisplayLabelSignature)
 	case catalog.EvidenceChainKeyAlgorithms:
 		return "chain keys"
 	case catalog.EvidenceKEXOffered, catalog.EvidenceHostKeysOffered:

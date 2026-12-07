@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "pqcmap-report/v1",
+  "scanner": {
+    "name": "pqcmap",
+    "version": "0.1.0",
+    "commit": "development",
+    "catalogVersion": "2026.12"
+  },
+  "profile": "pragmatic",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "smtp://127.0.0.1:<port>",
+      "tool": "smtp-starttls",
+      "address": "127.0.0.1:<port>",
+      "name": "mail.example",
+      "host": null,
+      "verdict": "fail",
+      "findings": [
+        {
+          "check": "starttls.offered",
+          "reason": "starttls.offered.no",
+          "outcome": "fail",
+          "anchor": "advisory-2",
+          "title": "STARTTLS is not available; plaintext only",
+          "observed": {
+            "starttlsOffered": "no"
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.1.0/docs/checks/starttls.offered.md#starttlsofferedno"
+        }
+      ],
+      "observations": {
+        "tls": null,
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 1,
+    "pass": 0,
+    "warn": 0,
+    "fail": 1,
+    "error": 0
+  }
+}

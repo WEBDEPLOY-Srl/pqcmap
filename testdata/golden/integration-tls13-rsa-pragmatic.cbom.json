@@ -1,0 +1,166 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:00000000-0000-4000-8000-000000000000",
+  "version": 1,
+  "metadata": {
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "pqcmap",
+          "version": "0.1.0"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "name": "ML-KEM-768",
+      "bom-ref": "algorithm-ml-kem-768",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "2.16.840.1.101.3.4.4.2",
+        "algorithmProperties": {
+          "primitive": "kem",
+          "parameterSetIdentifier": "ML-KEM-768",
+          "nistQuantumSecurityLevel": 3
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "RSA-2048",
+      "bom-ref": "algorithm-rsa-2048",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.1",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "parameterSetIdentifier": "2048",
+          "nistQuantumSecurityLevel": 0
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "RSA with SHA-256",
+      "bom-ref": "algorithm-rsa-with-sha-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.2.840.113549.1.1.11",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "X25519",
+      "bom-ref": "algorithm-x25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "oid": "1.3.101.110",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "curve": "other/Curve25519",
+          "nistQuantumSecurityLevel": 0
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "X25519MLKEM768",
+      "bom-ref": "algorithm-x25519mlkem768",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "combiner",
+          "parameterSetIdentifier": "X25519MLKEM768",
+          "curve": "other/Curve25519",
+          "nistQuantumSecurityLevel": 3
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "X.509 certificate",
+      "bom-ref": "certificate-0-0",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "subjectName": "CN=example.org",
+          "issuerName": "CN=example.org",
+          "notValidAfter": "2026-12-04T10:00:00Z",
+          "certificateFormat": "X.509",
+          "subjectPublicKeyRef": "public-key-0-0",
+          "signatureAlgorithmRef": "algorithm-rsa-with-sha-256"
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "tls 1.3",
+      "bom-ref": "protocol-0-0",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "1.3",
+          "cipherSuites": [
+            {
+              "name": "TLS_AES_128_GCM_SHA256"
+            }
+          ],
+          "cryptoRefArray": [
+            "algorithm-x25519mlkem768"
+          ]
+        }
+      }
+    },
+    {
+      "type": "cryptographic-asset",
+      "name": "public key tls://127.0.0.1:\u003cport\u003e",
+      "bom-ref": "public-key-0-0",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "algorithmRef": "algorithm-rsa-2048",
+          "size": 2048
+        }
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "algorithm-x25519mlkem768",
+      "dependsOn": [
+        "algorithm-ml-kem-768",
+        "algorithm-x25519"
+      ]
+    },
+    {
+      "ref": "certificate-0-0",
+      "dependsOn": [
+        "algorithm-rsa-with-sha-256",
+        "public-key-0-0"
+      ]
+    },
+    {
+      "ref": "protocol-0-0",
+      "dependsOn": [
+        "algorithm-x25519mlkem768",
+        "certificate-0-0"
+      ]
+    },
+    {
+      "ref": "public-key-0-0",
+      "dependsOn": [
+        "algorithm-rsa-2048"
+      ]
+    }
+  ]
+}

@@ -13,7 +13,7 @@ import (
 )
 
 func TestParseFormat(t *testing.T) {
-	for raw, want := range map[string]Format{"text": FormatText, "json": FormatJSON, "markdown": FormatMarkdown, "prom": FormatPrometheus} {
+	for raw, want := range map[string]Format{"text": FormatText, "json": FormatJSON, "markdown": FormatMarkdown, "prom": FormatPrometheus, string(FormatCBOM): FormatCBOM} {
 		got, err := ParseFormat(raw)
 		if err != nil || got != want {
 			t.Errorf("ParseFormat(%q) = %q, %v; want %q", raw, got, err, want)

@@ -6,7 +6,10 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/json"
 	"net"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -121,6 +124,39 @@ func TestMailNegativeAndDroppedUpgradeExitCodes(t *testing.T) {
 				t.Fatalf("dropped result=%+v exit=%d", got, scanExitCode(report.Report{Targets: []report.Target{got}}, catalog.Fail))
 			}
 		})
+	}
+}
+
+func TestSTARTTLSNotOfferedReportRendersInEveryFormat(t *testing.T) {
+	target := targetArg{raw: "smtp://mail.example:25", address: "mail.example:25", name: "mail.example"}
+	noOffer := func(context.Context, starttls.Options) starttls.Observation {
+		return starttls.Observation{Protocol: catalog.UpgradeSMTP, Outcome: starttls.OfferNo, Greeting: "220 ready", EHLOExtensions: []string{}}
+	}
+	observed := scanSTARTTLS(context.Background(), target, scanOptions{profile: catalog.Pragmatic}, catalog.ToolSMTPSTARTTLS, noOffer)
+	r := report.New(catalog.Pragmatic, "test", "test")
+	r.Targets = []report.Target{observed}
+	r.Recount()
+	var reportJSON bytes.Buffer
+	if err := r.JSON(&reportJSON); err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(reportJSON.Bytes(), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	observations := decoded["targets"].([]any)[0].(map[string]any)["observations"].(map[string]any)
+	if _, exists := observations["starttls"]; exists {
+		t.Fatalf("not-offered report retained typed-nil STARTTLS block: %#v", observations["starttls"])
+	}
+	path := filepath.Join(t.TempDir(), "report.json")
+	if err := os.WriteFile(path, reportJSON.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, format := range report.RenderFormats() {
+		var out, stderr bytes.Buffer
+		if code := render(string(ProgramPQCMap), []string{"--format", string(format), path}, &out, &stderr); code != 0 {
+			t.Errorf("render %s exit=%d stderr=%s", format, code, stderr.String())
+		}
 	}
 }
 

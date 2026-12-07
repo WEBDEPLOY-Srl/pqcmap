@@ -92,7 +92,7 @@ func TestGoldenReportsValidate(t *testing.T) {
 		t.Fatalf("golden fixtures: %v (%d files)", err, len(files))
 	}
 	for _, name := range files {
-		if filepath.Base(name) == "catalog.json" {
+		if filepath.Base(name) == "catalog.json" || strings.HasSuffix(filepath.Base(name), ".cbom.json") {
 			continue
 		}
 		t.Run(filepath.Base(name), func(t *testing.T) {
@@ -153,7 +153,7 @@ func TestGoldenObservationsLocalAbsent(t *testing.T) {
 		t.Fatalf("golden fixtures: %v (%d files)", err, len(files))
 	}
 	for _, name := range files {
-		if filepath.Base(name) == "catalog.json" {
+		if filepath.Base(name) == "catalog.json" || strings.HasSuffix(filepath.Base(name), ".cbom.json") {
 			continue
 		}
 		t.Run(filepath.Base(name), func(t *testing.T) {

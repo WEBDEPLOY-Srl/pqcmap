@@ -212,7 +212,7 @@ func scanWithScanners(prog string, args []string, out, errOut io.Writer, registr
 	profile, profileErr := catalog.ParseProfile(*options.profile)
 	format, formatErr := ParseOutputFormat(*options.format)
 	failOn, failOnErr := catalog.ParseOutcome(*options.failOn)
-	if (fs.NArg() == 0 && *options.targets == "") || (fs.NArg() > 0 && *options.targets != "") || profileErr != nil || formatErr != nil || (format != FormatAuto && format != FormatText && format != FormatJSON && format != FormatMarkdown && format != FormatPrometheus) || failOnErr != nil || (failOn != catalog.Fail && failOn != catalog.Warn) || *options.timeout <= 0 || *options.interval < 0 || *options.concurrency < 1 || *options.maxTargets < 1 {
+	if (fs.NArg() == 0 && *options.targets == "") || (fs.NArg() > 0 && *options.targets != "") || profileErr != nil || formatErr != nil || (format != FormatAuto && format != FormatText && format != FormatJSON && format != FormatMarkdown && format != FormatPrometheus && format != FormatCBOM) || failOnErr != nil || (failOn != catalog.Fail && failOn != catalog.Warn) || *options.timeout <= 0 || *options.interval < 0 || *options.concurrency < 1 || *options.maxTargets < 1 {
 		fmt.Fprintln(errOut, "invalid scan options or missing target")
 		return 2
 	}
@@ -279,6 +279,8 @@ func scanWithScanners(prog string, args []string, out, errOut io.Writer, registr
 		e = r.Markdown(out)
 	case FormatPrometheus:
 		e = r.Prom(out)
+	case FormatCBOM:
+		e = r.CBOM(out)
 	default:
 		e = r.Text(out)
 	}
