@@ -2,20 +2,20 @@
 
 `pqcmap` helps operators and security teams check post-quantum readiness on hosts they own or are authorised to test.
 
-**Status:** `0.2.0` is the first public release.
+**Status:** `0.3.0` is the latest release.
 
-`pqcmap` is an open-source Go CLI and importable library for grading TLS, SSH, SMTP STARTTLS, and IMAP STARTTLS against NSA advisory PP-26-4956 and the pragmatic and CNSA profiles. It records what a server selects or offers, applies closed reason codes and outcomes, and emits text, Markdown, Prometheus, versioned JSON, and CycloneDX 1.6 CBOM reports.
+`pqcmap` is an open-source Go CLI and importable library for grading TLS, SSH, QUIC, mail, directory, and database TLS upgrades, DNSSEC, DKIM, and local configuration against NSA advisory PP-26-4956 and the pragmatic and CNSA profiles. It records what a server selects or offers, applies closed reason codes and outcomes, and emits text, Markdown, Prometheus, versioned JSON, and CycloneDX 1.6 CBOM reports.
 
 ## Install
 
-Requires Go 1.27.0 or later. Install the published `0.2.0` release or the latest release:
+Requires Go 1.27.0 or later. Install the published `0.3.0` release or the latest release:
 
 ```sh
-go install github.com/WEBDEPLOY-Srl/pqcmap/cmd/pqcmap@v0.2.0
+go install github.com/WEBDEPLOY-Srl/pqcmap/cmd/pqcmap@v0.3.0
 go install github.com/WEBDEPLOY-Srl/pqcmap/cmd/pqcmap@latest
 ```
 
-Both commands work after the `v0.2.0` tag is published.
+Both commands work after the `v0.3.0` tag is published.
 
 ## Building
 
@@ -27,7 +27,7 @@ GOTOOLCHAIN=local CGO_ENABLED=0 go build -trimpath -o pqcmap ./cmd/pqcmap
 
 The binary builds on Windows. `scan` with explicit targets works there; `discover`, `check`, and `audit` require Linux and report `unsupported_platform` (exit 3) elsewhere.
 
-Binaries built from a module version or a VCS checkout report that version and revision. Override the reported build metadata with linker flags, for example `-ldflags "-X github.com/WEBDEPLOY-Srl/pqcmap/cli.version=0.2.0 -X github.com/WEBDEPLOY-Srl/pqcmap/cli.commit=<commit>"`.
+Binaries built from a module version or a VCS checkout report that version and revision. Override the reported build metadata with linker flags, for example `-ldflags "-X github.com/WEBDEPLOY-Srl/pqcmap/cli.version=0.3.0 -X github.com/WEBDEPLOY-Srl/pqcmap/cli.commit=<commit>"`.
 
 ## Usage
 
@@ -75,7 +75,7 @@ Scan only systems you own or are authorised to test. A single scan may create te
 
 ## Discovery and check
 
-On a Linux host, `pqcmap discover` lists what uses cryptography without grading it: listening sockets and the protocols they speak, the TLS names found in Caddy, nginx and Postfix configuration, configuration files, package versions, everything it found but could not check, and a coverage manifest of what it did not examine. `pqcmap check` does the same, then grades identified TLS, SSH, SMTP, and IMAP services plus readable audit files. Discovery connects only to the host's own listeners, never scans ports, never connects to the Caddy admin port 2019 and skips database and monitoring ports unless `--sniff-all` is given. What it reads depends on who runs it: `sudo pqcmap check` also reads root-only files, other network namespaces and the process map, and a non-root report lists every file it could not read as `root_required`. See [docs/discovery.md](docs/discovery.md) and [docs/coverage.md](docs/coverage.md). `pqcmap audit TOOL [PATH]` runs one local audit (OpenSSH server configuration, WireGuard, Caddy, the user's GnuPG keyring, certificate and key files, JWKS files) without any network connection; see [docs/audits.md](docs/audits.md) for what each audit reads and never shows.
+On a Linux host, `pqcmap discover` lists what uses cryptography without grading it: listening sockets and the protocols they speak, the TLS names found in Caddy, nginx and Postfix configuration, configuration files, package versions, everything it found but could not check, and a coverage manifest of what it did not examine. `pqcmap check` does the same, then grades identified TLS, SSH, SMTP, and IMAP services plus readable audit files. Discovery connects only to the host's own listeners, never scans ports, never connects to the Caddy admin port 2019 and skips database and monitoring ports unless `--sniff-all` is given. What it reads depends on who runs it: `sudo pqcmap check` also reads root-only files, other network namespaces and the process map, and a non-root report lists every file it could not read as `root_required`. See [docs/discovery.md](docs/discovery.md) and [docs/coverage.md](docs/coverage.md). `pqcmap audit TOOL [PATH]` runs one local audit without any network connection; see [docs/audits.md](docs/audits.md) for what each audit reads and never shows.
 
 For other hosts, pqcmap reads an nmap XML document instead of scanning: `nmap -sT -p- --open -oX - HOST | pqcmap check --from-nmap -`. Each open TCP port is identified with pqcmap's own polite sniff, at least one second apart, and nmap's service names are recorded as hints only. Scan only systems you own or are authorised to test.
 
@@ -95,6 +95,48 @@ host=mail sni=mail.example.org imap://192.0.2.10:143
 ```
 
 The file accepts `-` for standard input. SMTP and IMAP scans make one fresh STARTTLS session per TLS handshake. They send no message, authentication, login, or mailbox-selection command.
+
+## Configuration audits
+
+`pqcmap audit` grades what a configuration allows without connecting to the service. Besides the OpenSSH server, WireGuard, Caddy, GnuPG keyring, certificate, and JWKS audits, it reads the TLS settings of NGINX, Apache HTTP Server, HAProxy, OpenSSL, Postfix, Dovecot, and OpenVPN, and the OpenSSH client's key exchange and host key lists:
+
+```sh
+pqcmap audit nginx-config
+pqcmap audit postfix-config --profile cnsa
+pqcmap audit ssh-client-config
+```
+
+Each audit grades TLS groups, the minimum protocol, and finite-field DH sizes, and fails closed when an include or directive cannot be read completely. `pqcmap check` runs the same audits on the files that discovery finds. See [docs/audits.md](docs/audits.md).
+
+## Protocols
+
+Besides TLS, SSH, SMTP, and IMAP, `scan` grades POP3 `STLS`, LDAP StartTLS, PostgreSQL `SSLRequest`, and MySQL `SSLRequest` upgrades:
+
+```sh
+pqcmap scan pop3://mail.example.org:110 ldap://dir.example.org:389
+pqcmap scan pgsql://db.example.org:5432 mysql://db.example.org:3306
+```
+
+Probes are bounded and send no credentials, queries, or authentication. Discovery identifies these services and LDAPS, DNS-over-TLS, and MQTT-TLS ports. See [docs/coverage.md](docs/coverage.md).
+
+## DNS
+
+`dnssec://ZONE` reports the signing algorithms and DS digests a zone publishes, and `dkim://SELECTOR._domainkey.DOMAIN` reports DKIM key types and sizes. Both use the system resolver or `--resolver IP[:port]`:
+
+```sh
+pqcmap scan --resolver 192.0.2.53 dnssec://example.org
+pqcmap check --resolver 192.0.2.53 --dkim-selector mail2026
+```
+
+pqcmap does not validate DNSSEC signatures or DKIM message signatures; DNS responses are untrusted input. See [docs/dns.md](docs/dns.md).
+
+## QUIC
+
+`quic://HOST[:PORT]` sends one QUIC v1 Initial on UDP (443 by default) and grades the HTTP/3 key exchange through the TLS group check. It does not complete the handshake, so certificates are graded through a TCP `tls://` target. See [docs/quic.md](docs/quic.md).
+
+## Platforms
+
+`scan`, `render`, `catalog`, `explain`, and `version` run on every supported Go target; `discover`, `check`, and `audit` require Linux. See [docs/platforms.md](docs/platforms.md).
 
 ## Output formats
 

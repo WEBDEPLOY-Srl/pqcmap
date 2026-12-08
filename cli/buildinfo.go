@@ -30,7 +30,7 @@ const (
 const develModuleVersion = "(devel)"
 
 const (
-	fallbackVersion = "0.2.0"
+	fallbackVersion = "0.3.0"
 	fallbackCommit  = string(commitDevelopment)
 	unknownCommit   = string(commitUnknown)
 	revisionLength  = 12

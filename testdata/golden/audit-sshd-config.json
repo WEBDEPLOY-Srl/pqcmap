@@ -3,9 +3,9 @@
   "schemaVersion": "pqcmap-report/v1",
   "scanner": {
     "name": "pqcmap",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "commit": "development",
-    "catalogVersion": "2026.12.1"
+    "catalogVersion": "2027.01"
   },
   "profile": "pragmatic",
   "generatedAt": "2026-12-04T10:00:00Z",
@@ -28,7 +28,7 @@
               "KexAlgorithms"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/sshd.config.md#sshdconfigexplicit_lists"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/sshd.config.md#sshdconfigexplicit_lists"
         },
         {
           "check": "sshd.config",
@@ -43,7 +43,7 @@
             ],
             "versionDetected": true
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/sshd.config.md#sshdconfigdefaults_assumed"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/sshd.config.md#sshdconfigdefaults_assumed"
         },
         {
           "check": "sshd.config",
@@ -56,7 +56,7 @@
             "directive": "HostKeyAlgorithms",
             "problem": "not_allowed_in_match_block"
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/sshd.config.md#sshdconfigunparsed_directive"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/sshd.config.md#sshdconfigunparsed_directive"
         },
         {
           "check": "ssh.kex",
@@ -75,7 +75,7 @@
               "curve25519-sha256"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.kex.md#sshkexmlkem_hybrid_offered"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/ssh.kex.md#sshkexmlkem_hybrid_offered"
         },
         {
           "check": "ssh.kex",
@@ -89,7 +89,7 @@
               "curve25519-sha256"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.kex.md#sshkexweak_curve_kex_offered"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/ssh.kex.md#sshkexweak_curve_kex_offered"
         },
         {
           "check": "ssh.hostkeys",
@@ -103,7 +103,7 @@
               "ecdsa-sha2-nistp256"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.hostkeys.md#sshhostkeysno_pq_hostkey_offered"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/ssh.hostkeys.md#sshhostkeysno_pq_hostkey_offered"
         },
         {
           "check": "ssh.hostkeys",
@@ -117,7 +117,7 @@
               "ecdsa-sha2-nistp256"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.hostkeys.md#sshhostkeysecdsa_p256_offered"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/ssh.hostkeys.md#sshhostkeysecdsa_p256_offered"
         },
         {
           "check": "ssh.hostkeys",
@@ -131,7 +131,7 @@
               "ecdsa-sha2-nistp256"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.hostkeys.md#sshhostkeysed25519_offered"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/ssh.hostkeys.md#sshhostkeysed25519_offered"
         }
       ],
       "observations": {

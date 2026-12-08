@@ -3,9 +3,9 @@
   "schemaVersion": "pqcmap-report/v1",
   "scanner": {
     "name": "pqcmap",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "commit": "development",
-    "catalogVersion": "2026.12.1"
+    "catalogVersion": "2027.01"
   },
   "profile": "pragmatic",
   "generatedAt": "2026-12-04T10:00:00Z",
@@ -31,7 +31,7 @@
             "source": "jwks",
             "verifiedWithSystemRoots": false
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tls.certificate.md#tlscertificatekey_p256"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/tls.certificate.md#tlscertificatekey_p256"
         },
         {
           "check": "tls.certificate",
@@ -45,7 +45,7 @@
             "source": "jwks",
             "verifiedWithSystemRoots": false
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tls.certificate.md#tlscertificatekey_mldsa_87"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/tls.certificate.md#tlscertificatekey_mldsa_87"
         }
       ],
       "observations": {

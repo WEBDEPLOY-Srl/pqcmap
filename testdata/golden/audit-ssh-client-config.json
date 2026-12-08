@@ -3,9 +3,9 @@
   "schemaVersion": "pqcmap-report/v1",
   "scanner": {
     "name": "pqcmap",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "commit": "development",
-    "catalogVersion": "2026.12.1"
+    "catalogVersion": "2027.01"
   },
   "profile": "pragmatic",
   "generatedAt": "2026-12-04T10:00:00Z",
@@ -29,7 +29,7 @@
               "HostKeyAlgorithms"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/sshconfig.config.md#sshconfigconfigexplicit_lists"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/sshconfig.config.md#sshconfigconfigexplicit_lists"
         },
         {
           "check": "ssh.kex",
@@ -48,7 +48,7 @@
               "curve25519-sha256"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.kex.md#sshkexmlkem_hybrid_offered"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/ssh.kex.md#sshkexmlkem_hybrid_offered"
         },
         {
           "check": "ssh.kex",
@@ -62,7 +62,7 @@
               "curve25519-sha256"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.kex.md#sshkexweak_curve_kex_offered"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/ssh.kex.md#sshkexweak_curve_kex_offered"
         },
         {
           "check": "ssh.hostkeys",
@@ -75,7 +75,7 @@
               "ssh-mldsa44-ed25519"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.hostkeys.md#sshhostkeysmldsa_hybrid_offered"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/ssh.hostkeys.md#sshhostkeysmldsa_hybrid_offered"
         }
       ],
       "observations": {

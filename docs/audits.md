@@ -1,6 +1,6 @@
 # Local audits
 
-`pqcmap audit TOOL [PATH]` grades one local configuration, keyring or key file without any network connection. `pqcmap check` runs the same audits on the configuration files that discovery finds (see [discovery.md](discovery.md)). Ten audits exist:
+`pqcmap audit TOOL [PATH]` grades one local configuration, keyring or key file without any network connection. `pqcmap check` runs the same audits on the configuration files that discovery finds (see [discovery.md](discovery.md)). Fourteen audits exist:
 
 | Tool | What it grades | Check guides |
 |---|---|---|
@@ -16,6 +16,8 @@
 | `haproxy-config` | HAProxy bind groups, minimum protocol, certificate references and DH parameters | same TLS configuration guides |
 | `openssl-cnf` | OpenSSL system_default groups and protocol floor | same TLS configuration guides |
 | `openvpn-config` | OpenVPN groups, minimum protocol, DH parameters, certificate references and tls-crypt control channel protection | same TLS configuration guides, [openvpn.tlscrypt](checks/openvpn.tlscrypt.md) |
+| `postfix-config` | Postfix groups, protocol floors per smtp and smtpd service, certificate references and DH parameters | same TLS configuration guides |
+| `dovecot-config` | Dovecot groups, minimum protocol, certificate references and DH parameters | same TLS configuration guides |
 
 ```text
 pqcmap audit TOOL [PATH] [--format text|json] [--out FILE] [--profile pragmatic|cnsa]
@@ -120,7 +122,7 @@ The proposal lists start from the upstream defaults of the detected release, the
 
 ## Audits in `check`
 
-`check` turns each readable file a tool declares into a candidate, but runs an audit only on entry files: `/etc/ssh/sshd_config`, the Caddyfile and Caddy JSON files, each WireGuard configuration and each certificate file. Drop-ins (`sshd_config.d/*.conf`, `conf.d/*`) and host key files are inventoried and read as part of their main configuration. The audits use the same `--allow-root` directories as discovery, and their `unchecked` entries (for example an included file that escapes the roots) are added to the report's `unchecked` list, without duplicating an entry discovery already made. An audit that can only list its file as unchecked (the file became unreadable, escapes the roots, changed during the walk) adds no target and no error, so it never changes the exit code; only a real permission failure at euid 0 produces a target with `permission_denied`. `gnupg-keyring` and `jwks-file` have no discovery data and run only through `audit`.
+`check` turns each readable file a tool declares into a candidate, but runs an audit only on entry files: `/etc/ssh/sshd_config` (`sshd-config`), `/etc/ssh/ssh_config` (`ssh-client-config`), the Caddyfile and Caddy JSON files (`caddyfile`), each WireGuard configuration (`wireguard-config`), each certificate file (`x509-file`), `/etc/nginx/nginx.conf` (`nginx-config`), `/etc/apache2/apache2.conf` or `/etc/httpd/conf/httpd.conf` (`apache-config`), `/etc/haproxy/haproxy.cfg` (`haproxy-config`), `/etc/ssl/openssl.cnf`, `/etc/pki/tls/openssl.cnf` and the crypto-policies OpenSSL back-end (`openssl-cnf`), `/etc/postfix/main.cf` (`postfix-config`), `/etc/dovecot/dovecot.conf` (`dovecot-config`), and each `/etc/openvpn/*.conf` and `/etc/openvpn/server/*.conf` file (`openvpn-config`). Drop-ins (`sshd_config.d/*.conf`, `conf.d/*`), Postfix `master.cf` and host key files are inventoried and read as part of their main configuration. The audits use the same `--allow-root` directories as discovery, and their `unchecked` entries (for example an included file that escapes the roots) are added to the report's `unchecked` list, without duplicating an entry discovery already made. An audit that can only list its file as unchecked (the file became unreadable, escapes the roots, changed during the walk) adds no target and no error, so it never changes the exit code; only a real permission failure at euid 0 produces a target with `permission_denied`. `gnupg-keyring` and `jwks-file` have no discovery data and run only through `audit`.
 
 ## Report shape
 

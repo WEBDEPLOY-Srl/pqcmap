@@ -3,9 +3,9 @@
   "schemaVersion": "pqcmap-report/v1",
   "scanner": {
     "name": "pqcmap",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "commit": "development",
-    "catalogVersion": "2026.12.1"
+    "catalogVersion": "2027.01"
   },
   "profile": "pragmatic",
   "generatedAt": "2026-12-04T10:00:00Z",
@@ -33,7 +33,7 @@
             "scope": "bind",
             "software": "haproxy"
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tlsconf.groups.md#tlsconfgroupshybrid_p384_only"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/tlsconf.groups.md#tlsconfgroupshybrid_p384_only"
         },
         {
           "check": "tlsconf.protocols",
@@ -50,7 +50,7 @@
             "scope": "bind",
             "software": "haproxy"
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tlsconf.protocols.md#tlsconfprotocolstls13_only"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/tlsconf.protocols.md#tlsconfprotocolstls13_only"
         }
       ],
       "observations": {
@@ -80,7 +80,7 @@
             "source": "certificate-file",
             "verifiedWithSystemRoots": false
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tls.certificate.md#tlscertificatekey_p384"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/tls.certificate.md#tlscertificatekey_p384"
         }
       ],
       "observations": {

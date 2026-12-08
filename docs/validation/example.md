@@ -8,8 +8,8 @@ Excerpt from the generated `integration-caddy-pragmatic.json` golden:
 {
   "scanner": {
     "name": "pqcmap",
-    "version": "0.2.0",
-    "catalogVersion": "2026.12.1"
+    "version": "0.3.0",
+    "catalogVersion": "2027.01"
   },
   "profile": "pragmatic",
   "generatedAt": "2026-12-04T10:00:00Z",

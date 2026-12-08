@@ -27,7 +27,7 @@ const (
 	KindSTARTTLS   Kind    = "starttls"
 	KindLocal      Kind    = "local"
 	KindDNS        Kind    = "dns"
-	CatalogVersion         = "2026.12.1"
+	CatalogVersion         = "2027.01"
 )
 
 type ReasonSpec struct {

@@ -2,9 +2,9 @@
   "schemaVersion": "pqcmap-report/v1",
   "scanner": {
     "name": "pqcmap",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "commit": "development",
-    "catalogVersion": "2026.12.1"
+    "catalogVersion": "2027.01"
   },
   "profile": "pragmatic",
   "generatedAt": "2026-12-04T10:00:00Z",
@@ -31,7 +31,7 @@
               "----------------------------------------------------------------"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.kex.md#sshkexno_pq_kex_offered"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/ssh.kex.md#sshkexno_pq_kex_offered"
         },
         {
           "check": "ssh.kex",
@@ -47,7 +47,7 @@
               "----------------------------------------------------------------"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.kex.md#sshkexweak_curve_kex_offered"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/ssh.kex.md#sshkexweak_curve_kex_offered"
         },
         {
           "check": "ssh.kex",
@@ -64,7 +64,7 @@
             ],
             "modulusObserved": false
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.kex.md#sshkexffdh_3072_or_more_offered"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/ssh.kex.md#sshkexffdh_3072_or_more_offered"
         },
         {
           "check": "ssh.kex",
@@ -81,7 +81,7 @@
             ],
             "modulusObserved": false
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.kex.md#sshkexdh_gex_offered"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/ssh.kex.md#sshkexdh_gex_offered"
         },
         {
           "check": "ssh.hostkeys",
@@ -95,7 +95,7 @@
               "ssh-ed25519"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.hostkeys.md#sshhostkeysno_pq_hostkey_offered"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/ssh.hostkeys.md#sshhostkeysno_pq_hostkey_offered"
         },
         {
           "check": "ssh.hostkeys",
@@ -109,7 +109,7 @@
               "ssh-ed25519"
             ]
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.hostkeys.md#sshhostkeysed25519_offered"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/ssh.hostkeys.md#sshhostkeysed25519_offered"
         },
         {
           "check": "ssh.hostkeys",
@@ -123,7 +123,7 @@
             ],
             "rsaSizeObserved": false
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.hostkeys.md#sshhostkeysrsa_offered"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/ssh.hostkeys.md#sshhostkeysrsa_offered"
         },
         {
           "check": "ssh.version",
@@ -135,7 +135,7 @@
             "banner": "SSH-2.0-OpenSSH_10.6p2\\u{1b}[31mx-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x",
             "informational": true
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.version.md#sshversionopenssh_10_6_or_later"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/ssh.version.md#sshversionopenssh_10_6_or_later"
         }
       ],
       "observations": {

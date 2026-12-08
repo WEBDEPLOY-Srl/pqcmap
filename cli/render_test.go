@@ -152,7 +152,7 @@ func TestDecodeStoredReportRejectsWithTypedError(t *testing.T) {
 }
 
 func TestRenderExplainsToolFromNewerCatalog(t *testing.T) {
-	stored := report.New(catalog.Pragmatic, "0.2.0", "test")
+	stored := report.New(catalog.Pragmatic, "test-version", "test")
 	stored.Targets = []report.Target{{
 		ID: "dnssec://example.org", Tool: catalog.ToolID("dnssec-zone-next"), Address: "example.org", Name: "example.org",
 		Verdict: catalog.Pass, Findings: []report.Finding{}, Observations: report.Observations{TLS: nil, SSH: nil}, Errors: []report.Error{},

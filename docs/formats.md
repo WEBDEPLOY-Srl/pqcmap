@@ -4,7 +4,7 @@
 
 The `pqcmap-report/v1` schema is frozen at the 0.2.0 tag. After that tag, any field addition, enum extension, or removal requires `pqcmap-report/v2` and a new schema file. The `render` command accepts every report version it knows.
 
-`cli.version` and `cli.commit` hold the build metadata; when unset they come from the Go build information. Override them with `-ldflags "-X github.com/WEBDEPLOY-Srl/pqcmap/cli.version=0.2.0 -X github.com/WEBDEPLOY-Srl/pqcmap/cli.commit=<commit>"` when building the embedding binary.
+`cli.version` and `cli.commit` hold the build metadata; when unset they come from the Go build information. Override them with `-ldflags "-X github.com/WEBDEPLOY-Srl/pqcmap/cli.version=0.3.0 -X github.com/WEBDEPLOY-Srl/pqcmap/cli.commit=<commit>"` when building the embedding binary.
 
 `observations.local` is absent (reserved) in report schema v1; local-audit evidence is in `findings[].observed`. STARTTLS observations always emit `ehloExtensions` or `capabilities` arrays, including empty arrays.
 
@@ -29,7 +29,7 @@ Operator-named files are opened with `O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_NOCTTY|O_
 ```text
 # HELP pqcmap_info Scanner build and run information.
 # TYPE pqcmap_info gauge
-pqcmap_info{version="0.2.0",commit="<sha>",catalogVersion="<v>",profile="pragmatic",mode="scan"} 1
+pqcmap_info{version="0.3.0",commit="<sha>",catalogVersion="<v>",profile="pragmatic",mode="scan"} 1
 # TYPE pqcmap_scan_timestamp_seconds gauge        (generatedAt, unix seconds)
 # HELP pqcmap_scan_duration_seconds Sum of target probe durations in seconds.
 # TYPE pqcmap_scan_duration_seconds gauge

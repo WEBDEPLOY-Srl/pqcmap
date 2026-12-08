@@ -3,9 +3,9 @@
   "schemaVersion": "pqcmap-report/v1",
   "scanner": {
     "name": "pqcmap",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "commit": "development",
-    "catalogVersion": "2026.12.1"
+    "catalogVersion": "2027.01"
   },
   "profile": "pragmatic",
   "generatedAt": "2026-12-04T10:00:00Z",
@@ -34,7 +34,7 @@
             "software": "dovecot",
             "source": "default"
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tlsconf.groups.md#tlsconfgroupsdefault_assumed"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/tlsconf.groups.md#tlsconfgroupsdefault_assumed"
         },
         {
           "check": "tlsconf.protocols",
@@ -51,7 +51,7 @@
             "scope": "server",
             "software": "dovecot"
           },
-          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tlsconf.protocols.md#tlsconfprotocolstls12_allowed"
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/tlsconf.protocols.md#tlsconfprotocolstls12_allowed"
         }
       ],
       "observations": {
