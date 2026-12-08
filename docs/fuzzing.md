@@ -34,6 +34,10 @@ errors are asserted inside the target where that parser returns errors.
 | `./probe/starttls` | `FuzzSMTPExtensions` | 64 KiB | 24 | 1048576 |
 | `./probe/starttls` | `FuzzIMAPGreeting` | 1024 bytes | 16 | 1048576 |
 | `./probe/starttls` | `FuzzIMAPCapabilities` | 64 KiB | 24 | 1048576 |
+| `./probe/quic` | `FuzzQUICLongHeader` | 2048 bytes | 16 | 1048576 |
+| `./probe/quic` | `FuzzQUICFrames` | 1500 bytes | 32 | 1048576 |
+| `./probe/quic` | `FuzzServerHello` | 16 KiB | 32 | 1048576 |
+| `./probe/quic` | `FuzzRetry` | 1500 bytes | 24 | 1048576 |
 | `./internal/sanitize` | `FuzzRemoteSanitizer` | 1 MiB | 16 | 1048576 |
 | `./cli` | `FuzzTargetsFile` | 1 MiB | 48 | 1048576 |
 | `./cli` | `FuzzDecodeStoredReport` | 1 MiB | 256 | 1048576 |
