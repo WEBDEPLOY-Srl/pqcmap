@@ -189,6 +189,10 @@ func TestAuditGoldens(t *testing.T) {
 			"/etc/ssh/ssh_config":                     "Include /etc/ssh/ssh_config.d/*.conf\nHost *\n    SendEnv LANG LC_*\n",
 			"/etc/ssh/ssh_config.d/10-hardening.conf": "KexAlgorithms mlkem768x25519-sha256,curve25519-sha256\nHostKeyAlgorithms ssh-mldsa44-ed25519\n",
 		}, 0},
+		{"audit-dovecot-config.json", []string{string(catalog.ToolDovecotConfig)}, 1000, map[string]string{
+			"/etc/dovecot/dovecot.conf":       "!include_try conf.d/*.conf\n",
+			"/etc/dovecot/conf.d/10-ssl.conf": "ssl = yes\nssl_min_protocol = TLSv1.2\n",
+		}, 0},
 	} {
 		t.Run(tc.golden, func(t *testing.T) {
 			base := fixtureBase(t)
@@ -370,7 +374,7 @@ func TestAuditFlagsAfterPositionalsAndHelp(t *testing.T) {
 		t.Fatalf("help: %d %q %q", code, out.String(), errOut.String())
 	}
 	out.Reset()
-	if code := run([]string{string(CommandHelp), string(CommandAudit)}, &out, &errOut); code != 0 || !strings.Contains(out.String(), "tools: apache-config, caddyfile, gnupg-keyring, haproxy-config, jwks-file, nginx-config, openssl-cnf, openvpn-config, postfix-config, ssh-client-config, sshd-config, wireguard-config, x509-file") {
+	if code := run([]string{string(CommandHelp), string(CommandAudit)}, &out, &errOut); code != 0 || !strings.Contains(out.String(), "tools: apache-config, caddyfile, dovecot-config, gnupg-keyring, haproxy-config, jwks-file, nginx-config, openssl-cnf, openvpn-config, postfix-config, ssh-client-config, sshd-config, wireguard-config, x509-file") {
 		t.Fatalf("help audit: %d %q", code, out.String())
 	}
 }

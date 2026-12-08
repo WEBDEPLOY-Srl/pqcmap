@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("ssl = yes\nssl_min_protocol = TLSv1.2\nssl_curve_list = X25519MLKEM768:secp384r1\nssl_cert = </etc/dovecot/server.pem\n")

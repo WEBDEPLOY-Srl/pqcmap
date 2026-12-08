@@ -481,6 +481,8 @@ func IsEntry(tool catalog.ToolID, p string) bool {
 		return p == "/etc/postfix/main.cf"
 	case catalog.ToolSSHClientConfig:
 		return p == "/etc/ssh/ssh_config"
+	case catalog.ToolDovecotConfig:
+		return p == catalog.ConfigRootDovecot()+"/dovecot.conf"
 	}
 	return true
 }

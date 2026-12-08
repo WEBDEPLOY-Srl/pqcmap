@@ -55,9 +55,9 @@ var requiredSoftwareSections = map[catalog.CheckID][]string{
 	catalog.CheckDNSSECZone:       {"BIND", "Knot DNS", "PowerDNS"},
 	catalog.CheckDKIMKey:          {"OpenDKIM", "Rspamd", string(serverStalwart)},
 	catalog.CheckDKIMRecord:       {"OpenDKIM", "Rspamd", string(serverStalwart)},
-	catalog.CheckTLSConfGroups:    {string(serverNginx), "Apache HTTP Server", string(serverHAProxy), "OpenSSL", string(serverPostfix)},
-	catalog.CheckTLSConfProtocols: {string(serverNginx), "Apache HTTP Server", string(serverHAProxy), "OpenSSL", string(serverPostfix)},
-	catalog.CheckTLSConfDHParam:   {string(serverNginx), "Apache HTTP Server", string(serverHAProxy), "OpenSSL", string(serverPostfix)},
+	catalog.CheckTLSConfGroups:    {string(serverNginx), "Apache HTTP Server", string(serverHAProxy), "OpenSSL", string(serverPostfix), string(serverDovecot)},
+	catalog.CheckTLSConfProtocols: {string(serverNginx), "Apache HTTP Server", string(serverHAProxy), "OpenSSL", string(serverPostfix), string(serverDovecot)},
+	catalog.CheckTLSConfDHParam:   {string(serverNginx), "Apache HTTP Server", string(serverHAProxy), "OpenSSL", string(serverPostfix), string(serverDovecot)},
 }
 
 // toolOnlyReasons are declared by a subset of the tools that share their check.

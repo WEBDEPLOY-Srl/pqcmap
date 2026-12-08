@@ -43,6 +43,8 @@ const (
 
 func ConfigRootApacheDebian() string   { return "/etc/apache2" }
 func ConfigRootApacheRHEL() string     { return "/etc/httpd" }
+func ConfigRootDovecot() string        { return "/etc/dovecot" }
+func ConfigRootDovecotShare() string   { return "/usr/share/dovecot" }
 func ConfigRootOpenSSLBackend() string { return "/etc/crypto-policies/back-ends/opensslcnf.config" }
 func CertificateExtCRT() string        { return ".crt" }
 func CertificateExtPEM() string        { return ".pem" }

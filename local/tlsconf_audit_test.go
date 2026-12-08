@@ -104,6 +104,8 @@ func tlsConfRunOptions(tool catalog.ToolID, opt Options) Result {
 		return RunHAProxyConfig(context.Background(), opt)
 	case catalog.ToolOpenSSLCNF:
 		return RunOpenSSLCNF(context.Background(), opt)
+	case catalog.ToolDovecotConfig:
+		return RunDovecotConfig(context.Background(), opt)
 	default:
 		panic("unknown TLS config tool")
 	}

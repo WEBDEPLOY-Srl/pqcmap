@@ -1,5 +1,5 @@
 # tlsconf.dhparam: Finite-field DH parameters in server configuration
-Tool: nginx-config, apache-config, haproxy-config, openssl-cnf, postfix-config, openvpn-config | Advisory actions: 2
+Tool: nginx-config, apache-config, haproxy-config, openssl-cnf, postfix-config, openvpn-config, dovecot-config | Advisory actions: 2
 
 ## What it checks
 
@@ -82,6 +82,19 @@ tls_ffdhe_auto_groups =
 # smtpd_tls_dh1024_param_file = /etc/postfix/dhparams.pem
 ```
 
+### Dovecot
+
+Prefer ECDHE or hybrid TLS groups. Leave the DH file unset when static finite-field DH is not required; otherwise use at least 3072 bits. Dovecot 2.3 uses `ssl_dh`; Dovecot 2.4 uses `ssl_server_dh_file`.
+
+```conf
+ssl = yes
+ssl_curve_list = X25519MLKEM768:secp384r1
+# Dovecot 2.3, only when static DH is required:
+# ssl_dh = </etc/dovecot/dhparams.pem
+# Dovecot 2.4, only when static DH is required:
+# ssl_server_dh_file = /etc/dovecot/dhparams.pem
+```
+
 ### OpenVPN
 
 Disable static finite-field DH and rely on ECDH or a hybrid group. If a `dh` file is required, use parameters of at least 3072 bits (`openssl dhparam -out dh3072.pem 3072`). An inline `<dh>` block is not sized and withholds the dimension.
@@ -103,6 +116,7 @@ Catalog: haproxy-config pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: openssl-cnf pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: postfix-config pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: openvpn-config pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
+Catalog: dovecot-config pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 
 ### tlsconf.dhparam.3072_or_more
 
@@ -113,6 +127,8 @@ Catalog: haproxy-config pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog: openssl-cnf pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog: postfix-config pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog: openvpn-config pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
+Catalog: dovecot-config pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
+Catalog note: dovecot-config/cnsa: CNSA 1.0 specifies 3072-bit finite-field DH; transition to post-quantum key establishment remains necessary
 Catalog note: postfix-config/cnsa: CNSA 1.0 specifies 3072-bit finite-field DH; transition to post-quantum key establishment remains necessary
 Catalog note: nginx-config/cnsa: CNSA 1.0 specifies 3072-bit finite-field DH; transition to post-quantum key establishment remains necessary
 Catalog note: apache-config/cnsa: CNSA 1.0 specifies 3072-bit finite-field DH; transition to post-quantum key establishment remains necessary
@@ -123,3 +139,4 @@ Catalog note: openvpn-config/cnsa: CNSA 1.0 specifies 3072-bit finite-field DH; 
 ## References
 
 [NGINX ngx_http_ssl_module](https://nginx.org/en/docs/http/ngx_http_ssl_module.html); [Apache mod_ssl 2.4](https://httpd.apache.org/docs/2.4/mod/mod_ssl.html); [HAProxy 3.2.28 Configuration Manual](https://docs.haproxy.org/3.2/configuration.html); [OpenSSL 3.0 config](https://docs.openssl.org/3.0/man5/config/). [OpenVPN 2.6 reference manual](https://openvpn.net/community-resources/reference-manual-for-openvpn-2-6/).
+[Dovecot 2.3 Core Settings](https://doc.dovecot.org/2.3/settings/core/) and [Dovecot 2.4 All Settings](https://doc.dovecot.org/2.4.2/core/summaries/settings).

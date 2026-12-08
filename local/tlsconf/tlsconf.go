@@ -91,6 +91,15 @@ const (
 	DirectivePostfixSMTPUseTLS                 Directive     = "smtp_use_tls"
 	DirectivePostfixSMTPEnforceTLS             Directive     = "smtp_enforce_tls"
 	DirectivePostfixTLSFFDHEAutoGroups         Directive     = "tls_ffdhe_auto_groups"
+	DirectiveDovecotInclude                    Directive     = "!include"
+	DirectiveDovecotIncludeTry                 Directive     = "!include_try"
+	DirectiveDovecotSSL                        Directive     = "ssl"
+	DirectiveDovecotSSLMinProtocol             Directive     = "ssl_min_protocol"
+	DirectiveDovecotSSLCurveList               Directive     = "ssl_curve_list"
+	DirectiveDovecotSSLCert                    Directive     = "ssl_cert"
+	DirectiveDovecotSSLServerCertFile          Directive     = "ssl_server_cert_file"
+	DirectiveDovecotSSLDH                      Directive     = "ssl_dh"
+	DirectiveDovecotSSLServerDHFile            Directive     = "ssl_server_dh_file"
 	DirectiveUnknown                           Directive     = "unknown"
 	OpenSSLStandaloneSystemDefault                           = "__system_default__"
 	DefaultNginxOldestSupported                DefaultBasis  = "nginx_1_23_4_oldest_supported"
@@ -98,6 +107,9 @@ const (
 	DefaultHAProxy32MinTLS12                   DefaultBasis  = "haproxy_3_2_min_tls12"
 	DefaultOpenSSLNoSystemDefault              DefaultBasis  = "openssl_no_system_default"
 	DefaultPostfix3xTLS10                      DefaultBasis  = "postfix_3x_effective_tls1_minimum"
+	DefaultDovecot23TLS12                      DefaultBasis  = "dovecot_2_3_15_and_2_4_tls12"
+	DefaultDovecotPre2315TLS1                  DefaultBasis  = "dovecot_pre_2_3_15_tls1"
+	DefaultDovecotUnknownTLS1                  DefaultBasis  = "dovecot_unknown_version_tls1"
 	DimensionGroups                            Dimension     = "groups"
 	DimensionProtocols                         Dimension     = "protocols"
 	DimensionDHParam                           Dimension     = "dhparam"
@@ -115,7 +127,7 @@ const (
 	HAProxySSLMaxVersion                       HAProxyOption = "ssl-max-ver"
 )
 
-var knownDirectives = []Directive{DirectiveInclude, DirectiveIncludeOptional, DirectiveSSLProtocols, DirectiveSSLECDHCurve, DirectiveSSLConfCommand, DirectiveSSLCertificate, DirectiveSSLDHParam, DirectiveSSLEngine, DirectiveECDHParameters, DirectiveSSLProtocol, DirectiveSSLOpenSSLConfCmd, DirectiveSSLCertificateFile, DirectiveBindCurves, DirectiveHAProxyBind, DirectiveHAProxyBindCurves, DirectiveHAProxyBindOptions, DirectiveHAProxyCiphersuites, DirectiveSSLMinVer, DirectiveGroups, DirectiveMinProtocol, DirectiveProtocol, DirectiveMaxProtocol, DirectiveDHParameters, DirectiveOpenSSLConf, DirectiveSSLConf, DirectiveSystemDefault, DirectiveCipherString, DirectiveCiphersuites, DirectiveCurves, DirectiveServerRoot, DirectiveCRTBase, DirectiveCABase, DirectiveCAFile, DirectiveSSLDHParamFile, DirectivePostfixSMTPDTLSProtocols, DirectivePostfixSMTPDMandatoryTLSProtocols, DirectivePostfixSMTPDTLSEECDHGrade, DirectivePostfixTLSEECDHAutoCurves, DirectivePostfixSMTPDTLSCertFile, DirectivePostfixSMTPDTLSDH1024ParamFile, DirectivePostfixSMTPClientTLSProtocols, DirectivePostfixSMTPClientMandatoryTLS, DirectivePostfixSMTPClientCertFile, DirectivePostfixSMTPDSecurityLevel, DirectivePostfixSMTPClientSecurityLevel, DirectivePostfixSMTPDWrapperMode, DirectivePostfixSMTPDUseTLS, DirectivePostfixSMTPDEnforceTLS, DirectivePostfixSMTPUseTLS, DirectivePostfixSMTPEnforceTLS, DirectivePostfixTLSFFDHEAutoGroups, DirectiveOpenVPNTLSVersionMin, DirectiveOpenVPNTLSGroups, DirectiveOpenVPNECDHCurve, DirectiveOpenVPNTLSCrypt, DirectiveOpenVPNCert, DirectiveOpenVPNDH, DirectiveOpenVPNConfig, DirectiveOpenVPNTLSServer, DirectiveOpenVPNTLSClient, DirectiveOpenVPNServer, DirectiveOpenVPNClient}
+var knownDirectives = []Directive{DirectiveInclude, DirectiveIncludeOptional, DirectiveSSLProtocols, DirectiveSSLECDHCurve, DirectiveSSLConfCommand, DirectiveSSLCertificate, DirectiveSSLDHParam, DirectiveSSLEngine, DirectiveECDHParameters, DirectiveSSLProtocol, DirectiveSSLOpenSSLConfCmd, DirectiveSSLCertificateFile, DirectiveBindCurves, DirectiveHAProxyBind, DirectiveHAProxyBindCurves, DirectiveHAProxyBindOptions, DirectiveHAProxyCiphersuites, DirectiveSSLMinVer, DirectiveGroups, DirectiveMinProtocol, DirectiveProtocol, DirectiveMaxProtocol, DirectiveDHParameters, DirectiveOpenSSLConf, DirectiveSSLConf, DirectiveSystemDefault, DirectiveCipherString, DirectiveCiphersuites, DirectiveCurves, DirectiveServerRoot, DirectiveCRTBase, DirectiveCABase, DirectiveCAFile, DirectiveSSLDHParamFile, DirectivePostfixSMTPDTLSProtocols, DirectivePostfixSMTPDMandatoryTLSProtocols, DirectivePostfixSMTPDTLSEECDHGrade, DirectivePostfixTLSEECDHAutoCurves, DirectivePostfixSMTPDTLSCertFile, DirectivePostfixSMTPDTLSDH1024ParamFile, DirectivePostfixSMTPClientTLSProtocols, DirectivePostfixSMTPClientMandatoryTLS, DirectivePostfixSMTPClientCertFile, DirectivePostfixSMTPDSecurityLevel, DirectivePostfixSMTPClientSecurityLevel, DirectivePostfixSMTPDWrapperMode, DirectivePostfixSMTPDUseTLS, DirectivePostfixSMTPDEnforceTLS, DirectivePostfixSMTPUseTLS, DirectivePostfixSMTPEnforceTLS, DirectivePostfixTLSFFDHEAutoGroups, DirectiveOpenVPNTLSVersionMin, DirectiveOpenVPNTLSGroups, DirectiveOpenVPNECDHCurve, DirectiveOpenVPNTLSCrypt, DirectiveOpenVPNCert, DirectiveOpenVPNDH, DirectiveOpenVPNConfig, DirectiveOpenVPNTLSServer, DirectiveOpenVPNTLSClient, DirectiveOpenVPNServer, DirectiveOpenVPNClient, DirectiveDovecotInclude, DirectiveDovecotIncludeTry, DirectiveDovecotSSL, DirectiveDovecotSSLMinProtocol, DirectiveDovecotSSLCurveList, DirectiveDovecotSSLCert, DirectiveDovecotSSLServerCertFile, DirectiveDovecotSSLDH, DirectiveDovecotSSLServerDHFile}
 
 var errUnknownDirective = errors.New("unknown TLS configuration directive")
 var errUnbalancedNginxContext = errors.New("unbalanced nginx serving context")
@@ -129,6 +141,7 @@ var ErrPostfixServiceLimit = errors.New("Postfix service limit exceeded")
 var ErrConfigBlockDepth = errors.New("configuration block depth exceeded")
 var ErrRepeatedOpenSSLStructure = errors.New("repeated OpenSSL section or activation-chain key")
 var ErrConfigInput = errors.New("invalid or oversized configuration input")
+var ErrUnsupportedConfigStructure = errors.New("unsupported configuration structure")
 
 func ParseDirective(raw string) (Directive, bool) {
 	for _, directive := range knownDirectives {
@@ -446,6 +459,9 @@ func parseConfigFlatStatementsMode(data []byte, software Software, inheritedSyst
 	if software == SoftwarePostfix {
 		observation, err := parsePostfixConfig(data, lines)
 		return observation, nil, err
+	}
+	if software == SoftwareDovecot {
+		return parseDovecotConfig(data, lines)
 	}
 	obs := Observation{Software: software, Scope: ScopeGlobal, Complete: true}
 	if len(data) > 1<<20 || !utf8.Valid(data) || strings.IndexByte(string(data), 0) >= 0 {
@@ -1507,6 +1523,27 @@ func plainDoubleQuotedPathStatement(statement string, software Software) bool {
 				return false
 			}
 			pathToken = strings.TrimSpace(pathToken)
+		case SoftwareDovecot:
+			directive, _ := ParseDovecotDirective(keyword)
+			switch directive {
+			case DovecotInclude, DovecotIncludeTry:
+				if len(fields) != 2 {
+					return false
+				}
+				pathToken = fields[1]
+			case DovecotSSLCert, DovecotSSLServerCertFile, DovecotSSLDH, DovecotSSLServerDHFile:
+				_, value, ok := strings.Cut(line, "=")
+				if !ok {
+					return false
+				}
+				pathToken = strings.TrimSpace(value)
+				if directive == DovecotSSLCert || directive == DovecotSSLDH {
+					pathToken = strings.TrimPrefix(pathToken, "<")
+					pathToken = strings.TrimSpace(pathToken)
+				}
+			default:
+				return false
+			}
 		default:
 			return false
 		}
@@ -2025,7 +2062,7 @@ func ParseDefaultBasis(raw string) (DefaultBasis, error) {
 	switch value {
 	case DefaultNginxOldestSupported, DefaultApacheBuildDependent, DefaultHAProxy32MinTLS12, DefaultOpenSSLNoSystemDefault:
 		return value, nil
-	case DefaultPostfix3xTLS10, DefaultOpenVPN26TLS12:
+	case DefaultPostfix3xTLS10, DefaultOpenVPN26TLS12, DefaultDovecot23TLS12, DefaultDovecotPre2315TLS1, DefaultDovecotUnknownTLS1:
 		return value, nil
 	default:
 		return "", errors.New("unknown TLS configuration default basis")

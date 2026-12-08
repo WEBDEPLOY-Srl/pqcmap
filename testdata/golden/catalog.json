@@ -1760,6 +1760,237 @@
       ]
     },
     {
+      "id": "dovecot-config",
+      "detection": {
+        "scheme": "audit:dovecot-config",
+        "ports": null,
+        "banners": null,
+        "tls": false,
+        "starttls": "",
+        "configFiles": [
+          "/etc/dovecot/dovecot.conf",
+          "/etc/dovecot/conf.d/*.conf"
+        ],
+        "rootOnly": null,
+        "roots": [
+          "/etc/dovecot",
+          "/usr/share/dovecot"
+        ],
+        "packages": [
+          "dovecot",
+          "dovecot-core"
+        ],
+        "binaries": [
+          "dovecot"
+        ]
+      },
+      "name": "Dovecot TLS configuration",
+      "kind": "local",
+      "checks": [
+        {
+          "id": "tlsconf.groups",
+          "title": "TLS key exchange groups in server configuration",
+          "advisory": [
+            1,
+            2,
+            5
+          ],
+          "reasons": [
+            {
+              "code": "tlsconf.groups.hybrid_cnsa_listed",
+              "summary": "A CNSA 2.0 hybrid group is configured",
+              "outcomes": {
+                "cnsa": "pass",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "cnsa-2.0"
+              }
+            },
+            {
+              "code": "tlsconf.groups.hybrid_p384_only",
+              "summary": "A hybrid group is configured with no classical group weaker than P-384",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "advisory-2"
+              },
+              "notes": {
+                "cnsa": "CNSA 2.0 specifies an ML-KEM-1024 hybrid"
+              }
+            },
+            {
+              "code": "tlsconf.groups.hybrid_with_weak",
+              "summary": "A hybrid group is configured with a weak classical fallback",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 2 flags X25519 and P-256; weak fallbacks also include X448, brainpool curves, SM2 and ffdhe2048"
+              }
+            },
+            {
+              "code": "tlsconf.groups.no_hybrid_listed",
+              "summary": "No supported hybrid group is configured",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "tlsconf.groups.default_assumed",
+              "summary": "Group policy comes from the software default",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-5"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 2 requires a hybrid group"
+              }
+            },
+            {
+              "code": "tlsconf.groups.unknown_name",
+              "summary": "A group name is unknown to this catalog",
+              "outcomes": {
+                "cnsa": "error",
+                "pragmatic": "error"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "tlsconf.directive_unparsed",
+              "summary": "A recognized TLS directive could not be interpreted",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "tlsconf.value_unresolved",
+              "summary": "A TLS directive value could not be resolved",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            }
+          ]
+        },
+        {
+          "id": "tlsconf.protocols",
+          "title": "TLS protocol versions in server configuration",
+          "advisory": [
+            2,
+            5
+          ],
+          "reasons": [
+            {
+              "code": "tlsconf.protocols.tls13_only",
+              "summary": "Only TLS 1.3 is enabled",
+              "outcomes": {
+                "cnsa": "pass",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "tlsconf.protocols.tls12_allowed",
+              "summary": "TLS 1.2 is enabled",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "tlsconf.protocols.tls11_or_lower_allowed",
+              "summary": "TLS 1.1 or older is enabled",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "tlsconf.protocols.default_assumed",
+              "summary": "Protocol policy comes from the software default",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-5",
+                "pragmatic": "advisory-5"
+              }
+            }
+          ]
+        },
+        {
+          "id": "tlsconf.dhparam",
+          "title": "Finite-field DH parameters in server configuration",
+          "advisory": [
+            2
+          ],
+          "reasons": [
+            {
+              "code": "tlsconf.dhparam.below_3072",
+              "summary": "Configured finite-field DH parameters are smaller than 3072 bits",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            },
+            {
+              "code": "tlsconf.dhparam.3072_or_more",
+              "summary": "Configured finite-field DH parameters are at least 3072 bits",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies 3072-bit finite-field DH; transition to post-quantum key establishment remains necessary"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "gnupg-keyring",
       "detection": {
         "scheme": "audit:gnupg-keyring",

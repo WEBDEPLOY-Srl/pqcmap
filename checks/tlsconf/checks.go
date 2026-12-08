@@ -301,6 +301,8 @@ func tlsConfTool(software tlsconf.Software) catalog.ToolID {
 		return catalog.ToolPostfixConfig
 	case tlsconf.SoftwareOpenVPN:
 		return catalog.ToolOpenVPNConfig
+	case tlsconf.SoftwareDovecot:
+		return catalog.ToolDovecotConfig
 	default:
 		return ""
 	}
@@ -513,11 +515,11 @@ func affectedDimensions(directives []tlsconf.Directive) []tlsconf.Dimension {
 			add(tlsconf.DimensionGroups)
 			add(tlsconf.DimensionProtocols)
 			add(tlsconf.DimensionDHParam)
-		case tlsconf.DirectiveGroups, tlsconf.DirectiveCurves, tlsconf.DirectiveSSLECDHCurve, tlsconf.DirectiveBindCurves, tlsconf.DirectiveHAProxyBindCurves, tlsconf.DirectiveECDHParameters:
+		case tlsconf.DirectiveGroups, tlsconf.DirectiveCurves, tlsconf.DirectiveSSLECDHCurve, tlsconf.DirectiveBindCurves, tlsconf.DirectiveHAProxyBindCurves, tlsconf.DirectiveECDHParameters, tlsconf.DirectiveDovecotSSLCurveList:
 			add(tlsconf.DimensionGroups)
-		case tlsconf.DirectiveSSLProtocols, tlsconf.DirectiveSSLProtocol, tlsconf.DirectiveMinProtocol, tlsconf.DirectiveProtocol, tlsconf.DirectiveSSLMinVer, tlsconf.DirectiveHAProxyBindOptions:
+		case tlsconf.DirectiveSSLProtocols, tlsconf.DirectiveSSLProtocol, tlsconf.DirectiveMinProtocol, tlsconf.DirectiveProtocol, tlsconf.DirectiveSSLMinVer, tlsconf.DirectiveHAProxyBindOptions, tlsconf.DirectiveDovecotSSLMinProtocol:
 			add(tlsconf.DimensionProtocols)
-		case tlsconf.DirectiveDHParameters, tlsconf.DirectiveSSLDHParam, tlsconf.DirectiveSSLDHParamFile:
+		case tlsconf.DirectiveDHParameters, tlsconf.DirectiveSSLDHParam, tlsconf.DirectiveSSLDHParamFile, tlsconf.DirectiveDovecotSSLDH, tlsconf.DirectiveDovecotSSLServerDHFile:
 			add(tlsconf.DimensionDHParam)
 		case tlsconf.DirectivePostfixSMTPDTLSProtocols, tlsconf.DirectivePostfixSMTPDMandatoryTLSProtocols, tlsconf.DirectivePostfixSMTPClientTLSProtocols, tlsconf.DirectivePostfixSMTPClientMandatoryTLS:
 			add(tlsconf.DimensionProtocols)
@@ -531,7 +533,7 @@ func affectedDimensions(directives []tlsconf.Directive) []tlsconf.Dimension {
 		case tlsconf.DirectiveHAProxyBind:
 			add(tlsconf.DimensionGroups)
 			add(tlsconf.DimensionProtocols)
-		case tlsconf.DirectiveUnknown, tlsconf.DirectiveInclude, tlsconf.DirectiveOpenSSLConf, tlsconf.DirectiveSSLConf, tlsconf.DirectiveSystemDefault, tlsconf.DirectiveSSLOpenSSLConfCmd, tlsconf.DirectiveSSLEngine, tlsconf.DirectivePostfixSMTPDSecurityLevel, tlsconf.DirectivePostfixSMTPClientSecurityLevel, tlsconf.DirectivePostfixSMTPDWrapperMode, tlsconf.DirectivePostfixSMTPDUseTLS, tlsconf.DirectivePostfixSMTPDEnforceTLS, tlsconf.DirectivePostfixSMTPUseTLS, tlsconf.DirectivePostfixSMTPEnforceTLS:
+		case tlsconf.DirectiveUnknown, tlsconf.DirectiveInclude, tlsconf.DirectiveOpenSSLConf, tlsconf.DirectiveSSLConf, tlsconf.DirectiveSystemDefault, tlsconf.DirectiveSSLOpenSSLConfCmd, tlsconf.DirectiveSSLEngine, tlsconf.DirectivePostfixSMTPDSecurityLevel, tlsconf.DirectivePostfixSMTPClientSecurityLevel, tlsconf.DirectivePostfixSMTPDWrapperMode, tlsconf.DirectivePostfixSMTPDUseTLS, tlsconf.DirectivePostfixSMTPDEnforceTLS, tlsconf.DirectivePostfixSMTPUseTLS, tlsconf.DirectivePostfixSMTPEnforceTLS, tlsconf.DirectiveDovecotSSL, tlsconf.DirectiveDovecotInclude, tlsconf.DirectiveDovecotIncludeTry:
 			add(tlsconf.DimensionGroups)
 			add(tlsconf.DimensionProtocols)
 			add(tlsconf.DimensionDHParam)

@@ -22,6 +22,10 @@ type PostfixDirective string
 type PostfixDaemon string
 type PostfixSecurityLevel string
 type PostfixKeyword string
+type DovecotDirective string
+type DovecotTLSState string
+type DovecotBlock string
+type DovecotProtocol string
 
 const (
 	NginxInclude               NginxDirective = "include"
@@ -232,6 +236,25 @@ const (
 	PostfixSecuritySecure      PostfixSecurityLevel = "secure"
 	PostfixSecurityDANE        PostfixSecurityLevel = "dane"
 	PostfixSecurityFingerprint PostfixSecurityLevel = "fingerprint"
+
+	DovecotInclude           DovecotDirective = "!include"
+	DovecotIncludeTry        DovecotDirective = "!include_try"
+	DovecotSSL               DovecotDirective = "ssl"
+	DovecotSSLMinProtocol    DovecotDirective = "ssl_min_protocol"
+	DovecotSSLCurveList      DovecotDirective = "ssl_curve_list"
+	DovecotSSLCert           DovecotDirective = "ssl_cert"
+	DovecotSSLServerCertFile DovecotDirective = "ssl_server_cert_file"
+	DovecotSSLDH             DovecotDirective = "ssl_dh"
+	DovecotSSLServerDHFile   DovecotDirective = "ssl_server_dh_file"
+	DovecotTLSDisabled       DovecotTLSState  = "no"
+	DovecotTLSEnabled        DovecotTLSState  = "yes"
+	DovecotTLSRequired       DovecotTLSState  = "required"
+	DovecotBlockProtocol     DovecotBlock     = "protocol"
+	DovecotBlockLocal        DovecotBlock     = "local"
+	DovecotBlockRemote       DovecotBlock     = "remote"
+	DovecotBlockLocalName    DovecotBlock     = "local_name"
+	DovecotBlockInetListener DovecotBlock     = "inet_listener"
+	DovecotProtocolSSLv3     DovecotProtocol  = "sslv3"
 )
 
 func ParseNginxDirective(raw string) (NginxDirective, error) {
@@ -270,6 +293,26 @@ func ParsePostfixDirective(raw string) (PostfixDirective, error) {
 		PostfixSMTPDWrapperMode, PostfixSMTPDUseTLS, PostfixSMTPDEnforceTLS, PostfixSMTPUseTLS, PostfixSMTPEnforceTLS,
 		PostfixTLSFFDHEAutoGroups,
 	})
+}
+
+func ParseDovecotDirective(raw string) (DovecotDirective, error) {
+	return parseTyped(strings.ToLower(raw), []DovecotDirective{
+		DovecotInclude, DovecotIncludeTry, DovecotSSL, DovecotSSLMinProtocol,
+		DovecotSSLCurveList, DovecotSSLCert, DovecotSSLServerCertFile, DovecotSSLDH, DovecotSSLServerDHFile,
+	})
+}
+
+// ParseDovecotBlock names the block keyword that opens a Dovecot section.
+func ParseDovecotBlock(raw string) (DovecotBlock, error) {
+	return parseTypedExact(raw, []DovecotBlock{DovecotBlockProtocol, DovecotBlockLocal, DovecotBlockRemote, DovecotBlockLocalName, DovecotBlockInetListener})
+}
+
+func ParseDovecotProtocol(raw string) (DovecotProtocol, error) {
+	return parseTyped(raw, []DovecotProtocol{DovecotProtocolSSLv3})
+}
+
+func ParseDovecotTLSState(raw string) (DovecotTLSState, error) {
+	return parseTyped(strings.ToLower(raw), []DovecotTLSState{DovecotTLSDisabled, DovecotTLSEnabled, DovecotTLSRequired})
 }
 
 func ParsePostfixSecurityLevel(raw string) (PostfixSecurityLevel, error) {
@@ -421,6 +464,34 @@ func (v *PostfixDirective) UnmarshalText(data []byte) error {
 	}
 	return err
 }
+func (v *DovecotDirective) UnmarshalText(data []byte) error {
+	parsed, err := ParseDovecotDirective(string(data))
+	if err == nil {
+		*v = parsed
+	}
+	return err
+}
+func (v *DovecotBlock) UnmarshalText(data []byte) error {
+	parsed, err := ParseDovecotBlock(string(data))
+	if err == nil {
+		*v = parsed
+	}
+	return err
+}
+func (v *DovecotProtocol) UnmarshalText(data []byte) error {
+	parsed, err := ParseDovecotProtocol(string(data))
+	if err == nil {
+		*v = parsed
+	}
+	return err
+}
+func (v *DovecotTLSState) UnmarshalText(data []byte) error {
+	parsed, err := ParseDovecotTLSState(string(data))
+	if err == nil {
+		*v = parsed
+	}
+	return err
+}
 func (v *PostfixDaemon) UnmarshalText(data []byte) error {
 	parsed, err := parseTyped(string(data), []PostfixDaemon{PostfixDaemonSMTP, PostfixDaemonSMTPD})
 	if err == nil {
@@ -458,6 +529,9 @@ func parseSoftwareDirective(raw string, software Software) (Directive, error) {
 		return Directive(value), err
 	case SoftwarePostfix:
 		value, err := ParsePostfixDirective(raw)
+		return Directive(value), err
+	case SoftwareDovecot:
+		value, err := ParseDovecotDirective(raw)
 		return Directive(value), err
 	default:
 		value, ok := ParseDirective(raw)

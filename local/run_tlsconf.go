@@ -324,7 +324,7 @@ func runTLSConfWithSetup(opt Options, tool catalog.ToolID, software tlsconf.Soft
 		a.ungraded = true
 		a.fail(codes.CodeParseError, "OpenSSL TLS configuration has unresolved grade-relevant values; verdict withheld")
 	}
-	if obs.Complete && (software == tlsconf.SoftwareNginx || software == tlsconf.SoftwareApache || software == tlsconf.SoftwareHAProxy || software == tlsconf.SoftwarePostfix || software == tlsconf.SoftwareOpenVPN) {
+	if obs.Complete && (software == tlsconf.SoftwareNginx || software == tlsconf.SoftwareApache || software == tlsconf.SoftwareHAProxy || software == tlsconf.SoftwarePostfix || software == tlsconf.SoftwareOpenVPN || software == tlsconf.SoftwareDovecot) {
 		if len(obs.Contexts) == 0 && obs.ServerContexts == 0 {
 			obs.NoTLSContexts = true
 			a.skip(entry, report.UncheckedPlaintextOrUnknown, "no TLS serving context")
@@ -618,7 +618,7 @@ func expandTLSConfig(a *auditor, current string, raw []byte, software tlsconf.So
 				return nil, errConfigIncludeOperations
 			}
 			result := a.globWithConfigBudget(pattern, budget)
-			if software == tlsconf.SoftwareApache && len(result.DirectoryMatches) > 0 {
+			if (software == tlsconf.SoftwareApache || software == tlsconf.SoftwareDovecot) && len(result.DirectoryMatches) > 0 {
 				return nil, errIncludeGlobDirectory
 			}
 			if result.Err != nil && result.Reason == discover.ReasonPathOutsideRoots {
@@ -640,7 +640,7 @@ func expandTLSConfig(a *auditor, current string, raw []byte, software tlsconf.So
 			paths = []string{pattern}
 		}
 		if len(paths) == 0 {
-			if include.Optional || software == tlsconf.SoftwareNginx && patternHasMeta {
+			if include.Optional || patternHasMeta && (software == tlsconf.SoftwareNginx || software == tlsconf.SoftwareDovecot) {
 				continue
 			}
 			return nil, errConfigIncludeMissing
@@ -714,6 +714,9 @@ func isConfigIncludeStatement(statement string, software tlsconf.Software) bool 
 		return directive == tlsconf.ApacheInclude || directive == tlsconf.ApacheIncludeOptional
 	case tlsconf.SoftwareOpenSSL:
 		return strings.EqualFold(keyword, string(tlsconf.OpenSSLInclude))
+	case tlsconf.SoftwareDovecot:
+		directive, _ := tlsconf.ParseDovecotDirective(keyword)
+		return directive == tlsconf.DovecotInclude || directive == tlsconf.DovecotIncludeTry
 	default:
 		return false
 	}
@@ -768,6 +771,15 @@ func sourceIncludePath(statement string, software tlsconf.Software, plain bool) 
 			}
 		}
 	}
+	if software == tlsconf.SoftwareDovecot {
+		fields := strings.Fields(line)
+		if len(fields) == 2 {
+			directive, _ := tlsconf.ParseDovecotDirective(tlsconf.CanonicalKeyword(fields[0], software))
+			if directive == tlsconf.DovecotInclude || directive == tlsconf.DovecotIncludeTry {
+				return strings.Trim(fields[1], "\"'"), true
+			}
+		}
+	}
 	return "", false
 }
 
@@ -783,6 +795,9 @@ func findInclude(includes []tlsconf.Include, used []bool, includePath string) in
 func rewriteRelativeTLSPaths(statement, current, apacheBase string, software tlsconf.Software, plain bool) string {
 	if !plain || software == tlsconf.SoftwareOpenVPN {
 		return statement
+	}
+	if software == tlsconf.SoftwareDovecot {
+		return rewriteDovecotPath(statement, current)
 	}
 	fields := strings.Fields(statement)
 	if len(fields) < 2 {
@@ -832,6 +847,36 @@ func rewriteRelativeTLSPaths(statement, current, apacheBase string, software tls
 		}
 	}
 	return strings.Join(fields, " ") + suffix
+}
+
+// rewriteDovecotPath makes a relative certificate or DH path absolute from the
+// directory of the file that holds it, as Dovecot's fix_relative_path does.
+func rewriteDovecotPath(statement, current string) string {
+	key, value, found := strings.Cut(statement, "=")
+	if !found {
+		return statement
+	}
+	directive, err := tlsconf.ParseDovecotDirective(tlsconf.CanonicalKeyword(strings.TrimSpace(key), tlsconf.SoftwareDovecot))
+	if err != nil {
+		return statement
+	}
+	marker := ""
+	switch directive {
+	case tlsconf.DovecotSSLCert, tlsconf.DovecotSSLDH:
+		marker = "<"
+	case tlsconf.DovecotSSLServerCertFile, tlsconf.DovecotSSLServerDHFile:
+	default:
+		return statement
+	}
+	target := strings.TrimSpace(value)
+	if marker != "" {
+		target = strings.TrimSpace(strings.TrimPrefix(target, marker))
+	}
+	unquoted := strings.Trim(target, "\"")
+	if unquoted == "" || strings.HasPrefix(unquoted, "/") {
+		return statement
+	}
+	return strings.TrimSpace(key) + " = " + marker + path.Join(path.Dir(current), unquoted)
 }
 
 func configParseErrorDetail(err error) string {

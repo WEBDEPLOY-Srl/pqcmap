@@ -55,3 +55,4 @@
 ./local/postfixconfig FuzzPostfixConfig
 ./local/openvpnconfig FuzzOpenVPNConfig
 ./local/sshclientconfig FuzzSSHClientConfig
+./local/dovecotconfig FuzzDovecotConfig

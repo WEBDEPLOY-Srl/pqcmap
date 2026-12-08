@@ -735,7 +735,7 @@ func publicDomainAllowed(domain string) bool {
 		}
 	}
 	for _, allowed := range []string{
-		"webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org",
+		"webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org", "doc.dovecot.org",
 		"www.sitemaps.org", "www.contributor-covenant.org", "creativecommons.org",
 		"words.filippo.io",     // Valsorda source cited by the current catalog.
 		"media.defense.gov",    // NSA advisory PDF cited by the current catalog.
@@ -792,7 +792,7 @@ var closedLiteralExemptions = map[string]string{
 }
 
 func TestPublicDomainAllowlist(t *testing.T) {
-	for _, domain := range []string{"example.org", "api.example.com", "host.invalid", "github.com", "json-schema.org", "openssh.com", "www.openssh.com", "libssh.org", "www.apache.org", "postfix.org", "www.postfix.org", "cyclonedx.org", "api.cyclonedx.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org", "docs.strongswan.org", "docs2.strongswan.org", "webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org", "www.sitemaps.org", "www.contributor-covenant.org", "creativecommons.org", "words.filippo.io", "media.defense.gov", "www.cnss.gov", "csrc.nist.gov", "www.iana.org"} {
+	for _, domain := range []string{"example.org", "api.example.com", "host.invalid", "github.com", "json-schema.org", "openssh.com", "www.openssh.com", "libssh.org", "www.apache.org", "postfix.org", "www.postfix.org", "cyclonedx.org", "api.cyclonedx.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org", "docs.strongswan.org", "docs2.strongswan.org", "webdeploy.it", "pqcmap.org", "www.w3.org", "analytics.inwd.org", "schema.org", "doc.dovecot.org", "www.sitemaps.org", "www.contributor-covenant.org", "creativecommons.org", "words.filippo.io", "media.defense.gov", "www.cnss.gov", "csrc.nist.gov", "www.iana.org"} {
 		if !publicDomainAllowed(domain) {
 			t.Errorf("approved domain rejected: %s", domain)
 		}
