@@ -40,9 +40,26 @@ func tlsConfChecks() []Check {
 	return []Check{tlsConfGroupCheck.With(), tlsConfProtocolsCheck.With(), tlsConfDHCheck.With()}
 }
 
+// postfixTLSConfChecks adds one row to the shared protocol check: TLS 1.2 on
+// the opportunistic smtpd list is informational, while the mandatory smtpd
+// list and the smtp client lists keep the shared tls12_allowed grade.
+func postfixTLSConfChecks() []Check {
+	protocols := tlsConfProtocolsCheck.With()
+	opportunistic := spec(ReasonTLSConfProtocolsTLS12Opportunistic, "TLS 1.2 is enabled for opportunistic server TLS", Info, AnchorLocalPolicy, Info, AnchorLocalPolicy)
+	var reasons []ReasonSpec
+	for _, reason := range protocols.Reasons {
+		reasons = append(reasons, reason)
+		if reason.Code == ReasonTLSConfProtocolsTLS12Allowed {
+			reasons = append(reasons, opportunistic)
+		}
+	}
+	protocols.Reasons = reasons
+	return []Check{tlsConfGroupCheck.With(), protocols, tlsConfDHCheck.With()}
+}
+
 func init() {
 	CheckIDs = append(CheckIDs, CheckTLSConfGroups, CheckTLSConfProtocols, CheckTLSConfDHParam)
-	ReasonCodes = append(ReasonCodes, ReasonTLSConfGroupsHybridCNSAListed, ReasonTLSConfGroupsHybridP384Only, ReasonTLSConfGroupsHybridWithWeak, ReasonTLSConfGroupsNoHybridListed, ReasonTLSConfGroupsDefaultAssumed, ReasonTLSConfGroupsUnknownName, ReasonTLSConfProtocolsTLS13Only, ReasonTLSConfProtocolsTLS12Allowed, ReasonTLSConfProtocolsTLS11OrLowerAllowed, ReasonTLSConfProtocolsDefaultAssumed, ReasonTLSConfDHParamBelow3072, ReasonTLSConfDHParam3072OrMore, ReasonTLSConfDirectiveUnparsed, ReasonTLSConfValueUnresolved)
+	ReasonCodes = append(ReasonCodes, ReasonTLSConfGroupsHybridCNSAListed, ReasonTLSConfGroupsHybridP384Only, ReasonTLSConfGroupsHybridWithWeak, ReasonTLSConfGroupsNoHybridListed, ReasonTLSConfGroupsDefaultAssumed, ReasonTLSConfGroupsUnknownName, ReasonTLSConfProtocolsTLS13Only, ReasonTLSConfProtocolsTLS12Allowed, ReasonTLSConfProtocolsTLS12Opportunistic, ReasonTLSConfProtocolsTLS11OrLowerAllowed, ReasonTLSConfProtocolsDefaultAssumed, ReasonTLSConfDHParamBelow3072, ReasonTLSConfDHParam3072OrMore, ReasonTLSConfDirectiveUnparsed, ReasonTLSConfValueUnresolved)
 	LocalCheckIDs = append(LocalCheckIDs, CheckTLSConfGroups, CheckTLSConfProtocols, CheckTLSConfDHParam)
-	LocalReasonCodes = append(LocalReasonCodes, ReasonTLSConfGroupsHybridCNSAListed, ReasonTLSConfGroupsHybridP384Only, ReasonTLSConfGroupsHybridWithWeak, ReasonTLSConfGroupsNoHybridListed, ReasonTLSConfGroupsDefaultAssumed, ReasonTLSConfGroupsUnknownName, ReasonTLSConfProtocolsTLS13Only, ReasonTLSConfProtocolsTLS12Allowed, ReasonTLSConfProtocolsTLS11OrLowerAllowed, ReasonTLSConfProtocolsDefaultAssumed, ReasonTLSConfDHParamBelow3072, ReasonTLSConfDHParam3072OrMore, ReasonTLSConfDirectiveUnparsed, ReasonTLSConfValueUnresolved)
+	LocalReasonCodes = append(LocalReasonCodes, ReasonTLSConfGroupsHybridCNSAListed, ReasonTLSConfGroupsHybridP384Only, ReasonTLSConfGroupsHybridWithWeak, ReasonTLSConfGroupsNoHybridListed, ReasonTLSConfGroupsDefaultAssumed, ReasonTLSConfGroupsUnknownName, ReasonTLSConfProtocolsTLS13Only, ReasonTLSConfProtocolsTLS12Allowed, ReasonTLSConfProtocolsTLS12Opportunistic, ReasonTLSConfProtocolsTLS11OrLowerAllowed, ReasonTLSConfProtocolsDefaultAssumed, ReasonTLSConfDHParamBelow3072, ReasonTLSConfDHParam3072OrMore, ReasonTLSConfDirectiveUnparsed, ReasonTLSConfValueUnresolved)
 }

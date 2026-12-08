@@ -113,6 +113,11 @@
         "readable": true
       },
       {
+        "path": "/etc/postfix/main.cf",
+        "tool": "postfix-config",
+        "readable": true
+      },
+      {
         "path": "/etc/ssl/certs/web.pem",
         "tool": "x509-file",
         "readable": true

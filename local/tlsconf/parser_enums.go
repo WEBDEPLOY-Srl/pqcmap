@@ -5,6 +5,8 @@ package tlsconf
 import (
 	"errors"
 	"strings"
+
+	"github.com/WEBDEPLOY-Srl/pqcmap/catalog"
 )
 
 type NginxDirective string
@@ -16,6 +18,10 @@ type HAProxyKeyword string
 type OpenSSLDirective string
 type OpenSSLKeyword string
 type OpenSSLNonGradingKey string
+type PostfixDirective string
+type PostfixDaemon string
+type PostfixSecurityLevel string
+type PostfixKeyword string
 
 const (
 	NginxInclude               NginxDirective = "include"
@@ -186,6 +192,46 @@ const (
 	OpenSSLPrivateKey                OpenSSLNonGradingKey = "PrivateKey"
 	OpenSSLChainCAFile               OpenSSLNonGradingKey = "ChainCAFile"
 	OpenSSLDTLSPrefix                OpenSSLNonGradingKey = "DTLS."
+
+	PostfixSMTPDTLSProtocols          PostfixDirective = "smtpd_tls_protocols"
+	PostfixSMTPDMandatoryTLSProtocols PostfixDirective = "smtpd_tls_mandatory_protocols"
+	PostfixSMTPDTLSEECDHGrade         PostfixDirective = "smtpd_tls_eecdh_grade"
+	PostfixTLSEECDHAutoCurves         PostfixDirective = "tls_eecdh_auto_curves"
+	PostfixSMTPDTLSCertFile           PostfixDirective = "smtpd_tls_cert_file"
+	PostfixSMTPDTLSDH1024ParamFile    PostfixDirective = "smtpd_tls_dh1024_param_file"
+	PostfixSMTPClientTLSProtocols     PostfixDirective = "smtp_tls_protocols"
+	PostfixSMTPClientMandatoryTLS     PostfixDirective = "smtp_tls_mandatory_protocols"
+	PostfixSMTPClientCertFile         PostfixDirective = "smtp_tls_cert_file"
+	PostfixSMTPDSecurityLevel         PostfixDirective = "smtpd_tls_security_level"
+	PostfixSMTPClientSecurityLevel    PostfixDirective = "smtp_tls_security_level"
+	PostfixCompatibilityLevel         PostfixDirective = "compatibility_level"
+	PostfixSMTPDWrapperMode           PostfixDirective = "smtpd_tls_wrappermode"
+	PostfixSMTPDUseTLS                PostfixDirective = "smtpd_use_tls"
+	PostfixSMTPDEnforceTLS            PostfixDirective = "smtpd_enforce_tls"
+	PostfixSMTPUseTLS                 PostfixDirective = "smtp_use_tls"
+	PostfixSMTPEnforceTLS             PostfixDirective = "smtp_enforce_tls"
+	PostfixTLSFFDHEAutoGroups         PostfixDirective = "tls_ffdhe_auto_groups"
+
+	PostfixDaemonSMTP  PostfixDaemon = "smtp"
+	PostfixDaemonSMTPD PostfixDaemon = "smtpd"
+
+	PostfixValueYes         PostfixKeyword = "yes"
+	PostfixValueNo          PostfixKeyword = "no"
+	PostfixValueAuto        PostfixKeyword = "auto"
+	PostfixGradeStrong      PostfixKeyword = "strong"
+	PostfixGradeUltra       PostfixKeyword = "ultra"
+	PostfixServiceInet      PostfixKeyword = "inet"
+	PostfixServiceUnix      PostfixKeyword = "unix"
+	PostfixServicePass      PostfixKeyword = "pass"
+	PostfixServiceUnixDgram PostfixKeyword = "unix-dgram"
+
+	PostfixSecurityNone        PostfixSecurityLevel = ""
+	PostfixSecurityMay         PostfixSecurityLevel = "may"
+	PostfixSecurityEncrypt     PostfixSecurityLevel = "encrypt"
+	PostfixSecurityVerify      PostfixSecurityLevel = "verify"
+	PostfixSecuritySecure      PostfixSecurityLevel = "secure"
+	PostfixSecurityDANE        PostfixSecurityLevel = "dane"
+	PostfixSecurityFingerprint PostfixSecurityLevel = "fingerprint"
 )
 
 func ParseNginxDirective(raw string) (NginxDirective, error) {
@@ -211,6 +257,29 @@ func ParseOpenSSLDirective(raw string) (OpenSSLDirective, error) {
 }
 func ParseOpenSSLKeyword(raw string) (OpenSSLKeyword, error) {
 	return parseTyped(raw, []OpenSSLKeyword{OpenSSLSectionKeywordTLS})
+}
+
+// ParsePostfixDirective matches a parameter name exactly: Postfix parameter
+// names are case-sensitive, so a differently cased name is not the parameter.
+func ParsePostfixDirective(raw string) (PostfixDirective, error) {
+	return parseTypedExact(raw, []PostfixDirective{
+		PostfixSMTPDTLSProtocols, PostfixSMTPDMandatoryTLSProtocols, PostfixSMTPDTLSEECDHGrade,
+		PostfixTLSEECDHAutoCurves, PostfixSMTPDTLSCertFile, PostfixSMTPDTLSDH1024ParamFile,
+		PostfixSMTPClientTLSProtocols, PostfixSMTPClientMandatoryTLS,
+		PostfixSMTPClientCertFile, PostfixSMTPDSecurityLevel, PostfixSMTPClientSecurityLevel, PostfixCompatibilityLevel,
+		PostfixSMTPDWrapperMode, PostfixSMTPDUseTLS, PostfixSMTPDEnforceTLS, PostfixSMTPUseTLS, PostfixSMTPEnforceTLS,
+		PostfixTLSFFDHEAutoGroups,
+	})
+}
+
+func ParsePostfixSecurityLevel(raw string) (PostfixSecurityLevel, error) {
+	if prelude, err := catalog.ParsePrelude(raw); err == nil && prelude == catalog.PreludeNone {
+		return PostfixSecurityNone, nil
+	}
+	return parseTyped(strings.ToLower(raw), []PostfixSecurityLevel{
+		PostfixSecurityMay, PostfixSecurityEncrypt, PostfixSecurityVerify,
+		PostfixSecuritySecure, PostfixSecurityDANE, PostfixSecurityFingerprint,
+	})
 }
 
 func isOpenSSLNonGradingKey(raw string) bool {
@@ -283,7 +352,7 @@ func CanonicalKeyword(raw string, software Software) string {
 		canonical.WriteRune(char)
 	}
 	value := canonical.String()
-	if software != SoftwareNginx {
+	if software != SoftwareNginx && software != SoftwarePostfix {
 		return strings.ToLower(value)
 	}
 	return value
@@ -345,6 +414,27 @@ func (v *OpenSSLKeyword) UnmarshalText(data []byte) error {
 	}
 	return err
 }
+func (v *PostfixDirective) UnmarshalText(data []byte) error {
+	parsed, err := ParsePostfixDirective(string(data))
+	if err == nil {
+		*v = parsed
+	}
+	return err
+}
+func (v *PostfixDaemon) UnmarshalText(data []byte) error {
+	parsed, err := parseTyped(string(data), []PostfixDaemon{PostfixDaemonSMTP, PostfixDaemonSMTPD})
+	if err == nil {
+		*v = parsed
+	}
+	return err
+}
+func (v *PostfixSecurityLevel) UnmarshalText(data []byte) error {
+	parsed, err := ParsePostfixSecurityLevel(string(data))
+	if err == nil {
+		*v = parsed
+	}
+	return err
+}
 
 func parseSoftwareDirective(raw string, software Software) (Directive, error) {
 	switch software {
@@ -365,6 +455,9 @@ func parseSoftwareDirective(raw string, software Software) (Directive, error) {
 		return "", err
 	case SoftwareOpenSSL:
 		value, err := ParseOpenSSLDirective(raw)
+		return Directive(value), err
+	case SoftwarePostfix:
+		value, err := ParsePostfixDirective(raw)
 		return Directive(value), err
 	default:
 		value, ok := ParseDirective(raw)

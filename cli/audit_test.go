@@ -178,6 +178,10 @@ func TestAuditGoldens(t *testing.T) {
 		{"audit-openssl-cnf.json", []string{string(catalog.ToolOpenSSLCNF)}, 1000, map[string]string{
 			"/etc/ssl/openssl.cnf": "openssl_conf = init\n[init]\nssl_conf = ssl\n[ssl]\nsystem_default = system_default\n[system_default]\nMinProtocol = TLSv1.3\nGroups = X25519MLKEM768:secp384r1\n",
 		}, 0},
+		{"audit-postfix-config.json", []string{string(catalog.ToolPostfixConfig)}, 1000, map[string]string{
+			"/etc/postfix/main.cf":   "compatibility_level = 3.8\nconfig_directory = /etc/postfix\n",
+			"/etc/postfix/master.cf": "smtp inet n - y - - smtpd\nsmtp unix - - y - - smtp\n",
+		}, 0},
 	} {
 		t.Run(tc.golden, func(t *testing.T) {
 			base := fixtureBase(t)
@@ -359,7 +363,7 @@ func TestAuditFlagsAfterPositionalsAndHelp(t *testing.T) {
 		t.Fatalf("help: %d %q %q", code, out.String(), errOut.String())
 	}
 	out.Reset()
-	if code := run([]string{string(CommandHelp), string(CommandAudit)}, &out, &errOut); code != 0 || !strings.Contains(out.String(), "tools: apache-config, caddyfile, gnupg-keyring, haproxy-config, jwks-file, nginx-config, openssl-cnf, sshd-config, wireguard-config, x509-file") {
+	if code := run([]string{string(CommandHelp), string(CommandAudit)}, &out, &errOut); code != 0 || !strings.Contains(out.String(), "tools: apache-config, caddyfile, gnupg-keyring, haproxy-config, jwks-file, nginx-config, openssl-cnf, postfix-config, sshd-config, wireguard-config, x509-file") {
 		t.Fatalf("help audit: %d %q", code, out.String())
 	}
 }

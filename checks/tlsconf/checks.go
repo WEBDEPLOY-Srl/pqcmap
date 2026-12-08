@@ -91,6 +91,11 @@ func configOne(observation tlsconf.Observation) []catalog.Finding {
 			reason = catalog.ReasonTLSConfProtocolsTLS13Only
 		case catalog.VersionTLS12:
 			reason = catalog.ReasonTLSConfProtocolsTLS12Allowed
+			if observation.Software == tlsconf.SoftwarePostfix && observation.VersionScope == tlsconf.ScopeServer {
+				// Only the opportunistic smtpd list is informational: the
+				// mandatory and client lists are graded as everywhere else.
+				reason = catalog.ReasonTLSConfProtocolsTLS12Opportunistic
+			}
 		}
 		observed := clone(protocolBase)
 		observed[string(catalog.EvidenceConfigured)] = true
@@ -140,6 +145,8 @@ func gradeContexts(observation tlsconf.Observation) []catalog.Finding {
 		tlsconf.DimensionProtocols: {},
 		tlsconf.DimensionDHParam:   {},
 	}
+	var auxUnresolved []tlsconf.Directive
+	auxContexts := map[int]bool{}
 	tool := tlsConfTool(observation.Software)
 	profile := observation.Profile
 	if profile == "" {
@@ -155,6 +162,10 @@ func gradeContexts(observation tlsconf.Observation) []catalog.Finding {
 			continue
 		}
 		findings := configOne(context)
+		if len(context.UnresolvedNonGrading) > 0 {
+			auxUnresolved = appendUniqueDirectives(auxUnresolved, context.UnresolvedNonGrading...)
+			auxContexts[contextIndex] = true
+		}
 		blocked := map[tlsconf.Dimension]bool{}
 		for _, dimension := range []tlsconf.Dimension{tlsconf.DimensionGroups, tlsconf.DimensionProtocols, tlsconf.DimensionDHParam} {
 			if context.TLSStatusUnresolved || hasAffectedDimension(context.Unresolved, context.Unparsed, dimension) {
@@ -241,6 +252,10 @@ func gradeContexts(observation tlsconf.Observation) []catalog.Finding {
 			mergeContextIDs(unparsedWithheld, state.unparsedIDs)
 		}
 	}
+	if len(auxUnresolved) > 0 {
+		unresolved = appendUniqueDirectives(unresolved, auxUnresolved...)
+		mergeContextIDs(unresolvedGraded, auxContexts)
+	}
 	if len(unresolved) > 0 {
 		output = append(output, catalog.Finding{Check: catalog.CheckTLSConfGroups, Reason: catalog.ReasonTLSConfValueUnresolved, Observed: contextEvidence(unresolved, nil, unresolvedDimensions, len(unresolvedGraded), len(unresolvedWithheld), observation.CertificatesOutsideRoots, observation.ContextsSkippedNonTLS)})
 	}
@@ -282,6 +297,8 @@ func tlsConfTool(software tlsconf.Software) catalog.ToolID {
 		return catalog.ToolHAProxyConfig
 	case tlsconf.SoftwareOpenSSL:
 		return catalog.ToolOpenSSLCNF
+	case tlsconf.SoftwarePostfix:
+		return catalog.ToolPostfixConfig
 	default:
 		return ""
 	}
@@ -289,6 +306,9 @@ func tlsConfTool(software tlsconf.Software) catalog.ToolID {
 
 func outcomeSeverity(tool catalog.ToolID, reason catalog.Reason, profile catalog.Profile) int {
 	if reason == catalog.ReasonTLSConfProtocolsDefaultAssumed {
+		return 25
+	}
+	if reason == catalog.ReasonTLSConfProtocolsTLS12Opportunistic {
 		return 25
 	}
 	spec, ok := catalog.ReasonFor(tool, reason)
@@ -342,6 +362,9 @@ func reasonOrder(tool catalog.ToolID, check catalog.CheckID, reason catalog.Reas
 }
 
 func contextEvidence(unresolved, unparsed []tlsconf.Directive, dimensions []tlsconf.Dimension, graded, withheld, outsideRoots, skipped int) map[string]any {
+	if dimensions == nil {
+		dimensions = []tlsconf.Dimension{}
+	}
 	directives := appendUniqueDirectives(unresolved, unparsed...)
 	return map[string]any{
 		string(catalog.EvidenceDirectives):            directiveNames(directives),
@@ -484,13 +507,19 @@ func affectedDimensions(directives []tlsconf.Directive) []tlsconf.Dimension {
 			add(tlsconf.DimensionProtocols)
 		case tlsconf.DirectiveDHParameters, tlsconf.DirectiveSSLDHParam, tlsconf.DirectiveSSLDHParamFile:
 			add(tlsconf.DimensionDHParam)
+		case tlsconf.DirectivePostfixSMTPDTLSProtocols, tlsconf.DirectivePostfixSMTPDMandatoryTLSProtocols, tlsconf.DirectivePostfixSMTPClientTLSProtocols, tlsconf.DirectivePostfixSMTPClientMandatoryTLS:
+			add(tlsconf.DimensionProtocols)
+		case tlsconf.DirectivePostfixTLSEECDHAutoCurves, tlsconf.DirectivePostfixTLSFFDHEAutoGroups, tlsconf.DirectivePostfixSMTPDTLSEECDHGrade:
+			add(tlsconf.DimensionGroups)
+		case tlsconf.DirectivePostfixSMTPDTLSDH1024ParamFile:
+			add(tlsconf.DimensionDHParam)
 		case tlsconf.DirectiveSSLConfCommand:
 			add(tlsconf.DimensionGroups)
 			add(tlsconf.DimensionProtocols)
 		case tlsconf.DirectiveHAProxyBind:
 			add(tlsconf.DimensionGroups)
 			add(tlsconf.DimensionProtocols)
-		case tlsconf.DirectiveUnknown, tlsconf.DirectiveInclude, tlsconf.DirectiveOpenSSLConf, tlsconf.DirectiveSSLConf, tlsconf.DirectiveSystemDefault, tlsconf.DirectiveSSLOpenSSLConfCmd, tlsconf.DirectiveSSLEngine:
+		case tlsconf.DirectiveUnknown, tlsconf.DirectiveInclude, tlsconf.DirectiveOpenSSLConf, tlsconf.DirectiveSSLConf, tlsconf.DirectiveSystemDefault, tlsconf.DirectiveSSLOpenSSLConfCmd, tlsconf.DirectiveSSLEngine, tlsconf.DirectivePostfixSMTPDSecurityLevel, tlsconf.DirectivePostfixSMTPClientSecurityLevel, tlsconf.DirectivePostfixSMTPDWrapperMode, tlsconf.DirectivePostfixSMTPDUseTLS, tlsconf.DirectivePostfixSMTPDEnforceTLS, tlsconf.DirectivePostfixSMTPUseTLS, tlsconf.DirectivePostfixSMTPEnforceTLS:
 			add(tlsconf.DimensionGroups)
 			add(tlsconf.DimensionProtocols)
 			add(tlsconf.DimensionDHParam)

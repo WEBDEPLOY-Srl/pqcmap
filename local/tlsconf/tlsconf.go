@@ -20,84 +20,102 @@ type Dimension string
 type HAProxyOption string
 
 const (
-	SoftwareNginx                  Software      = "nginx"
-	SoftwareApache                 Software      = "apache"
-	SoftwareHAProxy                Software      = "haproxy"
-	SoftwareOpenSSL                Software      = "openssl-cnf"
-	SoftwarePostfix                Software      = "postfix"
-	SoftwareDovecot                Software      = "dovecot"
-	SoftwareOpenVPN                Software      = "openvpn"
-	SoftwareSSHClient              Software      = "ssh-client"
-	ScopeGlobal                    Scope         = "global"
-	ScopeHTTP                      Scope         = "http"
-	ScopeStream                    Scope         = "stream"
-	ScopeMail                      Scope         = "mail"
-	ScopeServer                    Scope         = "server"
-	ScopeBind                      Scope         = "bind"
-	ScopeMandatory                 Scope         = "mandatory"
-	ScopeClient                    Scope         = "client"
-	ScopeSystemDefault             Scope         = "system-default"
-	ValueExplicit                  ValueSource   = "explicit"
-	ValueDefault                   ValueSource   = "default"
-	ValueSystemDefault             ValueSource   = "system-default"
-	DirectiveInclude               Directive     = "include"
-	DirectiveIncludeOptional       Directive     = "IncludeOptional"
-	DirectiveSSLProtocols          Directive     = "ssl_protocols"
-	DirectiveSSLECDHCurve          Directive     = "ssl_ecdh_curve"
-	DirectiveSSLConfCommand        Directive     = "ssl_conf_command"
-	DirectiveSSLCertificate        Directive     = "ssl_certificate"
-	DirectiveSSLDHParam            Directive     = "ssl_dhparam"
-	DirectiveSSLEngine             Directive     = "SSLEngine"
-	DirectiveECDHParameters        Directive     = "ECDHParameters"
-	DirectiveSSLProtocol           Directive     = "SSLProtocol"
-	DirectiveSSLOpenSSLConfCmd     Directive     = "SSLOpenSSLConfCmd"
-	DirectiveSSLCertificateFile    Directive     = "SSLCertificateFile"
-	DirectiveBindCurves            Directive     = "curves"
-	DirectiveHAProxyBindCurves     Directive     = "ssl-default-bind-curves"
-	DirectiveHAProxyBindOptions    Directive     = "ssl-default-bind-options"
-	DirectiveHAProxyCiphersuites   Directive     = "ssl-default-bind-ciphersuites"
-	DirectiveHAProxyBind           Directive     = "bind"
-	DirectiveSSLMinVer             Directive     = "ssl-min-ver"
-	DirectiveGroups                Directive     = "Groups"
-	DirectiveMinProtocol           Directive     = "MinProtocol"
-	DirectiveProtocol              Directive     = "Protocol"
-	DirectiveDHParameters          Directive     = "DHParameters"
-	DirectiveOpenSSLConf           Directive     = "openssl_conf"
-	DirectiveSSLConf               Directive     = "ssl_conf"
-	DirectiveSystemDefault         Directive     = "system_default"
-	DirectiveCipherString          Directive     = "CipherString"
-	DirectiveCiphersuites          Directive     = "Ciphersuites"
-	DirectiveCurves                Directive     = "Curves"
-	DirectiveMaxProtocol           Directive     = "MaxProtocol"
-	DirectiveServerRoot            Directive     = "ServerRoot"
-	DirectiveCRTBase               Directive     = "crt-base"
-	DirectiveCABase                Directive     = "ca-base"
-	DirectiveCAFile                Directive     = "ca-file"
-	DirectiveSSLDHParamFile        Directive     = "ssl-dh-param-file"
-	DirectiveUnknown               Directive     = "unknown"
-	OpenSSLStandaloneSystemDefault               = "__system_default__"
-	DefaultNginxOldestSupported    DefaultBasis  = "nginx_1_23_4_oldest_supported"
-	DefaultApacheBuildDependent    DefaultBasis  = "apache_build_dependent"
-	DefaultHAProxy32MinTLS12       DefaultBasis  = "haproxy_3_2_min_tls12"
-	DefaultOpenSSLNoSystemDefault  DefaultBasis  = "openssl_no_system_default"
-	DimensionGroups                Dimension     = "groups"
-	DimensionProtocols             Dimension     = "protocols"
-	DimensionDHParam               Dimension     = "dhparam"
-	HAProxyNoSSLv3                 HAProxyOption = "no-sslv3"
-	HAProxyNoTLSv10                HAProxyOption = "no-tlsv10"
-	HAProxyNoTLSv11                HAProxyOption = "no-tlsv11"
-	HAProxyNoTLSv12                HAProxyOption = "no-tlsv12"
-	HAProxyNoTLSv13                HAProxyOption = "no-tlsv13"
-	HAProxyForceSSLv3              HAProxyOption = "force-sslv3"
-	HAProxyForceTLSv10             HAProxyOption = "force-tlsv10"
-	HAProxyForceTLSv11             HAProxyOption = "force-tlsv11"
-	HAProxyForceTLSv12             HAProxyOption = "force-tlsv12"
-	HAProxyForceTLSv13             HAProxyOption = "force-tlsv13"
-	HAProxySSLMinVersion           HAProxyOption = "ssl-min-ver"
-	HAProxySSLMaxVersion           HAProxyOption = "ssl-max-ver"
+	SoftwareNginx                              Software      = "nginx"
+	SoftwareApache                             Software      = "apache"
+	SoftwareHAProxy                            Software      = "haproxy"
+	SoftwareOpenSSL                            Software      = "openssl-cnf"
+	SoftwarePostfix                            Software      = "postfix"
+	SoftwareDovecot                            Software      = "dovecot"
+	SoftwareOpenVPN                            Software      = "openvpn"
+	SoftwareSSHClient                          Software      = "ssh-client"
+	ScopeGlobal                                Scope         = "global"
+	ScopeHTTP                                  Scope         = "http"
+	ScopeStream                                Scope         = "stream"
+	ScopeMail                                  Scope         = "mail"
+	ScopeServer                                Scope         = "server"
+	ScopeBind                                  Scope         = "bind"
+	ScopeMandatory                             Scope         = "mandatory"
+	ScopeClient                                Scope         = "client"
+	ScopeSystemDefault                         Scope         = "system-default"
+	ValueExplicit                              ValueSource   = "explicit"
+	ValueDefault                               ValueSource   = "default"
+	ValueSystemDefault                         ValueSource   = "system-default"
+	DirectiveInclude                           Directive     = "include"
+	DirectiveIncludeOptional                   Directive     = "IncludeOptional"
+	DirectiveSSLProtocols                      Directive     = "ssl_protocols"
+	DirectiveSSLECDHCurve                      Directive     = "ssl_ecdh_curve"
+	DirectiveSSLConfCommand                    Directive     = "ssl_conf_command"
+	DirectiveSSLCertificate                    Directive     = "ssl_certificate"
+	DirectiveSSLDHParam                        Directive     = "ssl_dhparam"
+	DirectiveSSLEngine                         Directive     = "SSLEngine"
+	DirectiveECDHParameters                    Directive     = "ECDHParameters"
+	DirectiveSSLProtocol                       Directive     = "SSLProtocol"
+	DirectiveSSLOpenSSLConfCmd                 Directive     = "SSLOpenSSLConfCmd"
+	DirectiveSSLCertificateFile                Directive     = "SSLCertificateFile"
+	DirectiveBindCurves                        Directive     = "curves"
+	DirectiveHAProxyBindCurves                 Directive     = "ssl-default-bind-curves"
+	DirectiveHAProxyBindOptions                Directive     = "ssl-default-bind-options"
+	DirectiveHAProxyCiphersuites               Directive     = "ssl-default-bind-ciphersuites"
+	DirectiveHAProxyBind                       Directive     = "bind"
+	DirectiveSSLMinVer                         Directive     = "ssl-min-ver"
+	DirectiveGroups                            Directive     = "Groups"
+	DirectiveMinProtocol                       Directive     = "MinProtocol"
+	DirectiveProtocol                          Directive     = "Protocol"
+	DirectiveDHParameters                      Directive     = "DHParameters"
+	DirectiveOpenSSLConf                       Directive     = "openssl_conf"
+	DirectiveSSLConf                           Directive     = "ssl_conf"
+	DirectiveSystemDefault                     Directive     = "system_default"
+	DirectiveCipherString                      Directive     = "CipherString"
+	DirectiveCiphersuites                      Directive     = "Ciphersuites"
+	DirectiveCurves                            Directive     = "Curves"
+	DirectiveMaxProtocol                       Directive     = "MaxProtocol"
+	DirectiveServerRoot                        Directive     = "ServerRoot"
+	DirectiveCRTBase                           Directive     = "crt-base"
+	DirectiveCABase                            Directive     = "ca-base"
+	DirectiveCAFile                            Directive     = "ca-file"
+	DirectiveSSLDHParamFile                    Directive     = "ssl-dh-param-file"
+	DirectivePostfixSMTPDTLSProtocols          Directive     = "smtpd_tls_protocols"
+	DirectivePostfixSMTPDMandatoryTLSProtocols Directive     = "smtpd_tls_mandatory_protocols"
+	DirectivePostfixSMTPDTLSEECDHGrade         Directive     = "smtpd_tls_eecdh_grade"
+	DirectivePostfixTLSEECDHAutoCurves         Directive     = "tls_eecdh_auto_curves"
+	DirectivePostfixSMTPDTLSCertFile           Directive     = "smtpd_tls_cert_file"
+	DirectivePostfixSMTPDTLSDH1024ParamFile    Directive     = "smtpd_tls_dh1024_param_file"
+	DirectivePostfixSMTPClientTLSProtocols     Directive     = "smtp_tls_protocols"
+	DirectivePostfixSMTPClientMandatoryTLS     Directive     = "smtp_tls_mandatory_protocols"
+	DirectivePostfixSMTPClientCertFile         Directive     = "smtp_tls_cert_file"
+	DirectivePostfixSMTPDSecurityLevel         Directive     = "smtpd_tls_security_level"
+	DirectivePostfixSMTPClientSecurityLevel    Directive     = "smtp_tls_security_level"
+	DirectivePostfixSMTPDWrapperMode           Directive     = "smtpd_tls_wrappermode"
+	DirectivePostfixSMTPDUseTLS                Directive     = "smtpd_use_tls"
+	DirectivePostfixSMTPDEnforceTLS            Directive     = "smtpd_enforce_tls"
+	DirectivePostfixSMTPUseTLS                 Directive     = "smtp_use_tls"
+	DirectivePostfixSMTPEnforceTLS             Directive     = "smtp_enforce_tls"
+	DirectivePostfixTLSFFDHEAutoGroups         Directive     = "tls_ffdhe_auto_groups"
+	DirectiveUnknown                           Directive     = "unknown"
+	OpenSSLStandaloneSystemDefault                           = "__system_default__"
+	DefaultNginxOldestSupported                DefaultBasis  = "nginx_1_23_4_oldest_supported"
+	DefaultApacheBuildDependent                DefaultBasis  = "apache_build_dependent"
+	DefaultHAProxy32MinTLS12                   DefaultBasis  = "haproxy_3_2_min_tls12"
+	DefaultOpenSSLNoSystemDefault              DefaultBasis  = "openssl_no_system_default"
+	DefaultPostfix3xTLS10                      DefaultBasis  = "postfix_3x_effective_tls1_minimum"
+	DimensionGroups                            Dimension     = "groups"
+	DimensionProtocols                         Dimension     = "protocols"
+	DimensionDHParam                           Dimension     = "dhparam"
+	HAProxyNoSSLv3                             HAProxyOption = "no-sslv3"
+	HAProxyNoTLSv10                            HAProxyOption = "no-tlsv10"
+	HAProxyNoTLSv11                            HAProxyOption = "no-tlsv11"
+	HAProxyNoTLSv12                            HAProxyOption = "no-tlsv12"
+	HAProxyNoTLSv13                            HAProxyOption = "no-tlsv13"
+	HAProxyForceSSLv3                          HAProxyOption = "force-sslv3"
+	HAProxyForceTLSv10                         HAProxyOption = "force-tlsv10"
+	HAProxyForceTLSv11                         HAProxyOption = "force-tlsv11"
+	HAProxyForceTLSv12                         HAProxyOption = "force-tlsv12"
+	HAProxyForceTLSv13                         HAProxyOption = "force-tlsv13"
+	HAProxySSLMinVersion                       HAProxyOption = "ssl-min-ver"
+	HAProxySSLMaxVersion                       HAProxyOption = "ssl-max-ver"
 )
 
-var knownDirectives = []Directive{DirectiveInclude, DirectiveIncludeOptional, DirectiveSSLProtocols, DirectiveSSLECDHCurve, DirectiveSSLConfCommand, DirectiveSSLCertificate, DirectiveSSLDHParam, DirectiveSSLEngine, DirectiveECDHParameters, DirectiveSSLProtocol, DirectiveSSLOpenSSLConfCmd, DirectiveSSLCertificateFile, DirectiveBindCurves, DirectiveHAProxyBind, DirectiveHAProxyBindCurves, DirectiveHAProxyBindOptions, DirectiveHAProxyCiphersuites, DirectiveSSLMinVer, DirectiveGroups, DirectiveMinProtocol, DirectiveProtocol, DirectiveMaxProtocol, DirectiveDHParameters, DirectiveOpenSSLConf, DirectiveSSLConf, DirectiveSystemDefault, DirectiveCipherString, DirectiveCiphersuites, DirectiveCurves, DirectiveServerRoot, DirectiveCRTBase, DirectiveCABase, DirectiveCAFile, DirectiveSSLDHParamFile}
+var knownDirectives = []Directive{DirectiveInclude, DirectiveIncludeOptional, DirectiveSSLProtocols, DirectiveSSLECDHCurve, DirectiveSSLConfCommand, DirectiveSSLCertificate, DirectiveSSLDHParam, DirectiveSSLEngine, DirectiveECDHParameters, DirectiveSSLProtocol, DirectiveSSLOpenSSLConfCmd, DirectiveSSLCertificateFile, DirectiveBindCurves, DirectiveHAProxyBind, DirectiveHAProxyBindCurves, DirectiveHAProxyBindOptions, DirectiveHAProxyCiphersuites, DirectiveSSLMinVer, DirectiveGroups, DirectiveMinProtocol, DirectiveProtocol, DirectiveMaxProtocol, DirectiveDHParameters, DirectiveOpenSSLConf, DirectiveSSLConf, DirectiveSystemDefault, DirectiveCipherString, DirectiveCiphersuites, DirectiveCurves, DirectiveServerRoot, DirectiveCRTBase, DirectiveCABase, DirectiveCAFile, DirectiveSSLDHParamFile, DirectivePostfixSMTPDTLSProtocols, DirectivePostfixSMTPDMandatoryTLSProtocols, DirectivePostfixSMTPDTLSEECDHGrade, DirectivePostfixTLSEECDHAutoCurves, DirectivePostfixSMTPDTLSCertFile, DirectivePostfixSMTPDTLSDH1024ParamFile, DirectivePostfixSMTPClientTLSProtocols, DirectivePostfixSMTPClientMandatoryTLS, DirectivePostfixSMTPClientCertFile, DirectivePostfixSMTPDSecurityLevel, DirectivePostfixSMTPClientSecurityLevel, DirectivePostfixSMTPDWrapperMode, DirectivePostfixSMTPDUseTLS, DirectivePostfixSMTPDEnforceTLS, DirectivePostfixSMTPUseTLS, DirectivePostfixSMTPEnforceTLS, DirectivePostfixTLSFFDHEAutoGroups}
 
 var errUnknownDirective = errors.New("unknown TLS configuration directive")
 var errUnbalancedNginxContext = errors.New("unbalanced nginx serving context")
@@ -107,8 +125,10 @@ var errUnclosedApacheVirtualHost = errors.New("unclosed Apache VirtualHost")
 var ErrConfigLineLimit = errors.New("configuration line limit exceeded")
 var ErrConfigStatementLimit = errors.New("configuration statement limit exceeded")
 var ErrDirectiveLimit = errors.New("directive limit exceeded")
+var ErrPostfixServiceLimit = errors.New("Postfix service limit exceeded")
 var ErrConfigBlockDepth = errors.New("configuration block depth exceeded")
 var ErrRepeatedOpenSSLStructure = errors.New("repeated OpenSSL section or activation-chain key")
+var ErrConfigInput = errors.New("invalid or oversized configuration input")
 
 func ParseDirective(raw string) (Directive, bool) {
 	for _, directive := range knownDirectives {
@@ -128,20 +148,27 @@ func (value *Directive) UnmarshalText(data []byte) error {
 }
 
 type Observation struct {
-	Software                 Software
-	Scope                    Scope
-	Groups                   []catalog.Group
-	GroupsScope              Scope
-	GroupsSource             ValueSource
-	MinVersion               catalog.TLSVersion
-	VersionScope             Scope
-	VersionSrc               ValueSource
-	CertPaths                []string
-	CAPaths                  []string
-	DHParamPaths             []string
-	DHParamBits              int
-	DHParamScope             Scope
-	Unresolved               []Directive
+	Software     Software
+	Scope        Scope
+	Groups       []catalog.Group
+	GroupsScope  Scope
+	GroupsSource ValueSource
+	MinVersion   catalog.TLSVersion
+	VersionScope Scope
+	VersionSrc   ValueSource
+	CertPaths    []string
+	CAPaths      []string
+	DHParamPaths []string
+	DHParamBits  int
+	DHParamScope Scope
+	Unresolved   []Directive
+	// UnresolvedNonGrading names directives whose value could not be read but
+	// that no grade depends on (a certificate path); they are reported without
+	// withholding any grade.
+	UnresolvedNonGrading []Directive
+	// HybridBasis names the missing release evidence when Postfix hybrid
+	// groups were withheld.
+	HybridBasis              []PostfixHybridBasis
 	Unparsed                 []Directive
 	UnknownGroups            bool
 	Complete                 bool
@@ -408,6 +435,10 @@ func parseConfigFlatStatements(data []byte, software Software, inheritedSystemDe
 }
 
 func parseConfigFlatStatementsMode(data []byte, software Software, inheritedSystemDefault, initialSection string, lines []string, applyCommands bool) (Observation, []Include, error) {
+	if software == SoftwarePostfix {
+		observation, err := parsePostfixConfig(data, lines)
+		return observation, nil, err
+	}
 	obs := Observation{Software: software, Scope: ScopeGlobal, Complete: true}
 	if len(data) > 1<<20 || !utf8.Valid(data) || strings.IndexByte(string(data), 0) >= 0 {
 		obs.Complete = false
@@ -1454,6 +1485,17 @@ func plainDoubleQuotedPathStatement(statement string, software Software) bool {
 			default:
 				return false
 			}
+		case SoftwarePostfix:
+			directive, _ := ParsePostfixDirective(keyword)
+			if directive != PostfixSMTPDTLSCertFile && directive != PostfixSMTPClientCertFile &&
+				directive != PostfixSMTPDTLSDH1024ParamFile {
+				return false
+			}
+			_, pathToken, ok := strings.Cut(line, "=")
+			if !ok {
+				return false
+			}
+			pathToken = strings.TrimSpace(pathToken)
 		default:
 			return false
 		}
@@ -1971,6 +2013,8 @@ func ParseDefaultBasis(raw string) (DefaultBasis, error) {
 	value := DefaultBasis(raw)
 	switch value {
 	case DefaultNginxOldestSupported, DefaultApacheBuildDependent, DefaultHAProxy32MinTLS12, DefaultOpenSSLNoSystemDefault:
+		return value, nil
+	case DefaultPostfix3xTLS10:
 		return value, nil
 	default:
 		return "", errors.New("unknown TLS configuration default basis")

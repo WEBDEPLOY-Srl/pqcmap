@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("smtpd_tls_protocols = >=TLSv1.2\nsmtpd_tls_mandatory_protocols = >=TLSv1.3\ntls_eecdh_auto_curves = X25519MLKEM768:secp384r1\n")

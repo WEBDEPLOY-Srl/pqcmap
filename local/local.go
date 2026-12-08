@@ -477,6 +477,8 @@ func IsEntry(tool catalog.ToolID, p string) bool {
 		return p == "/etc/haproxy/haproxy.cfg"
 	case catalog.ToolOpenSSLCNF:
 		return p == "/etc/ssl/openssl.cnf" || p == "/etc/pki/tls/openssl.cnf" || p == catalog.ConfigRootOpenSSLBackend()
+	case catalog.ToolPostfixConfig:
+		return p == "/etc/postfix/main.cf"
 	}
 	return true
 }

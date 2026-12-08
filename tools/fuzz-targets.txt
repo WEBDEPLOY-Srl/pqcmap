@@ -52,3 +52,4 @@
 ./local/tlsconf FuzzApacheSplicedTree
 ./local/tlsconf FuzzHAProxyTree
 ./local/tlsconf FuzzOpenSSLCnfTree
+./local/postfixconfig FuzzPostfixConfig

@@ -1,5 +1,5 @@
 # tlsconf.dhparam: Finite-field DH parameters in server configuration
-Tool: nginx-config, apache-config, haproxy-config, openssl-cnf | Advisory actions: 2
+Tool: nginx-config, apache-config, haproxy-config, openssl-cnf, postfix-config | Advisory actions: 2
 
 ## What it checks
 
@@ -71,6 +71,16 @@ system_default = tls_default
 MinProtocol = TLSv1.2
 Groups = X25519MLKEM768:secp384r1
 ```
+### Postfix
+
+Prefer ECDHE or hybrid TLS groups. Leave `smtpd_tls_dh1024_param_file` unset when static finite-field DH is not required; otherwise use parameters of at least 3072 bits. Postfix reads no DH file when the parameter is unset, empty, `none` or `auto` (the 3.7+ OpenSSL 3 spelling for built-in groups); only an explicit file path is read. Postfix 3.8 and later negotiate finite-field groups from `tls_ffdhe_auto_groups`, which the groups check grades.
+
+```ini
+tls_eecdh_auto_curves = X25519MLKEM768:secp384r1
+tls_ffdhe_auto_groups =
+# Add only when static finite-field DH is required.
+# smtpd_tls_dh1024_param_file = /etc/postfix/dhparams.pem
+```
 
 ## Results
 
@@ -81,6 +91,7 @@ Catalog: nginx-config pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: apache-config pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: haproxy-config pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: openssl-cnf pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
+Catalog: postfix-config pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 
 ### tlsconf.dhparam.3072_or_more
 
@@ -89,6 +100,8 @@ Catalog: nginx-config pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog: apache-config pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog: haproxy-config pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog: openssl-cnf pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
+Catalog: postfix-config pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
+Catalog note: postfix-config/cnsa: CNSA 1.0 specifies 3072-bit finite-field DH; transition to post-quantum key establishment remains necessary
 Catalog note: nginx-config/cnsa: CNSA 1.0 specifies 3072-bit finite-field DH; transition to post-quantum key establishment remains necessary
 Catalog note: apache-config/cnsa: CNSA 1.0 specifies 3072-bit finite-field DH; transition to post-quantum key establishment remains necessary
 Catalog note: haproxy-config/cnsa: CNSA 1.0 specifies 3072-bit finite-field DH; transition to post-quantum key establishment remains necessary

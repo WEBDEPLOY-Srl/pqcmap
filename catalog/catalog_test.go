@@ -445,6 +445,9 @@ func TestTLSConfReasonsAreEmitted(t *testing.T) {
 	}
 	add(tlsconf.Observation{DHParamBits: 2048, Complete: true})
 	add(tlsconf.Observation{DHParamBits: 3072, Complete: true})
+	for _, f := range catalog.RunChecks(catalog.ToolPostfixConfig, catalog.Observations{catalog.ObservationLocal: tlsconf.Observation{Software: tlsconf.SoftwarePostfix, VersionScope: tlsconf.ScopeServer, VersionSrc: tlsconf.ValueExplicit, MinVersion: catalog.VersionTLS12, Complete: true}}) {
+		seen[f.Reason] = true
+	}
 	for _, reason := range catalog.AllReasons() {
 		if strings.HasPrefix(string(reason.Code), "tlsconf.") && !seen[reason.Code] {
 			t.Errorf("declared reason never emitted: %s", reason.Code)
@@ -539,6 +542,7 @@ func localCheckFindings() []catalog.Finding {
 		{VersionSrc: tlsconf.ValueExplicit, MinVersion: catalog.VersionTLS13, Complete: true},
 		{VersionSrc: tlsconf.ValueExplicit, MinVersion: catalog.VersionTLS12, Complete: true},
 		{VersionSrc: tlsconf.ValueExplicit, MinVersion: catalog.VersionTLS10, Complete: true},
+		{Software: tlsconf.SoftwarePostfix, VersionScope: tlsconf.ScopeServer, VersionSrc: tlsconf.ValueExplicit, MinVersion: catalog.VersionTLS12, Complete: true},
 		{DHParamBits: 2048, Complete: true},
 		{DHParamBits: 3072, Complete: true},
 	} {

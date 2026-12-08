@@ -4,6 +4,7 @@ package catalog_test
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -53,10 +54,13 @@ var requiredSoftwareSections = map[catalog.CheckID][]string{
 	catalog.CheckDNSSECZone:       {"BIND", "Knot DNS", "PowerDNS"},
 	catalog.CheckDKIMKey:          {"OpenDKIM", "Rspamd", string(serverStalwart)},
 	catalog.CheckDKIMRecord:       {"OpenDKIM", "Rspamd", string(serverStalwart)},
-	catalog.CheckTLSConfGroups:    {string(serverNginx), "Apache HTTP Server", string(serverHAProxy), "OpenSSL"},
-	catalog.CheckTLSConfProtocols: {string(serverNginx), "Apache HTTP Server", string(serverHAProxy), "OpenSSL"},
-	catalog.CheckTLSConfDHParam:   {string(serverNginx), "Apache HTTP Server", string(serverHAProxy), "OpenSSL"},
+	catalog.CheckTLSConfGroups:    {string(serverNginx), "Apache HTTP Server", string(serverHAProxy), "OpenSSL", string(serverPostfix)},
+	catalog.CheckTLSConfProtocols: {string(serverNginx), "Apache HTTP Server", string(serverHAProxy), "OpenSSL", string(serverPostfix)},
+	catalog.CheckTLSConfDHParam:   {string(serverNginx), "Apache HTTP Server", string(serverHAProxy), "OpenSSL", string(serverPostfix)},
 }
+
+// toolOnlyReasons are declared by a subset of the tools that share their check.
+var toolOnlyReasons = []catalog.Reason{catalog.ReasonTLSConfProtocolsTLS12Opportunistic}
 
 func TestCatalogDocsConsistent(t *testing.T) {
 	checkTools := map[catalog.CheckID][]catalog.Tool{}
@@ -82,6 +86,19 @@ func TestCatalogDocsConsistent(t *testing.T) {
 		var reasons []string
 		for _, reason := range check.Reasons {
 			reasons = append(reasons, string(reason.Code))
+		}
+		// A tool may declare a reason the others do not (postfix-config's
+		// opportunistic TLS 1.2 row); the doc lists the union.
+		for _, tool := range tools[1:] {
+			other, ok := findCheck(tool, id)
+			if !ok {
+				continue
+			}
+			for _, reason := range other.Reasons {
+				if !slices.Contains(reasons, string(reason.Code)) {
+					reasons = append(reasons, string(reason.Code))
+				}
+			}
 		}
 		var toolIDs []catalog.ToolID
 		for _, tool := range tools {
@@ -199,6 +216,9 @@ func validateCatalogReasonRows(text string, id catalog.CheckID, tools []catalog.
 			}
 			spec, ok := catalog.ReasonFor(tool.ID, reason)
 			if !ok {
+				if slices.Contains(toolOnlyReasons, reason) {
+					continue
+				}
 				return fmt.Errorf("catalog missing %s for tool %s", reason, tool.ID)
 			}
 			anchor := func(profile catalog.Profile) string {

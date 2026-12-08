@@ -58,6 +58,7 @@ const (
 	ReasonTLSConfGroupsUnknownName            Reason = "tlsconf.groups.unknown_name"
 	ReasonTLSConfProtocolsTLS13Only           Reason = "tlsconf.protocols.tls13_only"
 	ReasonTLSConfProtocolsTLS12Allowed        Reason = "tlsconf.protocols.tls12_allowed"
+	ReasonTLSConfProtocolsTLS12Opportunistic  Reason = "tlsconf.protocols.tls12_opportunistic"
 	ReasonTLSConfProtocolsTLS11OrLowerAllowed Reason = "tlsconf.protocols.tls11_or_lower_allowed"
 	ReasonTLSConfProtocolsDefaultAssumed      Reason = "tlsconf.protocols.default_assumed"
 	ReasonTLSConfDHParamBelow3072             Reason = "tlsconf.dhparam.below_3072"
@@ -128,7 +129,7 @@ var (
 		ReasonGnuPGKeysP256, ReasonGnuPGKeysDSAOrElgamal, ReasonGnuPGKeysNoExpiry,
 		ReasonTLSConfGroupsHybridCNSAListed, ReasonTLSConfGroupsHybridP384Only, ReasonTLSConfGroupsHybridWithWeak,
 		ReasonTLSConfGroupsNoHybridListed, ReasonTLSConfGroupsDefaultAssumed, ReasonTLSConfGroupsUnknownName,
-		ReasonTLSConfProtocolsTLS13Only, ReasonTLSConfProtocolsTLS12Allowed, ReasonTLSConfProtocolsTLS11OrLowerAllowed,
+		ReasonTLSConfProtocolsTLS13Only, ReasonTLSConfProtocolsTLS12Allowed, ReasonTLSConfProtocolsTLS12Opportunistic, ReasonTLSConfProtocolsTLS11OrLowerAllowed,
 		ReasonTLSConfProtocolsDefaultAssumed, ReasonTLSConfDHParamBelow3072, ReasonTLSConfDHParam3072OrMore,
 		ReasonTLSConfDirectiveUnparsed, ReasonTLSConfValueUnresolved,
 	}

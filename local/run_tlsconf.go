@@ -22,6 +22,7 @@ import (
 )
 
 type configParser func([]byte, string, string) (tlsconf.Observation, []tlsconf.Include, error)
+type configParserSetup func(*auditor, string, []byte, *configBudget, configParser) (configParser, error)
 
 var (
 	errConfigIncludeDepth       = errors.New("configuration include depth cap exceeded")
@@ -41,6 +42,8 @@ var (
 	errConfigIncludeCycle       = errors.New("configuration include cycle detected")
 	errConfigByteWork           = errors.New("configuration byte work cap exceeded")
 	errConfigIncludeUnavailable = errors.New("configuration include unavailable")
+	errPostfixMasterUnavailable = errors.New("Postfix master.cf unavailable")
+	errPostfixEntryUnsupported  = errors.New("Postfix audit requires main.cf")
 )
 
 var tlsconfParsers = map[tlsconf.Software]configParser{}
@@ -115,6 +118,10 @@ func (budget *configBudget) ReserveGlobEntries(count int) bool {
 }
 
 func runTLSConf(_ context.Context, opt Options, tool catalog.ToolID, software tlsconf.Software, parse configParser) Result {
+	return runTLSConfWithSetup(opt, tool, software, parse, nil)
+}
+
+func runTLSConfWithSetup(opt Options, tool catalog.ToolID, software tlsconf.Software, parse configParser, setup configParserSetup) Result {
 	a := newAuditor(opt, tool)
 	entry := a.opt.Path
 	raw, ok := a.read(entry, a.opt.Source == report.TargetSourceArgument)
@@ -130,7 +137,18 @@ func runTLSConf(_ context.Context, opt Options, tool catalog.ToolID, software tl
 	if software == tlsconf.SoftwareOpenSSL && entry == catalog.ConfigRootOpenSSLBackend() {
 		inheritedSystemDefault = tlsconf.OpenSSLStandaloneSystemDefault
 	}
-	expanded, err := expandTLSConfig(a, entry, raw, software, &budget, 0, inheritedSystemDefault, "", map[string]bool{entry: true})
+	var setupErr error
+	if setup != nil {
+		parse, setupErr = setup(a, entry, raw, &budget, parse)
+	}
+	var expanded []byte
+	var err error
+	if setupErr != nil {
+		expanded = raw
+		err = setupErr
+	} else {
+		expanded, err = expandTLSConfig(a, entry, raw, software, &budget, 0, inheritedSystemDefault, "", map[string]bool{entry: true}, parse)
+	}
 	obs, _, parseErr := parse(expanded, inheritedSystemDefault, "")
 	if err == nil {
 		err = parseErr
@@ -264,6 +282,8 @@ func runTLSConf(_ context.Context, opt Options, tool catalog.ToolID, software tl
 		obs.DefaultBasis = tlsconf.DefaultHAProxy32MinTLS12
 	case tlsconf.SoftwareOpenSSL:
 		obs.DefaultBasis = tlsconf.DefaultOpenSSLNoSystemDefault
+	case tlsconf.SoftwarePostfix:
+		obs.DefaultBasis = tlsconf.DefaultPostfix3xTLS10
 	}
 	for i := range obs.Contexts {
 		obs.Contexts[i].DefaultBasis = obs.DefaultBasis
@@ -271,7 +291,15 @@ func runTLSConf(_ context.Context, opt Options, tool catalog.ToolID, software tl
 	for _, serving := range obs.Contexts {
 		if tlsconf.IsServingContext(serving) && serving.TLSContext && (serving.TLSStatusUnresolved || len(serving.Unresolved) > 0 || len(serving.Unparsed) > 0) {
 			a.ungraded = true
-			a.fail(codes.CodeParseError, "TLS serving context has unresolved grade-relevant configuration; verdict withheld")
+			detail := "TLS serving context has unresolved grade-relevant configuration; verdict withheld"
+			if len(serving.HybridBasis) > 0 {
+				basis := make([]string, len(serving.HybridBasis))
+				for i, reason := range serving.HybridBasis {
+					basis[i] = string(reason)
+				}
+				detail += " (hybrid groups need evidence: " + strings.Join(basis, ", ") + ")"
+			}
+			a.fail(codes.CodeParseError, "%s", detail)
 			break
 		}
 	}
@@ -279,7 +307,7 @@ func runTLSConf(_ context.Context, opt Options, tool catalog.ToolID, software tl
 		a.ungraded = true
 		a.fail(codes.CodeParseError, "OpenSSL TLS configuration has unresolved grade-relevant values; verdict withheld")
 	}
-	if obs.Complete && (software == tlsconf.SoftwareNginx || software == tlsconf.SoftwareApache || software == tlsconf.SoftwareHAProxy) {
+	if obs.Complete && (software == tlsconf.SoftwareNginx || software == tlsconf.SoftwareApache || software == tlsconf.SoftwareHAProxy || software == tlsconf.SoftwarePostfix) {
 		if len(obs.Contexts) == 0 && obs.ServerContexts == 0 {
 			obs.NoTLSContexts = true
 			a.skip(entry, report.UncheckedPlaintextOrUnknown, "no TLS serving context")
@@ -444,7 +472,7 @@ func listHAProxyCertificateDirectory(a *auditor, p string, budget *configBudget)
 	return paths, true
 }
 
-func expandTLSConfig(a *auditor, current string, raw []byte, software tlsconf.Software, budget *configBudget, depth int, inheritedSystemDefault, initialSection string, active map[string]bool) ([]byte, error) {
+func expandTLSConfig(a *auditor, current string, raw []byte, software tlsconf.Software, budget *configBudget, depth int, inheritedSystemDefault, initialSection string, active map[string]bool, parse configParser) ([]byte, error) {
 	if depth > 4 {
 		return nil, errConfigIncludeDepth
 	}
@@ -475,7 +503,15 @@ func expandTLSConfig(a *auditor, current string, raw []byte, software tlsconf.So
 			return nil, errConfigIncludeOperations
 		}
 	}
-	obs, includes, err := tlsconf.ParseConfigStatementsForSplicing(raw, software, inheritedSystemDefault, initialSection, statements)
+	var obs tlsconf.Observation
+	var includes []tlsconf.Include
+	var err error
+	switch software {
+	case tlsconf.SoftwarePostfix, tlsconf.SoftwareDovecot, tlsconf.SoftwareOpenVPN, tlsconf.SoftwareSSHClient:
+		obs, includes, err = parse(raw, inheritedSystemDefault, initialSection)
+	default:
+		obs, includes, err = tlsconf.ParseConfigStatementsForSplicing(raw, software, inheritedSystemDefault, initialSection, statements)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -617,7 +653,7 @@ func expandTLSConfig(a *auditor, current string, raw []byte, software tlsconf.So
 				childSystemDefault = inheritedSystemDefault
 			}
 			active[file] = true
-			childText, childErr := expandTLSConfig(a, file, child, software, budget, depth+1, childSystemDefault, include.Section, active)
+			childText, childErr := expandTLSConfig(a, file, child, software, budget, depth+1, childSystemDefault, include.Section, active, parse)
 			delete(active, file)
 			if childErr != nil {
 				return nil, childErr
@@ -762,6 +798,8 @@ func rewriteRelativeTLSPaths(statement, current, apacheBase string, software tls
 
 func configParseErrorDetail(err error) string {
 	switch {
+	case errors.Is(err, tlsconf.ErrConfigInput):
+		return "invalid or oversized configuration input"
 	case errors.Is(err, tlsconf.ErrConfigLineLimit):
 		return "configuration line cap exceeded"
 	case errors.Is(err, tlsconf.ErrDirectiveLimit), errors.Is(err, errConfigDirectiveWork):
@@ -796,6 +834,12 @@ func configParseErrorDetail(err error) string {
 		return "configuration glob work cap exceeded"
 	case errors.Is(err, errApacheServerRootOrdering):
 		return "Apache ServerRoot ordering unsupported"
+	case errors.Is(err, tlsconf.ErrPostfixServiceLimit):
+		return "Postfix service cap exceeded"
+	case errors.Is(err, errPostfixMasterUnavailable):
+		return "Postfix master.cf unavailable"
+	case errors.Is(err, errPostfixEntryUnsupported):
+		return "Postfix audit requires main.cf"
 	default:
 		return "configuration parse incomplete"
 	}

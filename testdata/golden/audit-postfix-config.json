@@ -1,0 +1,44 @@
+{
+  "privilege": "default",
+  "unchecked": [
+    {
+      "kind": "file",
+      "subject": "/etc/postfix/main.cf",
+      "reason": "plaintext_or_unknown",
+      "detail": "no TLS serving context"
+    }
+  ],
+  "schemaVersion": "pqcmap-report/v1",
+  "scanner": {
+    "name": "pqcmap",
+    "version": "0.2.0",
+    "commit": "development",
+    "catalogVersion": "2026.12.1"
+  },
+  "profile": "pragmatic",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "audit://postfix-config/etc/postfix/main.cf",
+      "tool": "postfix-config",
+      "address": "/etc/postfix/main.cf",
+      "name": "/etc/postfix/main.cf",
+      "host": null,
+      "verdict": "pass",
+      "findings": [],
+      "observations": {
+        "tls": null,
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 1,
+    "pass": 1,
+    "warn": 0,
+    "fail": 0,
+    "error": 0
+  }
+}

@@ -1,5 +1,5 @@
 # tlsconf.groups: TLS key exchange groups in server configuration
-Tool: nginx-config, apache-config, haproxy-config, openssl-cnf | Advisory actions: 1, 2, 5
+Tool: nginx-config, apache-config, haproxy-config, openssl-cnf, postfix-config | Advisory actions: 1, 2, 5
 
 ## What it checks
 
@@ -19,6 +19,12 @@ Only TLS-serving contexts are graded: NGINX `server` blocks with their own `list
 | Apache HTTP Server | Not verified | [mod_ssl 2.4](https://httpd.apache.org/docs/2.4/mod/mod_ssl.html). Emits `default_assumed`; group members are not guessed. |
 | HAProxy | Delegated to SSL library when no curve list is set; exact list not verified | [Configuration Manual 3.2.28](https://docs.haproxy.org/3.2/configuration.html). Emits `default_assumed`; group members are not guessed. |
 | OpenSSL | Depends on system configuration and SSL library | [OpenSSL config 3.0](https://docs.openssl.org/3.0/man5/config/) and [SSL_CONF_cmd](https://docs.openssl.org/3.0/man3/SSL_CONF_cmd/). No active linked `system_default` section emits `default_assumed` with `system-default` scope. |
+
+Postfix 3.2 and later uses automatic ECDH curve negotiation (`tls_eecdh_auto_curves`); its default candidate list is library-dependent. The parser records absent explicit curves as `default_assumed` and does not guess list members. See [Postfix TLS Forward Secrecy](https://www.postfix.org/FORWARD_SECRECY_README.html) and [postconf(5)](https://www.postfix.org/postconf.5.html).
+
+Postfix 3.8 and later with OpenSSL 3 also negotiates finite-field groups from `tls_ffdhe_auto_groups`, whose documented default enables the RFC 7919 groups ffdhe2048 and ffdhe3072. When curves are listed explicitly, the group set is the curve list plus `tls_ffdhe_auto_groups`: absent means the default two groups, a list adds those groups, and an explicitly empty value (`tls_ffdhe_auto_groups =`) adds none. A hybrid list that leaves the default in place therefore also contains ffdhe2048, which is `hybrid_with_weak`. An empty `tls_eecdh_auto_curves` hands the choice to the OpenSSL configuration, which is not read, and stays `default_assumed`. `smtpd_tls_eecdh_grade = strong` or `ultra` replaces the auto curves with one fixed classical curve (`no_hybrid_listed`).
+
+Hybrid names in `tls_eecdh_auto_curves` are graded only with positive evidence of both Postfix 3.8 or later and a linked OpenSSL 3.5 or later. Otherwise the group dimension is withheld as `tlsconf.value_unresolved` and the verdict is `error`, never a pass; the error names the missing evidence (`postfix release unknown`, `postfix release older than 3.8`, `openssl release unknown`, `openssl release older than 3.5`). The releases come from the dpkg or pacman database only (`postfix`, and `libssl3t64`, `libssl3` or `openssl`); on RPM-based hosts they are unknown. `compatibility_level` is not release evidence and is not used. The `tls_ffdhe_auto_groups` default joins the group set only when that evidence is present. Classical-only lists are graded whatever the releases. Verify with `postconf -d mail_version` and `postconf tls_eecdh_auto_curves tls_ffdhe_auto_groups`.
 
 The group parser accepts OpenSSL 3.5 and 4.x TLS group names and aliases, including ML-KEM hybrids and pure ML-KEM groups, P-521, TLS 1.3 brainpool names, X448 and FFDHE-2048 through FFDHE-8192. It also recognizes the RHEL crypto-policy spellings for DEFAULT, FUTURE and FIPS groups. An unrecognized name stays `unknown_name`; the audit does not guess.
 
@@ -79,6 +85,17 @@ MinProtocol = TLSv1.2
 Groups = X25519MLKEM768:secp384r1
 ```
 
+### Postfix
+
+Set a hybrid curve list. Keep opportunistic TLS interoperable; set mandatory TLS floors explicitly for services that require encryption.
+
+```ini
+smtpd_tls_protocols = >=TLSv1.2
+smtpd_tls_mandatory_protocols = >=TLSv1.3
+tls_eecdh_auto_curves = X25519MLKEM768:secp384r1
+tls_ffdhe_auto_groups =
+```
+
 ## Results
 
 ### tlsconf.groups.hybrid_cnsa_listed
@@ -88,6 +105,7 @@ Catalog: nginx-config pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 Catalog: apache-config pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 Catalog: haproxy-config pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 Catalog: openssl-cnf pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
+Catalog: postfix-config pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 
 ### tlsconf.groups.hybrid_p384_only
 
@@ -96,10 +114,12 @@ Catalog: nginx-config pragmatic=pass@advisory-2; cnsa=warn@cnsa-2.0
 Catalog: apache-config pragmatic=pass@advisory-2; cnsa=warn@cnsa-2.0
 Catalog: haproxy-config pragmatic=pass@advisory-2; cnsa=warn@cnsa-2.0
 Catalog: openssl-cnf pragmatic=pass@advisory-2; cnsa=warn@cnsa-2.0
+Catalog: postfix-config pragmatic=pass@advisory-2; cnsa=warn@cnsa-2.0
 Catalog note: nginx-config/cnsa: CNSA 2.0 specifies an ML-KEM-1024 hybrid
 Catalog note: apache-config/cnsa: CNSA 2.0 specifies an ML-KEM-1024 hybrid
 Catalog note: haproxy-config/cnsa: CNSA 2.0 specifies an ML-KEM-1024 hybrid
 Catalog note: openssl-cnf/cnsa: CNSA 2.0 specifies an ML-KEM-1024 hybrid
+Catalog note: postfix-config/cnsa: CNSA 2.0 specifies an ML-KEM-1024 hybrid
 
 ### tlsconf.groups.hybrid_with_weak
 
@@ -108,10 +128,12 @@ Catalog: nginx-config pragmatic=warn@advisory-2; cnsa=fail@advisory-2
 Catalog: apache-config pragmatic=warn@advisory-2; cnsa=fail@advisory-2
 Catalog: haproxy-config pragmatic=warn@advisory-2; cnsa=fail@advisory-2
 Catalog: openssl-cnf pragmatic=warn@advisory-2; cnsa=fail@advisory-2
+Catalog: postfix-config pragmatic=warn@advisory-2; cnsa=fail@advisory-2
 Catalog note: nginx-config/cnsa: PP-26-4956 action 2 flags X25519 and P-256; weak fallbacks also include X448, brainpool curves, SM2 and ffdhe2048
 Catalog note: apache-config/cnsa: PP-26-4956 action 2 flags X25519 and P-256; weak fallbacks also include X448, brainpool curves, SM2 and ffdhe2048
 Catalog note: haproxy-config/cnsa: PP-26-4956 action 2 flags X25519 and P-256; weak fallbacks also include X448, brainpool curves, SM2 and ffdhe2048
 Catalog note: openssl-cnf/cnsa: PP-26-4956 action 2 flags X25519 and P-256; weak fallbacks also include X448, brainpool curves, SM2 and ffdhe2048
+Catalog note: postfix-config/cnsa: PP-26-4956 action 2 flags X25519 and P-256; weak fallbacks also include X448, brainpool curves, SM2 and ffdhe2048
 
 ### tlsconf.groups.no_hybrid_listed
 
@@ -120,6 +142,7 @@ Catalog: nginx-config pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: apache-config pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: haproxy-config pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: openssl-cnf pragmatic=fail@advisory-2; cnsa=fail@advisory-2
+Catalog: postfix-config pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 
 ### tlsconf.groups.default_assumed
 
@@ -128,10 +151,12 @@ Catalog: nginx-config pragmatic=warn@advisory-5; cnsa=fail@advisory-2
 Catalog: apache-config pragmatic=warn@advisory-5; cnsa=fail@advisory-2
 Catalog: haproxy-config pragmatic=warn@advisory-5; cnsa=fail@advisory-2
 Catalog: openssl-cnf pragmatic=warn@advisory-5; cnsa=fail@advisory-2
+Catalog: postfix-config pragmatic=warn@advisory-5; cnsa=fail@advisory-2
 Catalog note: nginx-config/cnsa: PP-26-4956 action 2 requires a hybrid group
 Catalog note: apache-config/cnsa: PP-26-4956 action 2 requires a hybrid group
 Catalog note: haproxy-config/cnsa: PP-26-4956 action 2 requires a hybrid group
 Catalog note: openssl-cnf/cnsa: PP-26-4956 action 2 requires a hybrid group
+Catalog note: postfix-config/cnsa: PP-26-4956 action 2 requires a hybrid group
 
 ### tlsconf.groups.unknown_name
 
@@ -140,6 +165,7 @@ Catalog: nginx-config pragmatic=error@none; cnsa=error@none
 Catalog: apache-config pragmatic=error@none; cnsa=error@none
 Catalog: haproxy-config pragmatic=error@none; cnsa=error@none
 Catalog: openssl-cnf pragmatic=error@none; cnsa=error@none
+Catalog: postfix-config pragmatic=error@none; cnsa=error@none
 
 ### tlsconf.directive_unparsed
 
@@ -148,6 +174,7 @@ Catalog: nginx-config pragmatic=info@none; cnsa=info@none
 Catalog: apache-config pragmatic=info@none; cnsa=info@none
 Catalog: haproxy-config pragmatic=info@none; cnsa=info@none
 Catalog: openssl-cnf pragmatic=info@none; cnsa=info@none
+Catalog: postfix-config pragmatic=info@none; cnsa=info@none
 
 ### tlsconf.value_unresolved
 
@@ -156,6 +183,7 @@ Catalog: nginx-config pragmatic=info@none; cnsa=info@none
 Catalog: apache-config pragmatic=info@none; cnsa=info@none
 Catalog: haproxy-config pragmatic=info@none; cnsa=info@none
 Catalog: openssl-cnf pragmatic=info@none; cnsa=info@none
+Catalog: postfix-config pragmatic=info@none; cnsa=info@none
 
 ## References
 

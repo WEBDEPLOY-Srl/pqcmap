@@ -44,14 +44,23 @@ func (WalkAccess) GlobWithBudget(pattern string, roots []string, budget GlobWork
 
 // runLog collects unchecked entries and operator notices of one run.
 type runLog struct {
-	unchecked []report.Unchecked
-	notices   []string
+	unchecked  []report.Unchecked
+	notices    []string
+	seenNotice map[string]bool
 }
 
 func (l *runLog) add(u report.Unchecked) { l.unchecked = append(l.unchecked, u) }
 
 func (l *runLog) notice(format string, args ...any) {
-	l.notices = append(l.notices, sanitize.Remote([]byte(fmt.Sprintf(format, args...)), 512))
+	notice := sanitize.Remote([]byte(fmt.Sprintf(format, args...)), 512)
+	if l.seenNotice == nil {
+		l.seenNotice = map[string]bool{}
+	}
+	if l.seenNotice[notice] {
+		return
+	}
+	l.seenNotice[notice] = true
+	l.notices = append(l.notices, notice)
 }
 
 // recorder adapts FileAccess to the names and software openers: it adds the

@@ -114,6 +114,7 @@ func TestRound6CapErrorDetailsRemainSpecific(t *testing.T) {
 
 func round6ConfigErrorDetails() map[error]string {
 	return map[error]string{
+		tlsconf.ErrConfigInput:              "invalid or oversized configuration input",
 		tlsconf.ErrConfigLineLimit:          "configuration line cap exceeded",
 		errConfigLineWork:                   "configuration line work cap exceeded",
 		tlsconf.ErrDirectiveLimit:           "configuration directive cap exceeded",
@@ -132,6 +133,8 @@ func round6ConfigErrorDetails() map[error]string {
 		errUnsupportedGlobSyntax:            "unsupported configuration glob syntax",
 		errIncludeGlobDirectory:             "configuration include glob matched directory",
 		errConfigGlobOutsideRoots:           "configuration glob path outside approved roots",
+		errPostfixMasterUnavailable:         "Postfix master.cf unavailable",
+		errPostfixEntryUnsupported:          "Postfix audit requires main.cf",
 	}
 }
 
