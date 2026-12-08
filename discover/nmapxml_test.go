@@ -92,7 +92,7 @@ func TestNmapXMLEmptyAndInvalid(t *testing.T) {
 		"utf-16":          `<?xml version="1.0" encoding="UTF-16"?><nmaprun></nmaprun>`,
 		"invalid utf-8":   nmapDoc(nmapHost("192.0.2.1", NmapHostUp, "<hostname name=\"bad\xff\xfe.example.org\" type=\"user\"/>", "")),
 		"unknown state":   nmapDoc(nmapHost("192.0.2.1", NmapHostUp, "", nmapPort(NmapTCP, 1, NmapState("ajar"), ""))),
-		"unknown proto":   nmapDoc(nmapHost("192.0.2.1", NmapHostUp, "", nmapPort(NmapProtocol(string(catalog.TLSServiceTunnelQUIC)), 1, NmapOpen, ""))),
+		"unknown proto":   nmapDoc(nmapHost("192.0.2.1", NmapHostUp, "", nmapPort(NmapProtocol(string(catalog.ProtocolQUICHTTP3)), 1, NmapOpen, ""))),
 		"bad address":     nmapDoc(nmapHost("not-an-ip", NmapHostUp, "", "")),
 		"truncated":       nmapPrologue + "<host>",
 		"unknown entity":  nmapDoc("&nbsp;"),

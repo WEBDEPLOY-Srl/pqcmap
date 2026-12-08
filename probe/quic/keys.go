@@ -109,7 +109,7 @@ func sealInitial(keys packetKeys, header, plaintext []byte, pnOffset int, pn uin
 		return nil, err
 	}
 	packet[0] ^= mask[0] & 0x0f
-	pnLen := int(packet[0]&3) + 1
+	pnLen := 4
 	for i := 0; i < pnLen; i++ {
 		packet[pnOffset+i] ^= mask[i+1]
 	}
