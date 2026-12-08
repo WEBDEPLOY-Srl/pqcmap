@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Post-Quantum TLS &amp; SSH Checks | pqcmap</title>
-<meta name="description" content="See the TLS, SSH, SMTP STARTTLS and IMAP STARTTLS checks pqcmap implements, with grading profiles based on NSA advisory PP-26-4956.">
+<meta name="description" content="See the TLS, SSH, mail, LDAP, database, QUIC, DNSSEC and DKIM checks and the server configuration audits pqcmap 0.3.0 implements, graded against NSA advisory PP-26-4956.">
 <meta name="color-scheme" content="light">
 <link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Post-Quantum TLS &amp; SSH Checks | pqcmap">
-<meta property="og:description" content="See the TLS, SSH, SMTP STARTTLS and IMAP STARTTLS checks pqcmap implements, with grading profiles based on NSA advisory PP-26-4956.">
+<meta property="og:description" content="See the TLS, SSH, mail, LDAP, database, QUIC, DNSSEC and DKIM checks and the server configuration audits pqcmap 0.3.0 implements, graded against NSA advisory PP-26-4956.">
 <link rel="canonical" href="https://pqcmap.org/checks.html">
 <meta property="og:url" content="https://pqcmap.org/checks.html">
 <meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
@@ -21,7 +21,7 @@
 <meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Post-Quantum TLS &amp; SSH Checks | pqcmap">
-<meta name="twitter:description" content="See the TLS, SSH, SMTP STARTTLS and IMAP STARTTLS checks pqcmap implements, with grading profiles based on NSA advisory PP-26-4956.">
+<meta name="twitter:description" content="See the TLS, SSH, mail, LDAP, database, QUIC, DNSSEC and DKIM checks and the server configuration audits pqcmap 0.3.0 implements, graded against NSA advisory PP-26-4956.">
 <meta name="twitter:image" content="https://pqcmap.org/assets/logo/og-image.png">
 <link rel="stylesheet" href="assets/style.css">
 <script src="/assets/analytics.js" defer></script>
@@ -49,12 +49,15 @@
 <li><a href="security.html">Security</a></li>
 <li><a href="privacy.html">Privacy</a></li>
 </ul>
-<p class="status"><strong>Latest release:</strong> <a href="download.html">0.2.0</a> (2026-12-07).</p>
+<p class="status"><strong>Latest release:</strong> <a href="download.html">0.3.0</a> (2026-12-08).</p>
 </nav>
 <main id="main">
 <h1>Checks</h1>
-<p>The tools and checks in 0.2.0: <code>tls</code>, <code>ssh</code>, <code>smtp-starttls</code> and
-<code>imap-starttls</code>. A <em>tool</em> probes a kind of endpoint; a <em>check</em> grades one
+<p>The tools and checks in 0.3.0. <code>tls</code> and <code>ssh</code> probe the endpoints you name.
+<code>smtp-starttls</code>, <code>imap-starttls</code>, <code>pop3-starttls</code>, <code>ldap-starttls</code>,
+<code>pgsql-tls</code> and <code>mysql-tls</code> check whether a server upgrades to TLS and then grade the upgraded
+connection. <code>quic</code> sends a QUIC v1 Initial over UDP, and <code>dnssec-zone</code> and
+<code>dkim-record</code> read DNS records. A <em>tool</em> probes a kind of endpoint; a <em>check</em> grades one
 aspect of what the tool observed; each check can end in one of several <em>reasons</em>, and every reason has an
 outcome in each profile (<code>pass</code>, <code>warn</code>, <code>fail</code>, <code>info</code> or
 <code>error</code>) and an anchor naming the source of the grade. Run <code>pqcmap explain CHECK-ID</code> for the
@@ -62,27 +65,53 @@ full text of any check.</p>
 <p>The local configuration audits (<code>pqcmap audit</code>) add the checks <code>sshd.config</code>,
 <code>ssh.kex</code>, <code>ssh.hostkeys</code>, <code>wireguard.psk</code>, <code>caddy.tls</code> and
 <code>gnupg.keys</code>, and grade certificate files and JWKS files with <code>tls.certificate</code>. <span class="tag-now">in 0.2.0</span></p>
-<div class="note" role="note">This page is a summary. The per-check guides, with what each check examines, how, why it matters, what to do and every result, are in the <a href="https://github.com/WEBDEPLOY-Srl/pqcmap/tree/v0.2.0/docs/checks">repository</a>.</div>
+<p>The 0.3.0 release adds audits for nginx, Apache httpd, HAProxy and the OpenSSL system defaults
+(<code>tlsconf.groups</code>, <code>tlsconf.protocols</code>, <code>tlsconf.dhparam</code>), for Postfix and Dovecot, for
+OpenVPN (adding <code>openvpn.tlscrypt</code>) and for the SSH client configuration (adding <code>sshconfig.config</code>).
+<span class="tag-now">in 0.3.0</span></p>
+<div class="note" role="note">This page is a summary. The per-check guides, with what each check examines, how, why it matters, what to do and every result, are in the <a href="https://github.com/WEBDEPLOY-Srl/pqcmap/tree/v0.3.0/docs/checks">repository</a>.</div>
 
 <div class="tablewrap" tabindex="0" role="region" aria-labelledby="cap5">
 <table class="wide">
-<caption id="cap5">Checks in 0.2.0</caption>
+<caption id="cap5">Checks in 0.3.0</caption>
 <thead><tr><th scope="col">Check</th><th scope="col">Tool</th><th scope="col">What it examines</th><th scope="col">Advisory actions</th><th scope="col">Reasons</th></tr></thead>
 <tbody>
-<tr><th scope="row"><code>tls.groups</code></th><td>tls, smtp-starttls, imap-starttls</td>
-<td>The key exchange group a baseline handshake selects, then which of eight groups the server accepts when offered alone. Rejection needs an explicit alert; anything else is inconclusive.</td><td>1, 2, 6</td><td>10</td></tr>
-<tr><th scope="row"><code>tls.versions</code></th><td>tls, smtp-starttls, imap-starttls</td>
+<tr><th scope="row"><code>tls.groups</code></th><td>tls, smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls, pgsql-tls, mysql-tls, quic</td>
+<td>The key exchange group a baseline handshake selects, then which of eight groups the server accepts when offered alone. Rejection needs an explicit alert; anything else is inconclusive. Over QUIC the group is read from the unauthenticated ServerHello of an Initial packet. <span class="tag-now">QUIC in 0.3.0</span></td><td>1, 2, 6</td><td>10</td></tr>
+<tr><th scope="row"><code>tls.versions</code></th><td>tls, smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls, pgsql-tls, mysql-tls</td>
 <td>Whether TLS 1.3 is established, and whether a handshake capped at TLS 1.2 is still accepted.</td><td>2, 5</td><td>4</td></tr>
-<tr><th scope="row"><code>tls.certificate</code></th><td>tls, smtp-starttls, imap-starttls</td>
+<tr><th scope="row"><code>tls.certificate</code></th><td>tls, smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls, pgsql-tls, mysql-tls, x509-file, jwks-file</td>
 <td>The leaf certificate's public-key algorithm and size, signature algorithm, validity dates, subject and issuer. Validity is recorded, not graded.</td><td>3, 4</td><td>14</td></tr>
-<tr><th scope="row"><code>starttls.offered</code></th><td>smtp-starttls, imap-starttls</td>
-<td>Whether the mail server offers an <code>STARTTLS</code> upgrade, refuses it, or gives no clear answer. It never sends a message or authenticates. The TLS checks then grade the upgraded connection. <span class="tag-now">in 0.2.0</span></td><td>2</td><td>3</td></tr>
-<tr><th scope="row"><code>ssh.kex</code></th><td>ssh</td>
+<tr><th scope="row"><code>starttls.offered</code></th><td>smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls, pgsql-tls, mysql-tls</td>
+<td>Whether the server offers a TLS upgrade (<code>STARTTLS</code>, POP3 <code>STLS</code>, LDAP StartTLS, or the PostgreSQL and MySQL TLS request), refuses it, or gives no clear answer. It never sends a message, authenticates or sends a query. The TLS checks then grade the upgraded connection. <span class="tag-now">in 0.2.0</span> POP3, LDAP, PostgreSQL and MySQL <span class="tag-now">in 0.3.0</span></td><td>2</td><td>3</td></tr>
+<tr><th scope="row"><code>ssh.kex</code></th><td>ssh, sshd-config, ssh-client-config</td>
 <td>The key exchange algorithms the server offers in its <code>SSH_MSG_KEXINIT</code>. The result is a grade of the offered set, not an observed negotiation.</td><td>1, 2, 6</td><td>10</td></tr>
-<tr><th scope="row"><code>ssh.hostkeys</code></th><td>ssh</td>
+<tr><th scope="row"><code>ssh.hostkeys</code></th><td>ssh, sshd-config, ssh-client-config</td>
 <td>The host key algorithm names offered in <code>SSH_MSG_KEXINIT</code>. No host key is requested, so key size cannot be inferred.</td><td>3, 4</td><td>8</td></tr>
 <tr><th scope="row"><code>ssh.version</code></th><td>ssh</td>
 <td>The OpenSSH version in the banner, as an informational upgrade hint. Banners can be changed or backported, so it never changes a grade.</td><td>5</td><td>4</td></tr>
+<tr><th scope="row"><code>quic.transport</code></th><td>quic</td>
+<td>Whether a QUIC v1 Initial packet is accepted, answered with an address-validation Retry or a version negotiation, or leaves the result inconclusive. It derives no handshake keys, opens no stream and sends no HTTP. The certificate is not observed over QUIC. <span class="tag-now">in 0.3.0</span></td><td>2</td><td>4</td></tr>
+<tr><th scope="row"><code>dnssec.keys</code></th><td>dnssec-zone</td>
+<td>The signing algorithms and RSA modulus sizes of the zone's <code>DNSKEY</code> records. The IANA status of an algorithm is recorded as evidence. Signatures and delegation chains are not validated. <span class="tag-now">in 0.3.0</span></td><td>1, 3</td><td>12</td></tr>
+<tr><th scope="row"><code>dnssec.ds</code></th><td>dnssec-zone</td>
+<td>The digest types of the published <code>DS</code> records, and whether any <code>DS</code> record is published. <span class="tag-now">in 0.3.0</span></td><td>none</td><td>7</td></tr>
+<tr><th scope="row"><code>dnssec.zone</code></th><td>dnssec-zone</td>
+<td>Whether the zone is signed, whether <code>DS</code> and <code>DNSKEY</code> publication agree, and whether the queries were conclusive. <span class="tag-now">in 0.3.0</span></td><td>none</td><td>3</td></tr>
+<tr><th scope="row"><code>dkim.key</code></th><td>dkim-record</td>
+<td>The public key in a DKIM selector record: RSA key size or Ed25519. Message signatures are not validated. <span class="tag-now">in 0.3.0</span></td><td>1, 3</td><td>5</td></tr>
+<tr><th scope="row"><code>dkim.record</code></th><td>dkim-record</td>
+<td>Record properties: whether SHA-1 is permitted, a revoked or testing key, a missing record, and an invalid or duplicated record. A domain with no known selector is listed as unchecked until you pass <code>--dkim-selector</code>. <span class="tag-now">in 0.3.0</span></td><td>none</td><td>6</td></tr>
+<tr><th scope="row"><code>tlsconf.groups</code></th><td>nginx-config, apache-config, haproxy-config, openssl-cnf, postfix-config, dovecot-config, openvpn-config</td>
+<td>The key exchange groups a server configuration allows or leaves at the library default (for Postfix and Dovecot, the mail server; for OpenVPN, <code>tls-groups</code>). The weakest effective serving context sets the grade. Syntax the parser does not model is reported as <code>error</code> by design, not guessed. <span class="tag-now">in 0.3.0</span></td><td>1, 2, 5</td><td>8</td></tr>
+<tr><th scope="row"><code>tlsconf.protocols</code></th><td>nginx-config, apache-config, haproxy-config, openssl-cnf, postfix-config, dovecot-config, openvpn-config</td>
+<td>The TLS protocol versions a server configuration enables, per serving context. TLS 1.2 on a Postfix server list that serves opportunistic TLS is informational (<code>tlsconf.protocols.tls12_opportunistic</code>); elsewhere it is a warning. <span class="tag-now">in 0.3.0</span></td><td>2, 5</td><td>4</td></tr>
+<tr><th scope="row"><code>tlsconf.dhparam</code></th><td>nginx-config, apache-config, haproxy-config, openssl-cnf, postfix-config, dovecot-config, openvpn-config</td>
+<td>The size of the finite-field Diffie-Hellman parameters a server configuration points to. <span class="tag-now">in 0.3.0</span></td><td>2</td><td>2</td></tr>
+<tr><th scope="row"><code>openvpn.tlscrypt</code></th><td>openvpn-config</td>
+<td>Whether an OpenVPN configuration protects the control channel with <code>tls-crypt</code> or <code>tls-crypt-v2</code>. <span class="tag-now">in 0.3.0</span></td><td>2, 6</td><td>2</td></tr>
+<tr><th scope="row"><code>sshconfig.config</code></th><td>ssh-client-config</td>
+<td>How the key exchange and host key algorithm lists an OpenSSH client proposes were derived from the system-wide <code>ssh_config</code>, which the <code>ssh.kex</code> and <code>ssh.hostkeys</code> checks then grade. Per-user files are not read. <span class="tag-now">in 0.3.0</span></td><td>1, 2, 6</td><td>5</td></tr>
 </tbody>
 </table>
 </div>
@@ -95,13 +124,16 @@ because CNSA 2.0 specifies ML-KEM-1024.</li>
 <li>P-384 accepted alone: <code>info</code> in both profiles. P-521 accepted alone: <code>info</code> in <em>pragmatic</em>,
 <code>warn</code> in <em>cnsa</em>.</li>
 <li>TLS 1.2 accepted is a warning in both profiles for TLS and IMAP, and informational in both profiles for SMTP.</li>
-<li>STARTTLS offered: <code>pass</code> in both profiles. STARTTLS not offered (plaintext only): <code>fail</code> in both.
+<li>STARTTLS offered (or POP3 STLS, LDAP StartTLS, PostgreSQL or MySQL TLS): <code>pass</code> in both profiles. Not offered (plaintext only): <code>fail</code> in both.
 Inconclusive: <code>error</code>.</li>
+<li>Server configuration audits (<code>tlsconf.*</code>) grade the weakest effective serving context. A parse that is incomplete, or that meets syntax the audit does not model, withholds the grade and ends in <code>error</code>.</li>
+<li>TLS 1.2 on the opportunistic Postfix SMTP server list is <code>info</code> in both profiles; on a mandatory-TLS list or a client list it is a warning like every other tool.</li>
+<li>A QUIC group is read from an unauthenticated Initial exchange, so it is observed but not verified.</li>
 <li>Certificate keys: RSA-3072 and P-384 are interim classical options; P-256, Ed25519 and RSA-2048 receive weaker
 outcomes, more strictly in <em>cnsa</em>.</li>
 </ul>
 
-<h2>Known gaps in 0.2.0</h2>
+<h2>Known gaps in 0.3.0</h2>
 <p>These protocols are listed in the catalog with no check, so a run does not grade them. <code>discover</code> and
 <code>check</code> list a listener on one of these ports as unchecked and put the protocol in the coverage manifest;
 <code>scan</code> reports carry no manifest. The release in which a gap is planned to close is shown where one has been
@@ -111,21 +143,15 @@ decided; plans can change.</p>
 <caption id="cap6">Protocols with no check yet</caption>
 <thead><tr><th scope="col">Protocol</th><th scope="col">Port</th><th scope="col">Plan</th></tr></thead>
 <tbody>
-<tr><td>LDAPS</td><td>636/tcp</td><td><span class="tag-plan"><a href="roadmap.html#v0.3.0">planned for 0.3.0</a></span>: graded by the <code>tls</code> tool as a TLS service on a dedicated port</td></tr>
-<tr><td>DNS over TLS</td><td>853/tcp</td><td><span class="tag-plan"><a href="roadmap.html#v0.3.0">planned for 0.3.0</a></span>: same</td></tr>
-<tr><td>MQTT over TLS</td><td>8883/tcp</td><td><span class="tag-plan"><a href="roadmap.html#v0.3.0">planned for 0.3.0</a></span>: same</td></tr>
-<tr><td>POP3 with STLS</td><td>110/tcp</td><td><span class="tag-plan"><a href="roadmap.html#v0.3.0">planned for 0.3.0</a></span></td></tr>
-<tr><td>PostgreSQL TLS</td><td>5432/tcp</td><td><span class="tag-plan"><a href="roadmap.html#v0.3.0">planned for 0.3.0</a></span></td></tr>
-<tr><td>MySQL TLS</td><td>3306/tcp</td><td><span class="tag-plan"><a href="roadmap.html#v0.3.0">planned for 0.3.0</a></span>: identified passively; graded only on request</td></tr>
-<tr><td>QUIC and HTTP/3</td><td>443/udp</td><td><span class="tag-plan"><a href="roadmap.html#v0.3.0">planned for 0.3.0</a></span></td></tr>
+<tr><td>OpenVPN</td><td>1194/tcp and udp</td><td>No live probe. The <code>openvpn-config</code> audit grades the configuration instead.</td></tr>
 <tr><td>IPsec IKE</td><td>500, 4500/udp</td><td><a href="roadmap.html#studied">Studied, not planned</a>: feasibility study only; no check is planned yet</td></tr>
-<tr><td>OpenVPN</td><td>1194/tcp and udp</td><td><span class="tag-plan"><a href="roadmap.html#v0.3.0">planned for 0.3.0</a></span>: configuration audit</td></tr>
-<tr><td>HAProxy configuration</td><td>file</td><td><span class="tag-plan"><a href="roadmap.html#v0.3.0">planned for 0.3.0</a></span>: configuration audit</td></tr>
-<tr><td>DNSSEC</td><td>DNS</td><td><span class="tag-plan"><a href="roadmap.html#v0.3.0">planned for 0.3.0</a></span></td></tr>
-<tr><td>DKIM</td><td>DNS</td><td><span class="tag-plan"><a href="roadmap.html#v0.3.0">planned for 0.3.0</a></span></td></tr>
 </tbody>
 </table>
 </div>
+<p>In 0.3.0 the former gaps closed: LDAPS, DNS over TLS and MQTT over TLS are graded by the <code>tls</code> tool as TLS
+services on dedicated ports (636, 853 and 8883/tcp); POP3 with STLS, LDAP StartTLS, PostgreSQL and MySQL have their own
+tools; QUIC and HTTP/3 on 443/udp is probed by <code>quic</code>; and DNSSEC and DKIM have checks. See the
+<a href="roadmap.html#v0.3.0">Roadmap</a>.</p>
 </main>
 </div>
 <footer>

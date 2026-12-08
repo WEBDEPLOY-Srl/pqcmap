@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pqcmap: Post-Quantum Crypto Scanner &amp; Inventory</title>
-<meta name="description" content="Open-source Go CLI for post-quantum TLS, SSH, SMTP and IMAP STARTTLS checks and service inventory; grades against NSA PP-26-4956 with a CNSA 2.0 profile.">
+<meta name="description" content="Open-source Go CLI for post-quantum TLS, SSH, mail, LDAP, database, QUIC, DNSSEC and DKIM checks, server configuration audits and service inventory; grades against NSA PP-26-4956 with a CNSA 2.0 profile.">
 <meta name="color-scheme" content="light">
 <link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="pqcmap: Post-Quantum Crypto Scanner &amp; Inventory">
-<meta property="og:description" content="Open-source Go CLI for post-quantum TLS, SSH, SMTP and IMAP STARTTLS checks and service inventory; grades against NSA PP-26-4956 with a CNSA 2.0 profile.">
+<meta property="og:description" content="Open-source Go CLI for post-quantum TLS, SSH, mail, LDAP, database, QUIC, DNSSEC and DKIM checks, server configuration audits and service inventory; grades against NSA PP-26-4956 with a CNSA 2.0 profile.">
 <link rel="canonical" href="https://pqcmap.org/">
 <meta property="og:url" content="https://pqcmap.org/">
 <meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
@@ -21,7 +21,7 @@
 <meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="pqcmap: Post-Quantum Crypto Scanner &amp; Inventory">
-<meta name="twitter:description" content="Open-source Go CLI for post-quantum TLS, SSH, SMTP and IMAP STARTTLS checks and service inventory; grades against NSA PP-26-4956 with a CNSA 2.0 profile.">
+<meta name="twitter:description" content="Open-source Go CLI for post-quantum TLS, SSH, mail, LDAP, database, QUIC, DNSSEC and DKIM checks, server configuration audits and service inventory; grades against NSA PP-26-4956 with a CNSA 2.0 profile.">
 <meta name="twitter:image" content="https://pqcmap.org/assets/logo/og-image.png">
 <link rel="stylesheet" href="assets/style.css">
 <script src="/assets/analytics.js" defer></script>
@@ -38,9 +38,9 @@
   {
    "@type": "SoftwareSourceCode",
    "name": "pqcmap",
-   "softwareVersion": "0.2.0",
+   "softwareVersion": "0.3.0",
    "url": "https://pqcmap.org/",
-   "description": "Open-source Go CLI for post-quantum TLS, SSH, SMTP and IMAP STARTTLS checks and service inventory; grades against NSA PP-26-4956 with a CNSA 2.0 profile.",
+   "description": "Open-source Go CLI for post-quantum TLS, SSH, mail, LDAP, database, QUIC, DNSSEC and DKIM checks, server configuration audits and service inventory; grades against NSA PP-26-4956 with a CNSA 2.0 profile.",
    "codeRepository": "https://github.com/WEBDEPLOY-Srl/pqcmap",
    "programmingLanguage": "Go",
    "license": "https://www.apache.org/licenses/LICENSE-2.0",
@@ -75,7 +75,7 @@
 <li><a href="security.html">Security</a></li>
 <li><a href="privacy.html">Privacy</a></li>
 </ul>
-<p class="status"><strong>Latest release:</strong> <a href="download.html">0.2.0</a> (2026-12-07).</p>
+<p class="status"><strong>Latest release:</strong> <a href="download.html">0.3.0</a> (2026-12-08).</p>
 </nav>
 <main id="main">
 <h1>Post-Quantum Cryptography Scanner &amp; Inventory</h1>
@@ -84,7 +84,7 @@ grades a system's cryptography against the post-quantum recommendations in the N
 <strong>PP-26-4956</strong>. It has two grading profiles: <em>pragmatic</em>, which targets widely deployable
 post-quantum hybrids, and <em>cnsa</em>, which grades against CNSA 2.0 and the CNSA 1.0 interim path.</p>
 
-<div class="note" role="note"><strong>Release 0.2.0.</strong> pqcmap 0.2.0 was released on 2026-12-07; see <a href="download.html">Download</a>. Each item below is marked <span class="tag-now">in 0.2.0</span> or with the release in which it is planned; see the <a href="roadmap.html">Roadmap</a>. Plans can change.</div>
+<div class="note" role="note"><strong>Release 0.3.0.</strong> pqcmap 0.3.0 was released on 2026-12-08; see <a href="download.html">Download</a>. Each item below is marked with the release that delivered it; see the <a href="roadmap.html">Roadmap</a> for what is still being studied. Plans can change.</div>
 
 <h2>What pqcmap does</h2>
 <ul>
@@ -100,7 +100,15 @@ stored JSON report with <code>pqcmap render</code>. <span class="tag-now">in 0.2
 <li>Discovers what a host listens on (<code>discover</code>), including sockets bound to localhost only, and identifies the
 protocol by a polite banner or handshake exchange, never by port number alone. <code>check</code> then grades what it found. <span class="tag-now">in 0.2.0</span></li>
 <li>Audits the configuration behind each service: sshd, Caddy, WireGuard, GnuPG and certificate files and JWKS files. <span class="tag-now">in 0.2.0</span>
-nginx, Apache httpd, HAProxy, Postfix, Dovecot, OpenSSL and OpenVPN follow. <span class="tag-plan"><a href="roadmap.html#v0.3.0">planned for 0.3.0</a></span></li>
+Also nginx, Apache httpd, HAProxy, Postfix, Dovecot, the OpenSSL system defaults, OpenVPN and the SSH client configuration:
+TLS groups, protocol floors, finite-field DH sizes and OpenVPN <code>tls-crypt</code>, graded on the weakest effective serving context. Syntax the audit does not model is reported as <code>error</code>, not guessed. <span class="tag-now">in 0.3.0</span></li>
+<li>Checks more TLS-upgrade protocols: POP3 with <code>STLS</code>, LDAP StartTLS, PostgreSQL and MySQL (<code>pop3://</code>,
+<code>ldap://</code>, <code>pgsql://</code> and <code>mysql://</code> targets), and grades LDAPS, DNS over TLS and MQTT over
+TLS as TLS services on their dedicated ports. <span class="tag-now">in 0.3.0</span></li>
+<li>Probes QUIC and HTTP/3 (<code>quic://</code>) with a QUIC v1 Initial over UDP and grades the key exchange group the server
+selects. The group is observed, not verified. <span class="tag-now">in 0.3.0</span></li>
+<li>Reads DNSSEC keys, <code>DS</code> digests and zone state (<code>dnssec://</code>) and DKIM selector records
+(<code>dkim://</code>) through a resolver you choose, without validating signatures. <span class="tag-now">in 0.3.0</span></li>
 <li>Reports what it could not check. <code>discover</code> and <code>check</code> reports carry an <em>unchecked</em> list and a
 <em>coverage manifest</em>: which sources were examined, which were skipped and why, and which protocols have no check yet.
 <code>scan</code> reports have no such manifest. <span class="tag-now">in 0.2.0</span></li>
@@ -113,8 +121,8 @@ nginx, Apache httpd, HAProxy, Postfix, Dovecot, OpenSSL and OpenVPN follow. <spa
 <code>check</code> contact only listeners found on this host. With <code>--from-nmap</code> they contact the ports in the
 nmap file you supply; the scan itself is a scanner you ran yourself.</li>
 <li>It <strong>never sends HTTP</strong>. A TLS probe completes handshakes and sends no application data and no ALPN.</li>
-<li>It <strong>never authenticates to a mail server and never sends mail</strong>. STARTTLS probes stop after the upgrade
-exchange.</li>
+<li>It <strong>never authenticates to a mail, LDAP or database server, never sends mail and never sends a query</strong>. TLS-upgrade
+probes stop after the upgrade exchange.</li>
 <li>It <strong>never attempts SSH authentication</strong>. It reads the server banner and the key exchange
 initialisation message, and performs no key exchange.</li>
 <li>It <strong>never changes anything on the host</strong>. The only file it writes is the report you ask for with <code>--out</code>.</li>
@@ -144,7 +152,7 @@ The line below the title shows what was observed. Only some warn and fail lines 
 <code>[cnsa: ...]</code> note, which shows how the cnsa profile grades the same finding.</p>
 
 <h2>Quick start</h2>
-<p>Works in version 0.2.0. Building and installing it is described on the <a href="download.html">Download</a> page.</p>
+<p>Works in version 0.3.0. Building and installing it is described on the <a href="download.html">Download</a> page.</p>
 <pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="c"># grade a TLS and an SSH endpoint with the default (pragmatic) profile</span>
 <span class="p">$</span> pqcmap scan tls://example.net:443 ssh://example.net:22
 
@@ -153,9 +161,15 @@ The line below the title shows what was observed. Only some warn and fail lines 
 
 <span class="c"># what does a reason mean, and how do I fix it?</span>
 <span class="p">$</span> pqcmap explain tls.groups.classical_accepted_alone</code></pre>
-<p>These work in version 0.2.0:</p>
+<p>These work in version 0.3.0:</p>
 <pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="c"># check whether mail servers offer STARTTLS, then grade their TLS</span>
 <span class="p">$</span> pqcmap scan smtp://mail.example.net:25 imap://mail.example.net:143
+
+<span class="c"># grade QUIC and HTTP/3, and a DNSSEC zone, through a resolver you name</span>
+<span class="p">$</span> pqcmap scan --resolver 192.0.2.53 quic://example.net dnssec://example.net
+
+<span class="c"># audit the nginx configuration of this host, without any network connection</span>
+<span class="p">$</span> sudo pqcmap audit nginx-config
 
 <span class="c"># grade targets listed in a file and write a Markdown report</span>
 <span class="p">$</span> pqcmap scan --targets targets.txt --format markdown --out report.md
@@ -175,6 +189,11 @@ The line below the title shows what was observed. Only some warn and fail lines 
 <div class="news" id="news">
 <h2>News</h2>
 <dl>
+<dt>2026-12-08</dt>
+<dd><strong>pqcmap 0.3.0 released.</strong> It adds POP3, LDAP, PostgreSQL and MySQL TLS checks, QUIC and HTTP/3,
+DNSSEC and DKIM checks, configuration audits for nginx, Apache httpd, HAProxy, Postfix, Dovecot, OpenSSL, OpenVPN and
+the SSH client, and fuzzing of every parser. Source, checksums and install instructions are on the
+<a href="download.html">Download</a> page, and the <a href="roadmap.html">Roadmap</a> lists what is next.</dd>
 <dt>2026-12-07</dt>
 <dd><strong>pqcmap 0.2.0 released.</strong> The first public release adds Linux host discovery and checking
 (<code>discover</code>, <code>check</code>, nmap XML input), local audits for OpenSSH, Caddy, WireGuard, GnuPG keyrings,

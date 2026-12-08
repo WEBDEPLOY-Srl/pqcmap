@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pqcmap CLI Documentation | Post-Quantum Crypto</title>
-<meta name="description" content="Command reference for pqcmap: scan named TLS and SSH endpoints, check SMTP and IMAP STARTTLS, use CNSA profiles, and render reports.">
+<meta name="description" content="Command reference for pqcmap 0.3.0: scan TLS, SSH, mail, LDAP, database, QUIC and DNS targets, audit server configurations, use CNSA profiles, and render reports.">
 <meta name="color-scheme" content="light">
 <link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="pqcmap CLI Documentation | Post-Quantum Crypto">
-<meta property="og:description" content="Command reference for pqcmap: scan named TLS and SSH endpoints, check SMTP and IMAP STARTTLS, use CNSA profiles, and render reports.">
+<meta property="og:description" content="Command reference for pqcmap 0.3.0: scan TLS, SSH, mail, LDAP, database, QUIC and DNS targets, audit server configurations, use CNSA profiles, and render reports.">
 <link rel="canonical" href="https://pqcmap.org/docs.html">
 <meta property="og:url" content="https://pqcmap.org/docs.html">
 <meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
@@ -21,7 +21,7 @@
 <meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="pqcmap CLI Documentation | Post-Quantum Crypto">
-<meta name="twitter:description" content="Command reference for pqcmap: scan named TLS and SSH endpoints, check SMTP and IMAP STARTTLS, use CNSA profiles, and render reports.">
+<meta name="twitter:description" content="Command reference for pqcmap 0.3.0: scan TLS, SSH, mail, LDAP, database, QUIC and DNS targets, audit server configurations, use CNSA profiles, and render reports.">
 <meta name="twitter:image" content="https://pqcmap.org/assets/logo/og-image.png">
 <link rel="stylesheet" href="assets/style.css">
 <script src="/assets/analytics.js" defer></script>
@@ -49,15 +49,16 @@
 <li><a href="security.html">Security</a></li>
 <li><a href="privacy.html">Privacy</a></li>
 </ul>
-<p class="status"><strong>Latest release:</strong> <a href="download.html">0.2.0</a> (2026-12-07).</p>
+<p class="status"><strong>Latest release:</strong> <a href="download.html">0.3.0</a> (2026-12-08).</p>
 </nav>
 <main id="main">
 <h1>Documentation</h1>
-<p>Usage reference for the command line, in the style of a manual page. It describes version 0.2.0.</p>
+<p>Usage reference for the command line, in the style of a manual page. It describes version 0.3.0.</p>
+<div class="note" role="note">Longer guides are in the repository: <a href="https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/audits.md">local audits</a>, <a href="https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/quic.md">QUIC and HTTP/3</a>, <a href="https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/dns.md">DNS scanning</a>, <a href="https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/platforms.md">platform support</a>, <a href="https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/coverage.md">coverage</a>, <a href="https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/fuzzing.md">fuzzing</a> and the <a href="https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/checks/README.md">check guides</a>.</div>
 
 <div class="man-section">
 <h2>Name</h2>
-<p><strong>pqcmap</strong> - inventory and grade TLS, SSH and mail STARTTLS cryptography against NSA advisory PP-26-4956</p>
+<p><strong>pqcmap</strong> - inventory and grade TLS, SSH, mail, directory, database, QUIC and DNS cryptography, and the configuration behind it, against NSA advisory PP-26-4956</p>
 
 <h2>Synopsis</h2>
 <pre tabindex="0" role="region" aria-label="Terminal example"><code>pqcmap &lt;command&gt; [flags]
@@ -81,12 +82,27 @@ TLS 1.2 handshake. It sends no application data and no ALPN. For each SSH target
 <code>SSH_MSG_KEXINIT</code> message; it performs no key exchange and no authentication. Connections to one host are
 spaced by a minimum interval (default 250 ms).</p>
 <p>A target has the form <code>tls://HOST[:PORT]</code> (default port 443), <code>ssh://HOST[:PORT]</code> (22),
-<code>smtp://HOST[:PORT]</code> (25) or <code>imap://HOST[:PORT]</code> (143), with no user, path or query. Port 2019, the
-Caddy admin API, is refused.</p>
+<code>smtp://HOST[:PORT]</code> (25), <code>imap://HOST[:PORT]</code> (143), <code>pop3://HOST[:PORT]</code> (110),
+<code>ldap://HOST[:PORT]</code> (389), <code>pgsql://HOST[:PORT]</code> (5432), <code>mysql://HOST[:PORT]</code> (3306) or
+<code>quic://HOST[:PORT]</code> (443/udp), with no user, path or query. Port 2019, the
+Caddy admin API, is refused. LDAPS (636), DNS over TLS (853) and MQTT over TLS (8883) are TLS services on dedicated ports:
+grade them with a <code>tls://</code> target.</p>
 <p>For an SMTP or IMAP target, <code>scan</code> opens ten sessions, one per TLS handshake. Each session reads the greeting,
 asks for the server's capabilities (<code>EHLO</code> or <code>CAPABILITY</code>), and, when <code>STARTTLS</code> is offered,
 requests it and hands the connection to the TLS probe. It never authenticates and never sends a message. It ends a
 session that does not upgrade with <code>QUIT</code> or <code>LOGOUT</code>.</p>
+<p>POP3 (<code>STLS</code>), LDAP (StartTLS), PostgreSQL (<code>SSLRequest</code>) and MySQL (<code>SSLRequest</code> after
+the server greeting) targets follow the same pattern: a bounded exchange that stops at the TLS upgrade, with no
+authentication and no query, then the TLS probe on the upgraded connection. A <code>quic://</code> target sends QUIC v1
+Initial packets over UDP, observes the key exchange group the server selects and whether it accepts, validates the
+address with a Retry, or negotiates a version; it derives no handshake keys, opens no stream and sends no HTTP. The
+group is observed, not verified, and the certificate is not examined over QUIC.</p>
+<p>A <code>dnssec://ZONE</code> target reads a zone's <code>DNSKEY</code> and <code>DS</code> records, and
+<code>dkim://SELECTOR._domainkey.DOMAIN</code> reads one DKIM selector record. Both query the system resolver, or the one
+named by <code>--resolver IP[:PORT]</code> (a numeric address), over UDP with a TCP retry. They report what the resolver returns and validate
+no signature, so a forged response changes the observation. <code>check</code> takes <code>--dkim-selector</code> to
+name selectors for the domains it discovers; without one, DKIM is listed as unchecked. See the
+<a href="https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/dns.md">DNS guide</a>.</p>
 <p><code>scan --targets FILE</code> (<code>-</code> for standard input) reads one target per line. Blank lines and lines
 starting with <code>#</code> are ignored. Before the target URL a line may hold <code>host=LABEL</code> and
 <code>sni=NAME</code>. The file may have at most 1000 lines of at most 1024 bytes and be at most 1 MiB; port 2019 is an
@@ -98,8 +114,8 @@ configuration files and package versions. It does not grade. <code>check</code> 
 every endpoint it found with the matching check, in one report. Both contact only listeners of this host that are bound
 to the any-address, a loopback address or an address assigned to one of its interfaces. Listeners in other network
 namespaces are inventoried and never contacted from the host namespace. Port 2019 is never contacted. Some ports
-(5432, 3306, 6379, 11211, 27017, 9090, 9100, 3100, 12345) are inventoried without a connection unless
-<code>--sniff-all</code> is given.</p>
+(3306, 6379, 11211, 27017, 9090, 9100, 3100, 12345) are inventoried without a connection unless
+<code>--sniff-all</code> is given; PostgreSQL port 5432 is identified with its <code>SSLRequest</code> exchange only.</p>
 <p>With <code>check --from-nmap -</code>, <code>check</code> instead reads nmap XML from standard input, which you produced with
 nmap against hosts you own or are authorised to test. It identifies each open TCP port in that file with its own polite
 exchange and grades what it finds. It performs no local discovery in that mode and never scans ports itself.</p>
@@ -109,24 +125,34 @@ they also read root-only sources and map sockets to processes.</p>
 
 <h2 id="audit">Audit</h2>
 <p><code>pqcmap audit TOOL [PATH]</code> grades one local configuration, keyring or key file. It reads files only and
-opens no network connection. <code>check</code> runs these audits only on the entry files that discovery finds: the sshd configuration, Caddyfile
-and Caddy JSON files, WireGuard configurations and certificate files. <code>gnupg-keyring</code> and
+opens no network connection. <code>check</code> runs these audits only on the entry files that discovery finds: the sshd and ssh client configurations, Caddyfile
+and Caddy JSON files, WireGuard configurations, the nginx, Apache, HAProxy, OpenSSL, Postfix, Dovecot and OpenVPN configurations, and certificate files. <code>gnupg-keyring</code> and
 <code>jwks-file</code> run only through <code>pqcmap audit</code>. <code>audit</code> is Linux-only: on another platform the report carries <code>unsupported_platform</code> and the
 command exits 3.</p>
 <pre tabindex="0" role="region" aria-label="Terminal example"><code>pqcmap audit TOOL [PATH] [--format text|json] [--out FILE] [--profile pragmatic|cnsa]
                    [--fail-on fail|warn] [--allow-root DIR]... [--sshd-T]</code></pre>
-<p>Six audits exist:</p>
+<p>Fourteen audits exist:</p>
 <dl class="man">
 <dt>sshd-config</dt><dd>The key exchange and host key algorithms the OpenSSH server offers, derived from its configuration.</dd>
+<dt>ssh-client-config</dt><dd>The key exchange and host key algorithms the OpenSSH client proposes, derived from the system-wide <code>ssh_config</code>. Per-user files are not read.</dd>
 <dt>wireguard-config</dt><dd>Whether every WireGuard peer has a preshared key.</dd>
 <dt>caddyfile</dt><dd>Caddy's TLS curves, minimum version and certificate key type, from a Caddyfile or Caddy JSON.</dd>
 <dt>gnupg-keyring</dt><dd>The algorithms of the keys in the effective user's own GnuPG keyring. It takes no <code>PATH</code>.</dd>
 <dt>x509-file</dt><dd>The key of a certificate file, or of a private key file when no certificate exists (as root only).</dd>
 <dt>jwks-file</dt><dd>The keys of a JSON Web Key Set. It needs a <code>PATH</code>.</dd>
+<dt>nginx-config</dt><dd>NGINX key exchange groups, minimum protocol, certificate references and DH parameters, per serving context.</dd>
+<dt>apache-config</dt><dd>The same for Apache <code>mod_ssl</code>.</dd>
+<dt>haproxy-config</dt><dd>The same for HAProxy <code>bind</code> lines.</dd>
+<dt>openssl-cnf</dt><dd>The OpenSSL <code>system_default</code> groups and protocol floor, including the crypto-policies back-end.</dd>
+<dt>postfix-config</dt><dd>Postfix <code>main.cf</code> and <code>master.cf</code> TLS settings for the SMTP server and client.</dd>
+<dt>dovecot-config</dt><dd>Dovecot protocol floor, curve list and DH parameters.</dd>
+<dt>openvpn-config</dt><dd>OpenVPN groups, protocol floor, DH parameters and <code>tls-crypt</code> control channel protection.</dd>
 </dl>
 <p>Audits that accept an optional <code>PATH</code> use the tool's default files when it is omitted; <code>jwks-file</code>
 requires <code>PATH</code>. A relative <code>PATH</code> is resolved against the
-working directory, and a <code>..</code> component is a usage error. Files are opened only under the tool's approved
+working directory, and a <code>..</code> component is a usage error. The server configuration audits grade the weakest effective serving context, read includes within one bounded work
+budget, and stop with <code>error</code> on syntax they do not model rather than guess; they run no external program.
+Files are opened only under the tool's approved
 directories; <code>--allow-root DIR</code> adds one more (repeatable), and a directory that is group- or other-writable
 is refused with exit status 2. A file larger than 1 MiB is not read. As an ordinary user an audit reads what the kernel
 allows and lists the rest as unchecked with <code>root_required</code>; as root it also reads root-only files.
@@ -170,6 +196,7 @@ software, and how to verify. Given a reason code it shows only that reason.</dd>
 <tr><td><code>--min-interval DURATION</code></td><td><code>250ms</code></td><td>Minimum delay between connections to one host.</td></tr>
 <tr><td><code>--concurrency N</code></td><td><code>4</code></td><td>Maximum concurrent targets.</td></tr>
 <tr><td><code>--max-targets N</code></td><td><code>256</code></td><td>Maximum number of targets in one run.</td></tr>
+<tr><td><code>--resolver IP[:PORT]</code></td><td>first nameserver in <code>/etc/resolv.conf</code></td><td>Numeric DNS resolver for <code>dnssec://</code> and <code>dkim://</code> targets. Required on a platform without <code>/etc/resolv.conf</code>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -184,6 +211,7 @@ software, and how to verify. Given a reason code it shows only that reason.</dd>
 <tr><td><code>--sniff-all</code></td><td>off</td><td>Also identify ports on the default skip list. Never port 2019.</td></tr>
 <tr><td><code>--sniff-timeout DURATION</code></td><td><code>2s</code></td><td>How long to wait for a banner or a TLS handshake during identification.</td></tr>
 <tr><td><code>--allow-root DIR</code></td><td>none</td><td>Additional approved directory for configuration files, repeatable.</td></tr>
+<tr><td><code>--dkim-selector NAME</code></td><td>none</td><td><code>check</code> only. DKIM selector to check for the discovered domains, repeatable.</td></tr>
 <tr><td><code>--from-nmap FILE</code></td><td>none</td><td><code>check</code> only. Read open ports from nmap XML (<code>-</code> for standard input) instead of discovering locally. In this build only <code>-</code> is wired.</td></tr>
 </tbody>
 </table>
@@ -191,7 +219,7 @@ software, and how to verify. Given a reason code it shows only that reason.</dd>
 <p><code>discover</code> and <code>check</code> take <code>--format</code> (<code>text</code> or <code>json</code>), <code>--out</code> and <code>--min-interval</code> like <code>scan</code>
 (minimum interval at least 250 ms locally and 1 s for nmap input). <code>check</code> also takes <code>--profile</code>,
 <code>--fail-on</code>, <code>--timeout</code>, <code>--concurrency</code> and <code>--max-targets</code>.
-<code>catalog</code> and <code>version</code> take <code>--json</code>.</p>
+<code>check</code> also takes <code>--resolver</code>. <code>catalog</code> and <code>version</code> take <code>--json</code>.</p>
 
 <h2>Exit status</h2>
 <div class="tablewrap" tabindex="0" role="region" aria-labelledby="cap4">
@@ -218,6 +246,11 @@ software, and how to verify. Given a reason code it shows only that reason.</dd>
 <pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> sudo pqcmap check --format json --out check.json</code></pre>
 <p>Check whether a mail server offers STARTTLS, and grade its TLS:</p>
 <pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> pqcmap scan smtp://mail.example.net:25 imap://mail.example.net:143</code></pre>
+<p>Grade a QUIC and HTTP/3 server, a PostgreSQL server, and a DNSSEC zone and a DKIM selector through a chosen resolver:</p>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> pqcmap scan quic://example.net pgsql://db.example.net:5432
+<span class="p">$</span> pqcmap scan --resolver 192.0.2.53 dnssec://example.net dkim://mail2026._domainkey.example.net</code></pre>
+<p>Audit the nginx configuration of this host:</p>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> sudo pqcmap audit nginx-config</code></pre>
 <p>Write a CycloneDX CBOM, or re-render a stored JSON report as one:</p>
 <pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> pqcmap scan --format cbom --out cbom.json tls://example.net
 <span class="p">$</span> pqcmap render --format cbom report.json</code></pre>
@@ -243,6 +276,10 @@ ssh (SSH)
   ssh.kex                SSH key exchange algorithms
   ssh.hostkeys           SSH host key algorithms
   ssh.version            SSH server version banner
+quic (QUIC Initial)
+  tls.groups             TLS key exchange groups
+  quic.transport         QUIC transport support
+  ...
 </code></pre>
 </div>
 </main>

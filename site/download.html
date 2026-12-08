@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Download pqcmap 0.2.0 | Post-Quantum Crypto Scanner</title>
-<meta name="description" content="Download pqcmap 0.2.0, released 2026-12-07: source archive, catalog, report schema and SHA256SUMS, with build and go install steps.">
+<title>Download pqcmap 0.3.0 | Post-Quantum Crypto Scanner</title>
+<meta name="description" content="Download pqcmap 0.3.0, released 2026-12-08: source archive, catalog, report schema and SHA256SUMS, with build and go install steps.">
 <meta name="color-scheme" content="light">
 <link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/logo/favicon-16.png">
 <link rel="apple-touch-icon" href="assets/logo/apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Download pqcmap 0.2.0 | Post-Quantum Crypto Scanner">
-<meta property="og:description" content="Download pqcmap 0.2.0, released 2026-12-07: source archive, catalog, report schema and SHA256SUMS, with build and go install steps.">
+<meta property="og:title" content="Download pqcmap 0.3.0 | Post-Quantum Crypto Scanner">
+<meta property="og:description" content="Download pqcmap 0.3.0, released 2026-12-08: source archive, catalog, report schema and SHA256SUMS, with build and go install steps.">
 <link rel="canonical" href="https://pqcmap.org/download.html">
 <meta property="og:url" content="https://pqcmap.org/download.html">
 <meta property="og:image" content="https://pqcmap.org/assets/logo/og-image.png">
@@ -20,8 +20,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="pqcmap logo: an engraving of a tardigrade, next to the word pqcmap.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Download pqcmap 0.2.0 | Post-Quantum Crypto Scanner">
-<meta name="twitter:description" content="Download pqcmap 0.2.0, released 2026-12-07: source archive, catalog, report schema and SHA256SUMS, with build and go install steps.">
+<meta name="twitter:title" content="Download pqcmap 0.3.0 | Post-Quantum Crypto Scanner">
+<meta name="twitter:description" content="Download pqcmap 0.3.0, released 2026-12-08: source archive, catalog, report schema and SHA256SUMS, with build and go install steps.">
 <meta name="twitter:image" content="https://pqcmap.org/assets/logo/og-image.png">
 <link rel="stylesheet" href="assets/style.css">
 <script src="/assets/analytics.js" defer></script>
@@ -49,17 +49,17 @@
 <li><a href="security.html">Security</a></li>
 <li><a href="privacy.html">Privacy</a></li>
 </ul>
-<p class="status"><strong>Latest release:</strong> <a href="download.html">0.2.0</a> (2026-12-07).</p>
+<p class="status"><strong>Latest release:</strong> <a href="download.html">0.3.0</a> (2026-12-08).</p>
 </nav>
 <main id="main">
 <h1>Download</h1>
-<div class="note" role="note"><strong>pqcmap 0.2.0</strong> was released on 2026-12-07. Files and release notes are on the
-<a href="https://github.com/WEBDEPLOY-Srl/pqcmap/releases/tag/v0.2.0">0.2.0 release page on GitHub</a>.</div>
+<div class="note" role="note"><strong>pqcmap 0.3.0</strong> was released on 2026-12-08. Files and release notes are on the
+<a href="https://github.com/WEBDEPLOY-Srl/pqcmap/releases/tag/v0.3.0">0.3.0 release page on GitHub</a>.</div>
 
 <h2>Release files</h2>
 <ul>
-<li><code>pqcmap-0.2.0.tar.gz</code>: the source archive.</li>
-<li><code>catalog-2026.12.1.json</code>: the catalog, version 2026.12.1.</li>
+<li><code>pqcmap-0.3.0.tar.gz</code>: the source archive.</li>
+<li><code>catalog-2027.01.json</code>: the catalog, version 2027.01.</li>
 <li><code>report-v1.schema.json</code>: the JSON schema of report version 1.</li>
 <li><code>SHA256SUMS</code>: SHA-256 checksums of the release files.</li>
 </ul>
@@ -72,23 +72,23 @@
 <ul>
 <li>Go 1.27.0 or later, to build from source. pqcmap uses only the Go standard library, so there are no other
 build dependencies.</li>
-<li><code>discover</code>, <code>check</code> and <code>audit</code> are Linux-only, and so are the configuration audits
-<a href="roadmap.html#v0.3.0">planned for 0.3.0</a>. On other platforms they report <code>unsupported_platform</code> and exit with status 3.
+<li><code>discover</code>, <code>check</code> and <code>audit</code> are Linux-only, and so are all the configuration audits. On other platforms they report <code>unsupported_platform</code> and exit with status 3.
 <code>scan</code> with explicit targets works wherever Go does, and the binary builds on Windows. It opens connections
-only to the targets you name.</li>
+only to the targets you name. The full matrix by operating system is in the
+<a href="https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.3.0/docs/platforms.md">platform support guide</a>.</li>
 </ul>
 
 <h2>Build from source</h2>
 <p>Unpack the source archive and build a static binary:</p>
-<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> tar xf pqcmap-0.2.0.tar.gz &amp;&amp; cd pqcmap-0.2.0
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> tar xf pqcmap-0.3.0.tar.gz &amp;&amp; cd pqcmap-0.3.0
 <span class="p">$</span> GOTOOLCHAIN=local CGO_ENABLED=0 go build -trimpath -o pqcmap ./cmd/pqcmap
 <span class="p">$</span> ./pqcmap version</code></pre>
 
 <h2>Install with Go</h2>
-<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> go install github.com/WEBDEPLOY-Srl/pqcmap/cmd/pqcmap@v0.2.0</code></pre>
+<pre tabindex="0" role="region" aria-label="Terminal example"><code><span class="p">$</span> go install github.com/WEBDEPLOY-Srl/pqcmap/cmd/pqcmap@v0.3.0</code></pre>
 
 <h2>Status by release</h2>
-<p>What exists today and what is planned for later releases is on the <a href="roadmap.html">Roadmap</a>.</p>
+<p>What each release delivered and what is planned for later releases is on the <a href="roadmap.html">Roadmap</a>.</p>
 </main>
 </div>
 <footer>
