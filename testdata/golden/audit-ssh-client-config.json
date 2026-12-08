@@ -1,0 +1,96 @@
+{
+  "privilege": "default",
+  "schemaVersion": "pqcmap-report/v1",
+  "scanner": {
+    "name": "pqcmap",
+    "version": "0.2.0",
+    "commit": "development",
+    "catalogVersion": "2026.12.1"
+  },
+  "profile": "pragmatic",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "audit://ssh-client-config/etc/ssh/ssh_config",
+      "tool": "ssh-client-config",
+      "address": "/etc/ssh/ssh_config",
+      "name": "/etc/ssh/ssh_config",
+      "host": null,
+      "verdict": "pass",
+      "findings": [
+        {
+          "check": "sshconfig.config",
+          "reason": "sshconfig.config.explicit_lists",
+          "outcome": "info",
+          "title": "KexAlgorithms or HostKeyAlgorithms is set in the global client configuration",
+          "observed": {
+            "directives": [
+              "KexAlgorithms",
+              "HostKeyAlgorithms"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/sshconfig.config.md#sshconfigconfigexplicit_lists"
+        },
+        {
+          "check": "ssh.kex",
+          "reason": "ssh.kex.mlkem_hybrid_offered",
+          "outcome": "pass",
+          "anchor": "valsorda",
+          "title": "ML-KEM hybrid key exchange offered",
+          "observed": {
+            "kexOffered": [
+              "mlkem768x25519-sha256",
+              "curve25519-sha256"
+            ],
+            "selectionNote": "server order; selection follows the client's list (RFC 4253 section 7.1)",
+            "serverOrder": [
+              "mlkem768x25519-sha256",
+              "curve25519-sha256"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.kex.md#sshkexmlkem_hybrid_offered"
+        },
+        {
+          "check": "ssh.kex",
+          "reason": "ssh.kex.weak_curve_kex_offered",
+          "outcome": "info",
+          "anchor": "advisory-1",
+          "title": "Curves flagged by the advisory offered",
+          "observed": {
+            "kexOffered": [
+              "mlkem768x25519-sha256",
+              "curve25519-sha256"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.kex.md#sshkexweak_curve_kex_offered"
+        },
+        {
+          "check": "ssh.hostkeys",
+          "reason": "ssh.hostkeys.mldsa_hybrid_offered",
+          "outcome": "pass",
+          "anchor": "valsorda",
+          "title": "ML-DSA hybrid host key offered",
+          "observed": {
+            "hostKeysOffered": [
+              "ssh-mldsa44-ed25519"
+            ]
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/ssh.hostkeys.md#sshhostkeysmldsa_hybrid_offered"
+        }
+      ],
+      "observations": {
+        "tls": null,
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 1,
+    "pass": 1,
+    "warn": 0,
+    "fail": 0,
+    "error": 0
+  }
+}

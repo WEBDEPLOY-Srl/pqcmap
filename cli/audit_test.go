@@ -185,6 +185,10 @@ func TestAuditGoldens(t *testing.T) {
 		{"audit-openvpn-config.json", []string{string(catalog.ToolOpenVPNConfig)}, 1000, map[string]string{
 			"/etc/openvpn/server/server.conf": "dev tun\nserver 192.0.2.0 255.255.255.0\ndh none\ntls-crypt tc.key\ntls-version-min 1.2\n",
 		}, 0},
+		{"audit-ssh-client-config.json", []string{string(catalog.ToolSSHClientConfig)}, 1000, map[string]string{
+			"/etc/ssh/ssh_config":                     "Include /etc/ssh/ssh_config.d/*.conf\nHost *\n    SendEnv LANG LC_*\n",
+			"/etc/ssh/ssh_config.d/10-hardening.conf": "KexAlgorithms mlkem768x25519-sha256,curve25519-sha256\nHostKeyAlgorithms ssh-mldsa44-ed25519\n",
+		}, 0},
 	} {
 		t.Run(tc.golden, func(t *testing.T) {
 			base := fixtureBase(t)
@@ -366,7 +370,7 @@ func TestAuditFlagsAfterPositionalsAndHelp(t *testing.T) {
 		t.Fatalf("help: %d %q %q", code, out.String(), errOut.String())
 	}
 	out.Reset()
-	if code := run([]string{string(CommandHelp), string(CommandAudit)}, &out, &errOut); code != 0 || !strings.Contains(out.String(), "tools: apache-config, caddyfile, gnupg-keyring, haproxy-config, jwks-file, nginx-config, openssl-cnf, openvpn-config, postfix-config, sshd-config, wireguard-config, x509-file") {
+	if code := run([]string{string(CommandHelp), string(CommandAudit)}, &out, &errOut); code != 0 || !strings.Contains(out.String(), "tools: apache-config, caddyfile, gnupg-keyring, haproxy-config, jwks-file, nginx-config, openssl-cnf, openvpn-config, postfix-config, ssh-client-config, sshd-config, wireguard-config, x509-file") {
 		t.Fatalf("help audit: %d %q", code, out.String())
 	}
 }

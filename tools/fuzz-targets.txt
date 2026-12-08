@@ -54,3 +54,4 @@
 ./local/tlsconf FuzzOpenSSLCnfTree
 ./local/postfixconfig FuzzPostfixConfig
 ./local/openvpnconfig FuzzOpenVPNConfig
+./local/sshclientconfig FuzzSSHClientConfig

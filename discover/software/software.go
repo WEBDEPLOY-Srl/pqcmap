@@ -34,7 +34,7 @@ func newSoftware(pkg, version string, source report.SoftwareSource) report.Softw
 }
 
 // OpenSSH package names on Debian and Arch.
-var openSSHPackages = map[string]bool{"openssh-server": true, "openssh": true}
+var openSSHPackages = map[string]bool{"openssh-server": true, "openssh-client": true, "openssh": true}
 
 // Hint returns the informational note for a package version.
 func Hint(pkg, version string) string {

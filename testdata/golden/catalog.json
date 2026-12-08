@@ -6391,6 +6391,368 @@
       ]
     },
     {
+      "id": "ssh-client-config",
+      "detection": {
+        "scheme": "audit:ssh-client-config",
+        "ports": null,
+        "banners": null,
+        "tls": false,
+        "starttls": "",
+        "configFiles": [
+          "/etc/ssh/ssh_config",
+          "/etc/ssh/ssh_config.d/*.conf"
+        ],
+        "rootOnly": null,
+        "roots": [
+          "/etc/ssh",
+          "/usr/lib/systemd/ssh_config.d",
+          "/etc/crypto-policies/back-ends",
+          "/usr/share/crypto-policies"
+        ],
+        "packages": [
+          "openssh-client",
+          "openssh-clients",
+          "openssh"
+        ],
+        "binaries": [
+          "ssh"
+        ]
+      },
+      "name": "OpenSSH client configuration",
+      "kind": "local",
+      "checks": [
+        {
+          "id": "sshconfig.config",
+          "title": "OpenSSH client configuration evidence",
+          "advisory": [
+            1,
+            2,
+            6
+          ],
+          "reasons": [
+            {
+              "code": "sshconfig.config.explicit_lists",
+              "summary": "KexAlgorithms or HostKeyAlgorithms is set in the global client configuration",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "sshconfig.config.defaults_assumed",
+              "summary": "Algorithm lists derived from the OpenSSH defaults for the detected version",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "sshconfig.config.unparsed_directive",
+              "summary": "A configuration directive could not be interpreted",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "sshconfig.config.value_unresolved",
+              "summary": "A grade-relevant value is not plain text and its grade is withheld",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "sshconfig.config.scoped_blocks_ignored",
+              "summary": "Host or Match blocks that apply to some connections only were not graded",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            }
+          ]
+        },
+        {
+          "id": "ssh.kex",
+          "title": "SSH key exchange algorithms",
+          "advisory": [
+            1,
+            2,
+            6
+          ],
+          "reasons": [
+            {
+              "code": "ssh.kex.mlkem_hybrid_offered",
+              "summary": "ML-KEM hybrid key exchange offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              },
+              "notes": {
+                "cnsa": "CNSA 2.0 specifies ML-KEM-1024; offered hybrid uses ML-KEM-768"
+              }
+            },
+            {
+              "code": "ssh.kex.mlkem1024_p384_offered",
+              "summary": "ML-KEM-1024/P-384 key exchange offered",
+              "outcomes": {
+                "cnsa": "pass",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "cnsa-2.0"
+              }
+            },
+            {
+              "code": "ssh.kex.sntrup_only_pq_offered",
+              "summary": "sntrup is the only post-quantum key exchange offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "local-policy"
+              },
+              "notes": {
+                "cnsa": "CNSA 2.0 specifies ML-KEM-1024; sntrup is not a CNSA 2.0 algorithm"
+              }
+            },
+            {
+              "code": "ssh.kex.no_pq_kex_offered",
+              "summary": "No post-quantum key exchange offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "ssh.kex.weak_curve_kex_offered",
+              "summary": "Curves flagged by the advisory offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags curves other than P-384/P-521"
+              }
+            },
+            {
+              "code": "ssh.kex.ecdh_p384_offered",
+              "summary": "ECDH P-384 offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-KEM-1024"
+              }
+            },
+            {
+              "code": "ssh.kex.ecdh_p521_offered",
+              "summary": "ECDH P-521 offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only"
+              }
+            },
+            {
+              "code": "ssh.kex.ffdh_3072_or_more_offered",
+              "summary": "Finite-field DH with 3072 or more bits offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 permits 3072-bit DH; CNSA 2.0 specifies ML-KEM-1024"
+              }
+            },
+            {
+              "code": "ssh.kex.dh_gex_offered",
+              "summary": "DH group exchange offered; modulus not observed",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "local-policy",
+                "pragmatic": "local-policy"
+              },
+              "notes": {
+                "cnsa": "Local policy: cannot confirm CNSA 1.0 3072-bit DH minimum"
+              }
+            },
+            {
+              "code": "ssh.kex.weak_kex_offered",
+              "summary": "Weak or SHA-1 key exchange offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ssh.hostkeys",
+          "title": "SSH host key algorithms",
+          "advisory": [
+            3,
+            4
+          ],
+          "reasons": [
+            {
+              "code": "ssh.hostkeys.mldsa_hybrid_offered",
+              "summary": "ML-DSA hybrid host key offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              },
+              "notes": {
+                "cnsa": "CNSA 2.0 specifies ML-DSA-87; offered hybrid uses ML-DSA-44"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.no_pq_hostkey_offered",
+              "summary": "No post-quantum host key offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              },
+              "notes": {
+                "cnsa": "CNSA 2.0 requires ML-DSA-87"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.ecdsa_p256_offered",
+              "summary": "ECDSA P-256 host key offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags P-256 host keys"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.ecdsa_p384_offered",
+              "summary": "ECDSA P-384 host key offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 specifies P-384; CNSA 2.0 specifies ML-DSA-87"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.ecdsa_p521_offered",
+              "summary": "ECDSA P-521 host key offered",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.ed25519_offered",
+              "summary": "Ed25519 host key offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 flags EdDSA host keys, including Ed25519"
+              }
+            },
+            {
+              "code": "ssh.hostkeys.rsa_offered",
+              "summary": "RSA host key offered; size unobserved",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "ssh.hostkeys.dsa_offered",
+              "summary": "DSA host key offered",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "sshd-config",
       "detection": {
         "scheme": "audit:sshd-config",

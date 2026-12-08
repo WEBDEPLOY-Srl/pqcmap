@@ -46,6 +46,7 @@ var requiredSoftwareSections = map[catalog.CheckID][]string{
 	catalog.CheckTLSVersions:      {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL), string(serverMySQL)},
 	catalog.CheckSTARTTLSOffered:  {string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL), string(serverMySQL)},
 	catalog.CheckSSHDConfig:       {string(serverOpenSSH)},
+	catalog.CheckSSHClientConfig:  {string(serverOpenSSH)},
 	catalog.CheckWireGuardPSK:     {string(serverWireGuard)},
 	catalog.CheckCaddyTLS:         {string(serverCaddy)},
 	catalog.CheckGnuPGKeys:        {string(serverGnuPG)},

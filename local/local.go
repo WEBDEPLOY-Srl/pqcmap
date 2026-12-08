@@ -479,6 +479,8 @@ func IsEntry(tool catalog.ToolID, p string) bool {
 		return p == "/etc/ssl/openssl.cnf" || p == "/etc/pki/tls/openssl.cnf" || p == catalog.ConfigRootOpenSSLBackend()
 	case catalog.ToolPostfixConfig:
 		return p == "/etc/postfix/main.cf"
+	case catalog.ToolSSHClientConfig:
+		return p == "/etc/ssh/ssh_config"
 	}
 	return true
 }

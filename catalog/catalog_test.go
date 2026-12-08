@@ -118,6 +118,9 @@ func TestEveryDeclaredReasonIsEmitted(t *testing.T) {
 	for _, f := range localCheckFindings() {
 		got[f.Reason] = true
 	}
+	for _, f := range sshClientCheckFindings() {
+		got[f.Reason] = true
+	}
 	for _, obs := range []dnsprobe.ZoneObservation{
 		{Keys: []dnsprobe.DNSKey{{Algorithm: dnsprobe.AlgorithmMLDSA44}, {Algorithm: dnsprobe.AlgorithmMTLMLDSA44}, {Algorithm: dnsprobe.AlgorithmECDSAP384SHA384}, {Algorithm: dnsprobe.AlgorithmRSASHA256, RSABits: 4096}, {Algorithm: dnsprobe.AlgorithmRSASHA256, RSABits: 2048}, {Algorithm: dnsprobe.AlgorithmRSASHA256, RSABits: 1024}, {Algorithm: dnsprobe.AlgorithmECDSAP256SHA256}, {Algorithm: dnsprobe.AlgorithmED25519}, {Algorithm: dnsprobe.AlgorithmRSAMD5}, {Algorithm: dnsprobe.AlgorithmDSA}, {Algorithm: dnsprobe.AlgorithmRSASHA1}, {Algorithm: dnsprobe.AlgorithmDSANSEC3SHA1}, {Algorithm: dnsprobe.AlgorithmRSASHA1NSEC3SHA1}, {Algorithm: dnsprobe.AlgorithmECCGOST}, {Algorithm: dnsprobe.AlgorithmSM2SM3}, {Algorithm: dnsprobe.AlgorithmECCGOST12}, {Algorithm: dnsprobe.AlgorithmED448}, {Algorithm: dnsprobe.AlgorithmMLDSA44}, {Algorithm: dnsprobe.AlgorithmMTLMLDSA44}, {Algorithm: 253}, {Algorithm: 254}, {Algorithm: 222}}, Delegations: []dnsprobe.DS{{DigestType: dnsprobe.DigestSHA1, Digest: make([]byte, 20)}, {DigestType: dnsprobe.DigestSHA256, Digest: make([]byte, 32)}, {DigestType: dnsprobe.DigestSHA384, Digest: make([]byte, 48)}, {DigestType: dnsprobe.DigestGOST94, Digest: make([]byte, 32)}, {DigestType: dnsprobe.DigestGOST12, Digest: make([]byte, 32)}, {DigestType: dnsprobe.DigestSM3, Digest: make([]byte, 32)}, {DigestType: 255}}},
 		{Inconclusive: true},

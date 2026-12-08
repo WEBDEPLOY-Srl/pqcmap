@@ -269,6 +269,8 @@ func TestDefaultEntriesSkipDropInsAndHostKeys(t *testing.T) {
 		{catalog.ToolOpenSSLCNF, "/etc/ssl/conf.d/site.cnf", false},
 		{catalog.ToolPostfixConfig, "/etc/postfix/main.cf", true},
 		{catalog.ToolPostfixConfig, "/etc/postfix/master.cf", false},
+		{catalog.ToolSSHClientConfig, "/etc/ssh/ssh_config", true},
+		{catalog.ToolSSHClientConfig, "/etc/ssh/ssh_config.d/50-redhat.conf", false},
 		{catalog.ToolX509File, "/etc/ssl/private/x.key", true},
 	} {
 		if got := IsEntry(tc.tool, tc.path); got != tc.want {
@@ -287,6 +289,7 @@ func TestRound9TLSConfigDefaultEntriesUseMainFiles(t *testing.T) {
 		{catalog.ToolHAProxyConfig, []string{"/etc/haproxy/haproxy.cfg"}},
 		{catalog.ToolOpenSSLCNF, []string{"/etc/ssl/openssl.cnf", catalog.ConfigRootOpenSSLBackend(), "/etc/pki/tls/openssl.cnf"}},
 		{catalog.ToolPostfixConfig, []string{"/etc/postfix/main.cf"}},
+		{catalog.ToolSSHClientConfig, []string{"/etc/ssh/ssh_config"}},
 	}
 	for _, tc := range cases {
 		entries, unchecked := DefaultEntries(tc.tool, Options{})

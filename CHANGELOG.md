@@ -19,6 +19,7 @@ All notable changes to this project are documented here.
 - Hand in-root certificate references to the existing X.509 audit; document configuration inputs, defaults and remediation.
 - Audit Postfix `main.cf` and `master.cf` per smtp and smtpd service: grade the mandatory protocol list where TLS is enforced and the opportunistic list otherwise, grade TLS 1.2 on the opportunistic server list as informational only, include `tls_ffdhe_auto_groups` in the group set, withhold hybrid groups unless a Postfix release of 3.8 or later and a linked OpenSSL of 3.5 or later are detected, apply `master.cf` overrides of helper parameters to the values that read them, and read the lowest enabled version of protocol lists; bound services at 256.
 - Audit OpenVPN configurations for TLS groups, protocol floors, finite-field DH sizes and tls-crypt control channel protection; skip inline key blocks without retaining them.
+- Audit the OpenSSH client configuration (`ssh-client-config`) for key exchange and host key algorithms; grade the global lists, count `Host` and `Match` blocks left ungraded.
 
 ### Changed
 

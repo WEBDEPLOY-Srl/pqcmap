@@ -5,6 +5,7 @@
 | Tool | What it grades | Check guides |
 |---|---|---|
 | `sshd-config` | the key exchange and host key algorithms the OpenSSH server offers, derived from its configuration | [sshd.config](checks/sshd.config.md), [ssh.kex](checks/ssh.kex.md), [ssh.hostkeys](checks/ssh.hostkeys.md) |
+| `ssh-client-config` | the key exchange and host key algorithms the OpenSSH client proposes for every connection, derived from the system-wide client configuration | [sshconfig.config](checks/sshconfig.config.md), [ssh.kex](checks/ssh.kex.md), [ssh.hostkeys](checks/ssh.hostkeys.md) |
 | `wireguard-config` | whether every WireGuard peer has a preshared key | [wireguard.psk](checks/wireguard.psk.md) |
 | `caddyfile` | Caddy's TLS curves, minimum version and certificate key type, from a Caddyfile or Caddy JSON | [caddy.tls](checks/caddy.tls.md) |
 | `gnupg-keyring` | the algorithms of the keys in the effective user's own GnuPG keyring | [gnupg.keys](checks/gnupg.keys.md) |
@@ -54,6 +55,18 @@ The derived lists start from the upstream defaults of the detected release, tran
 | 10.6 | as 10.0 | as 10.3 plus `ssh-mldsa44-ed25519` and `ssh-mldsa44-ed25519-cert` |
 
 Host key algorithms are the effective `HostKeyAlgorithms` restricted to the present key types (an RSA key serves `rsa-sha2-512`, `rsa-sha2-256` and `ssh-rsa`); certificate algorithms are dropped because `HostCertificate` is not modelled. When no host key `.pub` file can be read, the host key grade is withheld and the target carries `errors[] {code: not_found}`.
+
+## ssh-client-config
+
+- **Inputs:** `/etc/ssh/ssh_config` (or `PATH`) and every file it includes, in order; the installed release from `/var/lib/dpkg/status` (`openssh-client`) or `/var/lib/pacman/local/openssh-*/desc`. Approved roots: `/etc/ssh`; the system drop-in directory `/usr/lib/systemd/ssh_config.d` (systemd 256 and later ships `20-systemd-ssh-proxy.conf` there and distributions link it from `/etc/ssh/ssh_config.d`); the crypto-policies directories `/etc/crypto-policies/back-ends` and `/usr/share/crypto-policies` (Fedora and RHEL include `/etc/crypto-policies/back-ends/openssh.config` from `/etc/ssh/ssh_config.d/50-redhat.conf`, and that back-end is a link to the active policy under `/usr/share/crypto-policies`); plus `/var/lib/dpkg` and `/var/lib/pacman` for the version. These directories are read only through the verified walk; a link leaving them is still `symlink_escape`. Drop-ins (`ssh_config.d/*.conf`) are read through `Include` only, not audited as separate entries.
+- **Tier:** every tier; no privilege is needed for the default files.
+- **Read:** the `Include`, `Host`, `Match`, `KexAlgorithms` and `HostKeyAlgorithms` lines.
+- **Never read or shown:** private keys, per-user files (`~/.ssh/config`) and the content of any other configuration line; uninterpreted directives are reported by file, line number and keyword only, and the value of a non-plain grade-relevant line is never reported.
+- **Scope:** `ssh` obtains the first value of a keyword, so the first global `KexAlgorithms` and `HostKeyAlgorithms` win. Global means outside any block, under `Host *` or under `Match all`; a `Match final all` block (the Fedora and RHEL crypto-policies include) is evaluated last and applies only when no global value exists. Every other `Host` or `Match` block applies to some connections only: it is not graded, and `sshconfig.config.scoped_blocks_ignored` counts the blocks and the algorithm lines in them. A file included from such a block is not opened.
+- **Plain subset:** a quoted, escaped or variable-built `KexAlgorithms` or `HostKeyAlgorithms` value withholds that dimension when it is the effective (first obtained) one; a later non-plain line that an earlier value overrides is ignored (`sshconfig.config.value_unresolved`, `errors[] {code: parse_error}`, verdict error). An `Include` that is not plain, cannot be read or exceeds a limit withholds both grades (`configuration only partly read`). One aggregate budget covers the tree: 1 MiB, 128 files, include depth 4, 64 KiB per line, 10,000 lines and 10,000 directives.
+- **Verify:** `ssh -G HOST | grep -E '^(kexalgorithms|hostkeyalgorithms) '` for a destination; `ssh -Q kex` lists the supported methods.
+
+The proposal lists start from the upstream defaults of the detected release, the table of `sshd-config` above with the client key exchange list (`KEX_CLIENT_KEX` in `myproposal.h`): equal to the server list up to 9.9, and from 10.0 the server list plus `diffie-hellman-group-exchange-sha256`, `diffie-hellman-group16-sha512`, `diffie-hellman-group18-sha512` and `diffie-hellman-group14-sha256`; the host key defaults are shared. Unlike `sshd-config` the host key list is not filtered by installed keys. An unknown or older release uses the 9.0 row (RPM databases are not read, so RHEL uses it when the configuration sets no list), a newer release the 10.6 row, and `sshconfig.config.defaults_assumed` names the row used. Per-user configuration and command-line options take precedence over the system file in `ssh` and are not audited.
 
 ## wireguard-config
 
