@@ -96,6 +96,18 @@ Use an injected fake resolver on an ephemeral loopback UDP port, and an ephemera
 Add a fuzz target and seed corpus for every parser under `testdata/fuzz/Fuzz<Parser>/`. Use `internal/fuzzcheck.CheckAllocations` and assert that rejected input returns the parser's typed error. Append the target to `tools/fuzz-targets.txt` and run the configured fuzz duration.
 
 Add one decision-21 guide per check and update `docs/checks/README.md`. Include resolver policy, numeric caps, profile outcomes and anchors, remediation, references with titles and links, and the statement that DNSSEC signatures are not validated.
+## Adding a UDP tool
+
+Register UDP ports in `catalog.Tool.Detection.Ports` with a typed scheme, protocol, and hint. Discovery maps only declared UDP ports to enabled registered scanners. Other UDP sockets stay inventoried with `udp_not_probeable`.
+
+Keep every socket call behind an injected `Dialer` in `probe/<protocol>/dial.go`; pass the named target address unchanged. Tests use ephemeral loopback listeners and recording dialers. Never scan a port range or infer a service from a hint. For `--from-nmap`, retain only UDP entries with `state="open"` as candidate ports, map them through the same tool registry, and preserve the nmap address and source. Leave `open|filtered` entries unchecked.
+
+Read into a buffer larger than the datagram cap so oversized datagrams cannot be silently truncated. Declare aggregate byte, datagram, packet, frame, and reassembly caps. Surface cap hits as `parse_error` and withhold grades from partial input.
+
+For QUIC Initial clients, derive Initial keys from the destination connection ID. Split CRYPTO over at most two client Initial datagrams per flight, each 1200–1252 bytes; total budget at most five datagrams, including two Retry-flight packets and one close. After a valid Retry, keep the original destination ID for the integrity tag and derive new keys from the Retry source connection ID. Verify Retry integrity; reject an empty token, a Retry source ID equal to the original destination ID, or a second Retry. Test that close packets use fresh packet numbers and follow only accepted server Initial packets.
+
+Add RFC packet-key and Retry-integrity vectors, Retry acceptance and rejection tests, cap tests, datagram-budget tests, discovery mapping tests, and one bounded fuzz target with a seed corpus per wire parser. State whether a reported value is authenticated; QUIC Initial keys are public and do not authenticate the peer.
+
 ## Adding a tlsconf parser
 
 Add a pure parser under `local/<tool>/` returning `local/tlsconf.Observation`. Use typed software, scope, value-source and per-parser directive enums; normalize known group spellings through `catalog.ParseGroup` and protocol names through `catalog.ParseTLSVersion`. A parser accepts bytes only and returns include patterns; its runner resolves every file through `OpenUnderRoots`/the audited `Files.Open` adapter and every directory expansion through `GlobUnderRoots`/`Files.Glob`. One total tree budget: 1 MiB, 128 files, depth 4, 64 KiB per line, 10,000 lines and 10,000 directives. Resolve relative paths from the software's documented base, then pass every result through the helpers and approved roots. Unresolved values emit `tlsconf.value_unresolved` for affected dimensions; partial parses emit no grade. Never retain or report directive values or certificate paths. Queue in-root certificate references for the CLI's capped `x509-file` handoff. Use `catalog.Tool*` registration and a `local/run_<tool>.go` runner. Add a fuzz target and list it in `tools/fuzz-targets.txt`, add a row to `docs/audits.md`, append its software subsection to all three `tlsconf.*` guides, and add tool-specific catalog rows to each guide.

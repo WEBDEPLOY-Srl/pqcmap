@@ -11,6 +11,7 @@ All notable changes to this project are documented here.
 - Add bounded LDAP StartTLS probing with result-code evidence.
 - Add silent PostgreSQL SSLRequest probing and TLS grading.
 - Add bounded MySQL greeting parsing and SSLRequest TLS probing.
+- Add QUIC v1 Initial scanning on UDP 443 with HTTP/3 key-exchange grading and bounded Retry support.
 - Run registered protocol preludes during bounded network discovery.
 - Document IKEv2 active-probe feasibility and draft ML-KEM identifier status.
 - Audit NGINX, Apache HTTP Server, HAProxy and OpenSSL configuration trees for TLS groups, protocol floors and finite-field DH sizes; grade weakest effective serving contexts.
