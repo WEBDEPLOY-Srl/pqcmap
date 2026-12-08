@@ -27,7 +27,7 @@ GOTOOLCHAIN=local CGO_ENABLED=0 go build -trimpath -o pqcmap ./cmd/pqcmap
 
 The binary builds on Windows. `scan` with explicit targets works there; `discover`, `check`, and `audit` require Linux and report `unsupported_platform` (exit 3) elsewhere.
 
-Set reported build metadata with linker flags, for example `-ldflags "-X github.com/WEBDEPLOY-Srl/pqcmap/cli.version=0.2.0 -X github.com/WEBDEPLOY-Srl/pqcmap/cli.commit=<commit>"`.
+Binaries built from a module version or a VCS checkout report that version and revision. Override the reported build metadata with linker flags, for example `-ldflags "-X github.com/WEBDEPLOY-Srl/pqcmap/cli.version=0.2.0 -X github.com/WEBDEPLOY-Srl/pqcmap/cli.commit=<commit>"`.
 
 ## Usage
 

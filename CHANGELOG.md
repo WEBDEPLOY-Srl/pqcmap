@@ -45,6 +45,7 @@ All notable changes to this project are documented here.
 - Raise inconclusive protocol verdicts to error without masking fail or warn.
 
 - Validate name-only targets and reject host-port targets with an empty host.
+- Report the module version and VCS revision from build information in binaries installed with `go install`; `-ldflags` still take precedence.
 
 ## [0.2.0] - 2026-12-07
 

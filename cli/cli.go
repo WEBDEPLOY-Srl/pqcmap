@@ -22,9 +22,6 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
-var version = "0.2.0"
-var commit = "development"
-
 type command struct {
 	summary string
 	run     func(string, []string, io.Writer, io.Writer) int
@@ -418,7 +415,7 @@ func versionCmd(prog string, args []string, out, errOut io.Writer) int {
 	if *jsonOutput {
 		return mapEncode(out, map[string]string{"name": string(report.ScannerPQCMap), "version": version, "commit": commit, "catalogVersion": catalog.CatalogVersion})
 	}
-	fmt.Fprintf(out, "%s %s (%s)\n", prog, version, commit)
+	fmt.Fprintln(out, versionLine(prog, version, commit))
 	return 0
 }
 func mapEncode(w io.Writer, v any) int {
