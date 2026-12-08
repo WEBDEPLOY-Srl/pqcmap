@@ -1,5 +1,5 @@
 # tlsconf.groups: TLS key exchange groups in server configuration
-Tool: nginx-config, apache-config, haproxy-config, openssl-cnf, postfix-config | Advisory actions: 1, 2, 5
+Tool: nginx-config, apache-config, haproxy-config, openssl-cnf, postfix-config, openvpn-config | Advisory actions: 1, 2, 5
 
 ## What it checks
 
@@ -19,6 +19,7 @@ Only TLS-serving contexts are graded: NGINX `server` blocks with their own `list
 | Apache HTTP Server | Not verified | [mod_ssl 2.4](https://httpd.apache.org/docs/2.4/mod/mod_ssl.html). Emits `default_assumed`; group members are not guessed. |
 | HAProxy | Delegated to SSL library when no curve list is set; exact list not verified | [Configuration Manual 3.2.28](https://docs.haproxy.org/3.2/configuration.html). Emits `default_assumed`; group members are not guessed. |
 | OpenSSL | Depends on system configuration and SSL library | [OpenSSL config 3.0](https://docs.openssl.org/3.0/man5/config/) and [SSL_CONF_cmd](https://docs.openssl.org/3.0/man3/SSL_CONF_cmd/). No active linked `system_default` section emits `default_assumed` with `system-default` scope. |
+| OpenVPN | `tls-groups` unset: the 2.6 manual documents `X25519:secp256r1:X448:secp521r1:secp384r1` for OpenSSL 1.1+ and every known curve for mbed TLS; neither contains a hybrid group | [OpenVPN 2.6 manual, `--tls-groups`](https://openvpn.net/community-resources/reference-manual-for-openvpn-2-6/). Emits `default_assumed`; the installed OpenVPN and library are not detected. A lone `ecdh-curve` is read as a one-curve list. When `tls-groups` and `ecdh-curve` are both set, which one applies is not evaluated and the groups dimension is withheld. |
 
 Postfix 3.2 and later uses automatic ECDH curve negotiation (`tls_eecdh_auto_curves`); its default candidate list is library-dependent. The parser records absent explicit curves as `default_assumed` and does not guess list members. See [Postfix TLS Forward Secrecy](https://www.postfix.org/FORWARD_SECRECY_README.html) and [postconf(5)](https://www.postfix.org/postconf.5.html).
 
@@ -96,6 +97,15 @@ tls_eecdh_auto_curves = X25519MLKEM768:secp384r1
 tls_ffdhe_auto_groups =
 ```
 
+### OpenVPN
+
+Set an explicit group list that starts with a hybrid group (OpenVPN 2.6 with OpenSSL 3.5 or later) and keep a P-384 fallback. `tls-groups` governs both signatures and the TLS 1.3 key exchange; an improper list disables TLS 1.3.
+
+```text
+tls-version-min 1.3
+tls-groups X25519MLKEM768:secp384r1
+```
+
 ## Results
 
 ### tlsconf.groups.hybrid_cnsa_listed
@@ -106,6 +116,7 @@ Catalog: apache-config pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 Catalog: haproxy-config pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 Catalog: openssl-cnf pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 Catalog: postfix-config pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
+Catalog: openvpn-config pragmatic=pass@cnsa-2.0; cnsa=pass@cnsa-2.0
 
 ### tlsconf.groups.hybrid_p384_only
 
@@ -115,11 +126,13 @@ Catalog: apache-config pragmatic=pass@advisory-2; cnsa=warn@cnsa-2.0
 Catalog: haproxy-config pragmatic=pass@advisory-2; cnsa=warn@cnsa-2.0
 Catalog: openssl-cnf pragmatic=pass@advisory-2; cnsa=warn@cnsa-2.0
 Catalog: postfix-config pragmatic=pass@advisory-2; cnsa=warn@cnsa-2.0
+Catalog: openvpn-config pragmatic=pass@advisory-2; cnsa=warn@cnsa-2.0
 Catalog note: nginx-config/cnsa: CNSA 2.0 specifies an ML-KEM-1024 hybrid
 Catalog note: apache-config/cnsa: CNSA 2.0 specifies an ML-KEM-1024 hybrid
 Catalog note: haproxy-config/cnsa: CNSA 2.0 specifies an ML-KEM-1024 hybrid
 Catalog note: openssl-cnf/cnsa: CNSA 2.0 specifies an ML-KEM-1024 hybrid
 Catalog note: postfix-config/cnsa: CNSA 2.0 specifies an ML-KEM-1024 hybrid
+Catalog note: openvpn-config/cnsa: CNSA 2.0 specifies an ML-KEM-1024 hybrid
 
 ### tlsconf.groups.hybrid_with_weak
 
@@ -129,11 +142,13 @@ Catalog: apache-config pragmatic=warn@advisory-2; cnsa=fail@advisory-2
 Catalog: haproxy-config pragmatic=warn@advisory-2; cnsa=fail@advisory-2
 Catalog: openssl-cnf pragmatic=warn@advisory-2; cnsa=fail@advisory-2
 Catalog: postfix-config pragmatic=warn@advisory-2; cnsa=fail@advisory-2
+Catalog: openvpn-config pragmatic=warn@advisory-2; cnsa=fail@advisory-2
 Catalog note: nginx-config/cnsa: PP-26-4956 action 2 flags X25519 and P-256; weak fallbacks also include X448, brainpool curves, SM2 and ffdhe2048
 Catalog note: apache-config/cnsa: PP-26-4956 action 2 flags X25519 and P-256; weak fallbacks also include X448, brainpool curves, SM2 and ffdhe2048
 Catalog note: haproxy-config/cnsa: PP-26-4956 action 2 flags X25519 and P-256; weak fallbacks also include X448, brainpool curves, SM2 and ffdhe2048
 Catalog note: openssl-cnf/cnsa: PP-26-4956 action 2 flags X25519 and P-256; weak fallbacks also include X448, brainpool curves, SM2 and ffdhe2048
 Catalog note: postfix-config/cnsa: PP-26-4956 action 2 flags X25519 and P-256; weak fallbacks also include X448, brainpool curves, SM2 and ffdhe2048
+Catalog note: openvpn-config/cnsa: PP-26-4956 action 2 flags X25519 and P-256; weak fallbacks also include X448, brainpool curves, SM2 and ffdhe2048
 
 ### tlsconf.groups.no_hybrid_listed
 
@@ -143,6 +158,7 @@ Catalog: apache-config pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: haproxy-config pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: openssl-cnf pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: postfix-config pragmatic=fail@advisory-2; cnsa=fail@advisory-2
+Catalog: openvpn-config pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 
 ### tlsconf.groups.default_assumed
 
@@ -152,11 +168,13 @@ Catalog: apache-config pragmatic=warn@advisory-5; cnsa=fail@advisory-2
 Catalog: haproxy-config pragmatic=warn@advisory-5; cnsa=fail@advisory-2
 Catalog: openssl-cnf pragmatic=warn@advisory-5; cnsa=fail@advisory-2
 Catalog: postfix-config pragmatic=warn@advisory-5; cnsa=fail@advisory-2
+Catalog: openvpn-config pragmatic=warn@advisory-5; cnsa=fail@advisory-2
 Catalog note: nginx-config/cnsa: PP-26-4956 action 2 requires a hybrid group
 Catalog note: apache-config/cnsa: PP-26-4956 action 2 requires a hybrid group
 Catalog note: haproxy-config/cnsa: PP-26-4956 action 2 requires a hybrid group
 Catalog note: openssl-cnf/cnsa: PP-26-4956 action 2 requires a hybrid group
 Catalog note: postfix-config/cnsa: PP-26-4956 action 2 requires a hybrid group
+Catalog note: openvpn-config/cnsa: PP-26-4956 action 2 requires a hybrid group
 
 ### tlsconf.groups.unknown_name
 
@@ -166,6 +184,7 @@ Catalog: apache-config pragmatic=error@none; cnsa=error@none
 Catalog: haproxy-config pragmatic=error@none; cnsa=error@none
 Catalog: openssl-cnf pragmatic=error@none; cnsa=error@none
 Catalog: postfix-config pragmatic=error@none; cnsa=error@none
+Catalog: openvpn-config pragmatic=error@none; cnsa=error@none
 
 ### tlsconf.directive_unparsed
 
@@ -175,6 +194,7 @@ Catalog: apache-config pragmatic=info@none; cnsa=info@none
 Catalog: haproxy-config pragmatic=info@none; cnsa=info@none
 Catalog: openssl-cnf pragmatic=info@none; cnsa=info@none
 Catalog: postfix-config pragmatic=info@none; cnsa=info@none
+Catalog: openvpn-config pragmatic=info@none; cnsa=info@none
 
 ### tlsconf.value_unresolved
 
@@ -184,7 +204,8 @@ Catalog: apache-config pragmatic=info@none; cnsa=info@none
 Catalog: haproxy-config pragmatic=info@none; cnsa=info@none
 Catalog: openssl-cnf pragmatic=info@none; cnsa=info@none
 Catalog: postfix-config pragmatic=info@none; cnsa=info@none
+Catalog: openvpn-config pragmatic=info@none; cnsa=info@none
 
 ## References
 
-[NGINX ngx_http_ssl_module](https://nginx.org/en/docs/http/ngx_http_ssl_module.html) (current documentation; TLS defaults changed at 1.23.4 and 1.27.3); [Apache mod_ssl 2.4](https://httpd.apache.org/docs/2.4/mod/mod_ssl.html); [HAProxy 3.2.28 Configuration Manual](https://docs.haproxy.org/3.2/configuration.html); [OpenSSL 3.0 config](https://docs.openssl.org/3.0/man5/config/) and [SSL_CONF_cmd](https://docs.openssl.org/3.0/man3/SSL_CONF_cmd/).
+[NGINX ngx_http_ssl_module](https://nginx.org/en/docs/http/ngx_http_ssl_module.html) (current documentation; TLS defaults changed at 1.23.4 and 1.27.3); [Apache mod_ssl 2.4](https://httpd.apache.org/docs/2.4/mod/mod_ssl.html); [HAProxy 3.2.28 Configuration Manual](https://docs.haproxy.org/3.2/configuration.html); [OpenSSL 3.0 config](https://docs.openssl.org/3.0/man5/config/) and [SSL_CONF_cmd](https://docs.openssl.org/3.0/man3/SSL_CONF_cmd/). [OpenVPN 2.6 reference manual](https://openvpn.net/community-resources/reference-manual-for-openvpn-2-6/).

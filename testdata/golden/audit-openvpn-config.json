@@ -1,0 +1,93 @@
+{
+  "privilege": "default",
+  "unchecked": [
+    {
+      "kind": "file",
+      "subject": "/etc/openvpn/client/*.conf",
+      "reason": "root_required",
+      "detail": "read only at euid 0; rerun with sudo"
+    }
+  ],
+  "schemaVersion": "pqcmap-report/v1",
+  "scanner": {
+    "name": "pqcmap",
+    "version": "0.2.0",
+    "commit": "development",
+    "catalogVersion": "2026.12.1"
+  },
+  "profile": "pragmatic",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "audit://openvpn-config/etc/openvpn/server/server.conf",
+      "tool": "openvpn-config",
+      "address": "/etc/openvpn/server/server.conf",
+      "name": "/etc/openvpn/server/server.conf",
+      "host": null,
+      "verdict": "warn",
+      "findings": [
+        {
+          "check": "tlsconf.groups",
+          "reason": "tlsconf.groups.default_assumed",
+          "outcome": "warn",
+          "anchor": "advisory-5",
+          "title": "Group policy comes from the software default",
+          "observed": {
+            "contextsGraded": 1,
+            "contextsSkippedNonTLS": 0,
+            "contextsWithheld": 0,
+            "defaultBasis": "openvpn_2_6_min_tls12",
+            "outsideRootCertificateReferences": 0,
+            "scope": "server",
+            "software": "openvpn",
+            "source": "default"
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tlsconf.groups.md#tlsconfgroupsdefault_assumed"
+        },
+        {
+          "check": "tlsconf.protocols",
+          "reason": "tlsconf.protocols.tls12_allowed",
+          "outcome": "warn",
+          "anchor": "advisory-2",
+          "title": "TLS 1.2 is enabled",
+          "observed": {
+            "configured": true,
+            "contextsGraded": 1,
+            "contextsSkippedNonTLS": 0,
+            "contextsWithheld": 0,
+            "outsideRootCertificateReferences": 0,
+            "scope": "server",
+            "software": "openvpn"
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/tlsconf.protocols.md#tlsconfprotocolstls12_allowed"
+        },
+        {
+          "check": "openvpn.tlscrypt",
+          "reason": "openvpn.tlscrypt.present",
+          "outcome": "pass",
+          "anchor": "local-policy",
+          "title": "tls-crypt or tls-crypt-v2 wraps the control channel (mitigation; key strength and runtime use not verified)",
+          "observed": {
+            "directive": "tls-crypt",
+            "scope": "server",
+            "software": "openvpn"
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/openvpn.tlscrypt.md#openvpntlscryptpresent"
+        }
+      ],
+      "observations": {
+        "tls": null,
+        "ssh": null
+      },
+      "errors": [],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 1,
+    "pass": 0,
+    "warn": 1,
+    "fail": 0,
+    "error": 0
+  }
+}

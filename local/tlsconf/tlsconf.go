@@ -115,7 +115,7 @@ const (
 	HAProxySSLMaxVersion                       HAProxyOption = "ssl-max-ver"
 )
 
-var knownDirectives = []Directive{DirectiveInclude, DirectiveIncludeOptional, DirectiveSSLProtocols, DirectiveSSLECDHCurve, DirectiveSSLConfCommand, DirectiveSSLCertificate, DirectiveSSLDHParam, DirectiveSSLEngine, DirectiveECDHParameters, DirectiveSSLProtocol, DirectiveSSLOpenSSLConfCmd, DirectiveSSLCertificateFile, DirectiveBindCurves, DirectiveHAProxyBind, DirectiveHAProxyBindCurves, DirectiveHAProxyBindOptions, DirectiveHAProxyCiphersuites, DirectiveSSLMinVer, DirectiveGroups, DirectiveMinProtocol, DirectiveProtocol, DirectiveMaxProtocol, DirectiveDHParameters, DirectiveOpenSSLConf, DirectiveSSLConf, DirectiveSystemDefault, DirectiveCipherString, DirectiveCiphersuites, DirectiveCurves, DirectiveServerRoot, DirectiveCRTBase, DirectiveCABase, DirectiveCAFile, DirectiveSSLDHParamFile, DirectivePostfixSMTPDTLSProtocols, DirectivePostfixSMTPDMandatoryTLSProtocols, DirectivePostfixSMTPDTLSEECDHGrade, DirectivePostfixTLSEECDHAutoCurves, DirectivePostfixSMTPDTLSCertFile, DirectivePostfixSMTPDTLSDH1024ParamFile, DirectivePostfixSMTPClientTLSProtocols, DirectivePostfixSMTPClientMandatoryTLS, DirectivePostfixSMTPClientCertFile, DirectivePostfixSMTPDSecurityLevel, DirectivePostfixSMTPClientSecurityLevel, DirectivePostfixSMTPDWrapperMode, DirectivePostfixSMTPDUseTLS, DirectivePostfixSMTPDEnforceTLS, DirectivePostfixSMTPUseTLS, DirectivePostfixSMTPEnforceTLS, DirectivePostfixTLSFFDHEAutoGroups}
+var knownDirectives = []Directive{DirectiveInclude, DirectiveIncludeOptional, DirectiveSSLProtocols, DirectiveSSLECDHCurve, DirectiveSSLConfCommand, DirectiveSSLCertificate, DirectiveSSLDHParam, DirectiveSSLEngine, DirectiveECDHParameters, DirectiveSSLProtocol, DirectiveSSLOpenSSLConfCmd, DirectiveSSLCertificateFile, DirectiveBindCurves, DirectiveHAProxyBind, DirectiveHAProxyBindCurves, DirectiveHAProxyBindOptions, DirectiveHAProxyCiphersuites, DirectiveSSLMinVer, DirectiveGroups, DirectiveMinProtocol, DirectiveProtocol, DirectiveMaxProtocol, DirectiveDHParameters, DirectiveOpenSSLConf, DirectiveSSLConf, DirectiveSystemDefault, DirectiveCipherString, DirectiveCiphersuites, DirectiveCurves, DirectiveServerRoot, DirectiveCRTBase, DirectiveCABase, DirectiveCAFile, DirectiveSSLDHParamFile, DirectivePostfixSMTPDTLSProtocols, DirectivePostfixSMTPDMandatoryTLSProtocols, DirectivePostfixSMTPDTLSEECDHGrade, DirectivePostfixTLSEECDHAutoCurves, DirectivePostfixSMTPDTLSCertFile, DirectivePostfixSMTPDTLSDH1024ParamFile, DirectivePostfixSMTPClientTLSProtocols, DirectivePostfixSMTPClientMandatoryTLS, DirectivePostfixSMTPClientCertFile, DirectivePostfixSMTPDSecurityLevel, DirectivePostfixSMTPClientSecurityLevel, DirectivePostfixSMTPDWrapperMode, DirectivePostfixSMTPDUseTLS, DirectivePostfixSMTPDEnforceTLS, DirectivePostfixSMTPUseTLS, DirectivePostfixSMTPEnforceTLS, DirectivePostfixTLSFFDHEAutoGroups, DirectiveOpenVPNTLSVersionMin, DirectiveOpenVPNTLSGroups, DirectiveOpenVPNECDHCurve, DirectiveOpenVPNTLSCrypt, DirectiveOpenVPNCert, DirectiveOpenVPNDH, DirectiveOpenVPNConfig, DirectiveOpenVPNTLSServer, DirectiveOpenVPNTLSClient, DirectiveOpenVPNServer, DirectiveOpenVPNClient}
 
 var errUnknownDirective = errors.New("unknown TLS configuration directive")
 var errUnbalancedNginxContext = errors.New("unbalanced nginx serving context")
@@ -198,6 +198,8 @@ type Observation struct {
 	DefaultBasis             DefaultBasis
 	Contexts                 []Observation
 	Profile                  catalog.Profile
+	TLSCrypt                 TLSCryptMode
+	CDSeen                   bool
 }
 
 type Include struct {
@@ -222,6 +224,9 @@ func ParseConfig(data []byte, software Software) (Observation, []Include, error)
 }
 
 func SourceStatements(data []byte, software Software) ([]string, error) {
+	if software == SoftwareOpenVPN {
+		return openVPNStatements(data)
+	}
 	if strings.Count(string(data), "\n")+1 > 10000 {
 		return nil, ErrConfigLineLimit
 	}
@@ -435,6 +440,9 @@ func parseConfigFlatStatements(data []byte, software Software, inheritedSystemDe
 }
 
 func parseConfigFlatStatementsMode(data []byte, software Software, inheritedSystemDefault, initialSection string, lines []string, applyCommands bool) (Observation, []Include, error) {
+	if software == SoftwareOpenVPN {
+		return parseOpenVPNConfig(data, lines)
+	}
 	if software == SoftwarePostfix {
 		observation, err := parsePostfixConfig(data, lines)
 		return observation, nil, err
@@ -1413,6 +1421,9 @@ func hasPlaceholder(value string) bool {
 }
 
 func PlainStatement(statement string, software Software) bool {
+	if software == SoftwareOpenVPN {
+		return OpenVPNPlainStatement(statement)
+	}
 	if comment := strings.IndexByte(statement, '#'); comment >= 0 {
 		if comment > 0 && statement[comment-1] != ' ' && statement[comment-1] != '\t' && statement[comment-1] != '\r' && statement[comment-1] != '\n' {
 			return false
@@ -2014,7 +2025,7 @@ func ParseDefaultBasis(raw string) (DefaultBasis, error) {
 	switch value {
 	case DefaultNginxOldestSupported, DefaultApacheBuildDependent, DefaultHAProxy32MinTLS12, DefaultOpenSSLNoSystemDefault:
 		return value, nil
-	case DefaultPostfix3xTLS10:
+	case DefaultPostfix3xTLS10, DefaultOpenVPN26TLS12:
 		return value, nil
 	default:
 		return "", errors.New("unknown TLS configuration default basis")

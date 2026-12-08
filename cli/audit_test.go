@@ -182,6 +182,9 @@ func TestAuditGoldens(t *testing.T) {
 			"/etc/postfix/main.cf":   "compatibility_level = 3.8\nconfig_directory = /etc/postfix\n",
 			"/etc/postfix/master.cf": "smtp inet n - y - - smtpd\nsmtp unix - - y - - smtp\n",
 		}, 0},
+		{"audit-openvpn-config.json", []string{string(catalog.ToolOpenVPNConfig)}, 1000, map[string]string{
+			"/etc/openvpn/server/server.conf": "dev tun\nserver 192.0.2.0 255.255.255.0\ndh none\ntls-crypt tc.key\ntls-version-min 1.2\n",
+		}, 0},
 	} {
 		t.Run(tc.golden, func(t *testing.T) {
 			base := fixtureBase(t)
@@ -363,7 +366,7 @@ func TestAuditFlagsAfterPositionalsAndHelp(t *testing.T) {
 		t.Fatalf("help: %d %q %q", code, out.String(), errOut.String())
 	}
 	out.Reset()
-	if code := run([]string{string(CommandHelp), string(CommandAudit)}, &out, &errOut); code != 0 || !strings.Contains(out.String(), "tools: apache-config, caddyfile, gnupg-keyring, haproxy-config, jwks-file, nginx-config, openssl-cnf, postfix-config, sshd-config, wireguard-config, x509-file") {
+	if code := run([]string{string(CommandHelp), string(CommandAudit)}, &out, &errOut); code != 0 || !strings.Contains(out.String(), "tools: apache-config, caddyfile, gnupg-keyring, haproxy-config, jwks-file, nginx-config, openssl-cnf, openvpn-config, postfix-config, sshd-config, wireguard-config, x509-file") {
 		t.Fatalf("help audit: %d %q", code, out.String())
 	}
 }

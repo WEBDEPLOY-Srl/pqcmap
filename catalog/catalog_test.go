@@ -548,5 +548,6 @@ func localCheckFindings() []catalog.Finding {
 	} {
 		out = append(out, tlsconfchecks.Config(observation)...)
 	}
+	out = append(out, openVPNCheckFindings()...)
 	return out
 }

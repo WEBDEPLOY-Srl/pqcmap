@@ -13,6 +13,6 @@ func init() {
 				"/etc/ssl/private/*",
 				"/var/lib/caddy/.local/share/caddy/certificates/*/*/*.crt",
 			},
-			Roots: []string{"/etc/letsencrypt", "/etc/ssl", "/etc/nginx", "/etc/pki", ConfigRootApacheDebian(), ConfigRootApacheRHEL(), "/etc/haproxy", "/etc/caddy", "/var/lib/caddy", "/etc/ssh", "/etc/postfix", "/etc/dovecot"},
+			Roots: []string{"/etc/letsencrypt", "/etc/ssl", "/etc/nginx", "/etc/pki", ConfigRootApacheDebian(), ConfigRootApacheRHEL(), "/etc/haproxy", "/etc/caddy", "/var/lib/caddy", "/etc/ssh", "/etc/postfix", "/etc/dovecot", "/etc/openvpn"},
 		}})
 }

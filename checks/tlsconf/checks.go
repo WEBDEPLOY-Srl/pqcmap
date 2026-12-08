@@ -299,6 +299,8 @@ func tlsConfTool(software tlsconf.Software) catalog.ToolID {
 		return catalog.ToolOpenSSLCNF
 	case tlsconf.SoftwarePostfix:
 		return catalog.ToolPostfixConfig
+	case tlsconf.SoftwareOpenVPN:
+		return catalog.ToolOpenVPNConfig
 	default:
 		return ""
 	}
@@ -501,6 +503,16 @@ func affectedDimensions(directives []tlsconf.Directive) []tlsconf.Dimension {
 	}
 	for _, directive := range directives {
 		switch directive {
+		case tlsconf.DirectiveOpenVPNTLSGroups, tlsconf.DirectiveOpenVPNECDHCurve:
+			add(tlsconf.DimensionGroups)
+		case tlsconf.DirectiveOpenVPNTLSVersionMin:
+			add(tlsconf.DimensionProtocols)
+		case tlsconf.DirectiveOpenVPNDH:
+			add(tlsconf.DimensionDHParam)
+		case tlsconf.DirectiveOpenVPNTLSServer, tlsconf.DirectiveOpenVPNTLSClient, tlsconf.DirectiveOpenVPNServer, tlsconf.DirectiveOpenVPNClient:
+			add(tlsconf.DimensionGroups)
+			add(tlsconf.DimensionProtocols)
+			add(tlsconf.DimensionDHParam)
 		case tlsconf.DirectiveGroups, tlsconf.DirectiveCurves, tlsconf.DirectiveSSLECDHCurve, tlsconf.DirectiveBindCurves, tlsconf.DirectiveHAProxyBindCurves, tlsconf.DirectiveECDHParameters:
 			add(tlsconf.DimensionGroups)
 		case tlsconf.DirectiveSSLProtocols, tlsconf.DirectiveSSLProtocol, tlsconf.DirectiveMinProtocol, tlsconf.DirectiveProtocol, tlsconf.DirectiveSSLMinVer, tlsconf.DirectiveHAProxyBindOptions:

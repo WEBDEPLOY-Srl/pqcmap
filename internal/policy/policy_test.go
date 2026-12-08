@@ -728,6 +728,7 @@ func publicDomainAllowed(domain string) bool {
 		"example.org", "example.com", "example.net", "invalid", "github.com", "gitlab.com", "json-schema.org",
 		"openssh.com", "libssh.org", "apache.org", "postfix.org", "cyclonedx.org", "datatracker.ietf.org", "golang.org", "rfc-editor.org",
 		"nginx.org", "haproxy.org", "openssl.org", "openldap.org", "man7.org", "postgresql.org", "dev.mysql.com", "strongswan.org",
+		"openvpn.net",
 	} {
 		if domain == allowed || strings.HasSuffix(domain, "."+allowed) {
 			return true

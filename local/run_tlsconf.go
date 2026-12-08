@@ -42,6 +42,7 @@ var (
 	errConfigIncludeCycle       = errors.New("configuration include cycle detected")
 	errConfigByteWork           = errors.New("configuration byte work cap exceeded")
 	errConfigIncludeUnavailable = errors.New("configuration include unavailable")
+	errConfigRelativeAfterCD    = errors.New("relative include after working directory change")
 	errPostfixMasterUnavailable = errors.New("Postfix master.cf unavailable")
 	errPostfixEntryUnsupported  = errors.New("Postfix audit requires main.cf")
 )
@@ -82,6 +83,7 @@ type configBudget struct {
 	bytes, files, directives, lines   int
 	handoffReferences, directoryWalks int
 	includeWork                       int
+	workingDirectoryChanged           bool
 	globDirectories, globEntries      int
 	apacheServerRoots                 int
 	apacheIncludeSeen                 bool
@@ -133,6 +135,15 @@ func runTLSConfWithSetup(opt Options, tool catalog.ToolID, software tlsconf.Soft
 		base = ""
 	}
 	budget := configBudget{bytes: len(raw), files: 1, seen: map[string]bool{entry: true}, rawFiles: map[string][]byte{entry: raw}, statements: map[string][]string{}, plainStatements: map[string][]bool{}, handoffSeen: map[string]bool{}, entry: entry, base: base}
+	if software == tlsconf.SoftwareOpenVPN {
+		// Inline blocks hold key material: clear every buffer read for this
+		// run once grading is done (memory hygiene, not a guarantee).
+		defer func() {
+			for _, data := range budget.rawFiles {
+				wipe(data)
+			}
+		}()
+	}
 	inheritedSystemDefault := ""
 	if software == tlsconf.SoftwareOpenSSL && entry == catalog.ConfigRootOpenSSLBackend() {
 		inheritedSystemDefault = tlsconf.OpenSSLStandaloneSystemDefault
@@ -200,6 +211,10 @@ func runTLSConfWithSetup(opt Options, tool catalog.ToolID, software tlsconf.Soft
 	}
 	x509Roots := append(x509FileRoots(), opt.AllowRoots...)
 	certificatePaths, outsideCertificatePaths := referencedCertificatePaths(obs.CertPaths, x509Roots)
+	if len(certificatePaths) > 64 {
+		certificatePaths = certificatePaths[:64]
+		a.skip("certificate references", report.UncheckedTruncated, "certificate handoff reference cap reached")
+	}
 	obs.CertificatesOutsideRoots = outsideCertificatePaths
 	for i := range obs.Contexts {
 		_, outside := referencedCertificatePaths(obs.Contexts[i].CertPaths, x509Roots)
@@ -284,6 +299,8 @@ func runTLSConfWithSetup(opt Options, tool catalog.ToolID, software tlsconf.Soft
 		obs.DefaultBasis = tlsconf.DefaultOpenSSLNoSystemDefault
 	case tlsconf.SoftwarePostfix:
 		obs.DefaultBasis = tlsconf.DefaultPostfix3xTLS10
+	case tlsconf.SoftwareOpenVPN:
+		obs.DefaultBasis = tlsconf.DefaultOpenVPN26TLS12
 	}
 	for i := range obs.Contexts {
 		obs.Contexts[i].DefaultBasis = obs.DefaultBasis
@@ -307,7 +324,7 @@ func runTLSConfWithSetup(opt Options, tool catalog.ToolID, software tlsconf.Soft
 		a.ungraded = true
 		a.fail(codes.CodeParseError, "OpenSSL TLS configuration has unresolved grade-relevant values; verdict withheld")
 	}
-	if obs.Complete && (software == tlsconf.SoftwareNginx || software == tlsconf.SoftwareApache || software == tlsconf.SoftwareHAProxy || software == tlsconf.SoftwarePostfix) {
+	if obs.Complete && (software == tlsconf.SoftwareNginx || software == tlsconf.SoftwareApache || software == tlsconf.SoftwareHAProxy || software == tlsconf.SoftwarePostfix || software == tlsconf.SoftwareOpenVPN) {
 		if len(obs.Contexts) == 0 && obs.ServerContexts == 0 {
 			obs.NoTLSContexts = true
 			a.skip(entry, report.UncheckedPlaintextOrUnknown, "no TLS serving context")
@@ -351,6 +368,7 @@ func isConfigIncludeError(err error) bool {
 		errConfigIncludeCycle,
 		errConfigByteWork,
 		errConfigIncludeUnavailable,
+		errConfigRelativeAfterCD,
 		errConfigGlobWork,
 		errConfigGlobOutsideRoots,
 		errUnsupportedGlobSyntax,
@@ -542,6 +560,11 @@ func expandTLSConfig(a *auditor, current string, raw []byte, software tlsconf.So
 	var expanded strings.Builder
 	for statementIndex, statement := range statements {
 		plainTokenStatement := plain[statementIndex]
+		if software == tlsconf.SoftwareOpenVPN && tlsconf.OpenVPNChangesDirectory(statement) {
+			// Statements are visited in textual order, an include at its
+			// position, so only what follows a cd sees the changed directory.
+			budget.workingDirectoryChanged = true
+		}
 		if isConfigIncludeStatement(statement, software) && !plainTokenStatement {
 			return nil, errConfigIncludeSyntax
 		}
@@ -578,6 +601,10 @@ func expandTLSConfig(a *auditor, current string, raw []byte, software tlsconf.So
 		include := includes[includeIndex]
 		pattern := strings.Trim(include.Path, "\"'")
 		if !strings.HasPrefix(pattern, "/") {
+			if software == tlsconf.SoftwareOpenVPN && budget.workingDirectoryChanged {
+				// cd moves the directory relative files load from; cwd is not tracked.
+				return nil, errConfigRelativeAfterCD
+			}
 			pattern = path.Join(relativeIncludeBase(current, budget.entry, software, base), pattern)
 		}
 		if strings.ContainsAny(pattern, "[]{}!") {
@@ -665,6 +692,9 @@ func expandTLSConfig(a *auditor, current string, raw []byte, software tlsconf.So
 }
 
 func isConfigIncludeStatement(statement string, software tlsconf.Software) bool {
+	if software == tlsconf.SoftwareOpenVPN {
+		return openVPNIncludeStatement(statement)
+	}
 	fields := strings.Fields(strings.TrimSpace(statement))
 	if len(fields) == 0 {
 		return false
@@ -689,9 +719,17 @@ func isConfigIncludeStatement(statement string, software tlsconf.Software) bool 
 	}
 }
 
+func openVPNIncludeStatement(statement string) bool {
+	_, ok := tlsconf.OpenVPNIncludeStatement(statement)
+	return ok
+}
+
 func sourceIncludePath(statement string, software tlsconf.Software, plain bool) (string, bool) {
 	if !plain {
 		return "", false
+	}
+	if software == tlsconf.SoftwareOpenVPN {
+		return tlsconf.OpenVPNIncludeStatement(statement)
 	}
 	line := strings.TrimSpace(statement)
 	if software == tlsconf.SoftwareNginx {
@@ -743,7 +781,7 @@ func findInclude(includes []tlsconf.Include, used []bool, includePath string) in
 }
 
 func rewriteRelativeTLSPaths(statement, current, apacheBase string, software tlsconf.Software, plain bool) string {
-	if !plain {
+	if !plain || software == tlsconf.SoftwareOpenVPN {
 		return statement
 	}
 	fields := strings.Fields(statement)
@@ -840,6 +878,10 @@ func configParseErrorDetail(err error) string {
 		return "Postfix master.cf unavailable"
 	case errors.Is(err, errPostfixEntryUnsupported):
 		return "Postfix audit requires main.cf"
+	case errors.Is(err, errConfigRelativeAfterCD):
+		return "relative include after a working directory change"
+	case errors.Is(err, tlsconf.ErrConfigInlineBlock):
+		return "unterminated inline configuration block"
 	default:
 		return "configuration parse incomplete"
 	}
@@ -949,6 +991,10 @@ func relativeIncludeBase(current, entry string, software tlsconf.Software, confi
 			return configured
 		}
 		return apacheDefaultRoot(entry)
+	case tlsconf.SoftwareOpenVPN:
+		// OpenVPN opens relative files from its working directory, which the
+		// systemd units set to the entry's directory.
+		return path.Dir(entry)
 	}
 	return path.Dir(current)
 }

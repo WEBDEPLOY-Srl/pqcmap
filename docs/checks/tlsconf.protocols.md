@@ -1,5 +1,5 @@
 # tlsconf.protocols: TLS protocol versions in server configuration
-Tool: nginx-config, apache-config, haproxy-config, openssl-cnf, postfix-config | Advisory actions: 1, 2, 5
+Tool: nginx-config, apache-config, haproxy-config, openssl-cnf, postfix-config, openvpn-config | Advisory actions: 1, 2, 5
 
 ## What it checks
 
@@ -19,8 +19,9 @@ Only TLS-serving contexts are graded: NGINX `server` blocks with their own `list
 | HAProxy | TLSv1.2 for `ssl-min-ver` in HAProxy 3.2.28 | [Configuration Manual 3.2.28](https://docs.haproxy.org/3.2/configuration.html). Parser does not identify installed version; emits `default_assumed` only. |
 | OpenSSL | Not verified; effective defaults may come from library build and system policy | [OpenSSL config 3.0](https://docs.openssl.org/3.0/man5/config/). No active linked `system_default` section emits `default_assumed` with `system-default` scope. |
 | Postfix | TLSv1.0 minimum effective default for `smtpd_tls_protocols`, `smtpd_tls_mandatory_protocols`, `smtp_tls_protocols` and `smtp_tls_mandatory_protocols`. Postfix 3.6+ spells it `>=TLSv1`; earlier 3.x uses SSLv2/SSLv3 exclusions. | [Postfix `postconf(5)`](https://www.postfix.org/postconf.5.html) and [TLS_README](https://www.postfix.org/TLS_README.html). Basis `postfix_3x_effective_tls1_minimum`; no local `postconf -d` query. |
+| OpenVPN | TLS 1.2 minimum from OpenVPN 2.6.0 (`tls-version-min`); TLS 1.0 before that. | [OpenVPN 2.6 manual, `--tls-version-min`](https://openvpn.net/community-resources/reference-manual-for-openvpn-2-6/): "default in 2.6.0 and later is 1.2". Version basis `openvpn_2_6_min_tls12`; installed OpenVPN is not detected. `tls-version-min 1.3 or-highest` is withheld (`value_unresolved`): the manual says "If or-highest is specified and version is not recognized, we will only accept the highest TLS version supported by the local SSL implementation", so on a library whose maximum is TLS 1.2 the floor silently becomes 1.2. `or-highest` after 1.2 or lower is graded as that floor. |
 
-`default_assumed` evidence names its basis: `nginx_1_23_4_oldest_supported`, `apache_build_dependent`, `haproxy_3_2_min_tls12`, `openssl_no_system_default` or `postfix_3x_effective_tls1_minimum`. No installed NGINX, Apache, HAProxy or OpenSSL version is detected; the Postfix release is read from the dpkg or pacman database only to decide the group basis (see the groups check).
+`default_assumed` evidence names its basis: `nginx_1_23_4_oldest_supported`, `apache_build_dependent`, `haproxy_3_2_min_tls12`, `openssl_no_system_default`, `postfix_3x_effective_tls1_minimum` or `openvpn_2_6_min_tls12`. No installed NGINX, Apache, HAProxy, OpenSSL or OpenVPN version is detected; the Postfix release is read from the dpkg or pacman database only to decide the group basis (see the groups check).
 
 Postfix protocol lists use the Postfix syntax: tokens separated by commas, spaces or colons, `>=` and `<=` bounds, and `!` exclusions. The effective minimum is the lowest enabled version, so `TLSv1.3, TLSv1` enables TLS 1.0. Each smtpd service reads exactly one list: `smtpd_tls_mandatory_protocols` when TLS is enforced (`smtpd_tls_security_level = encrypt`, `smtpd_tls_wrappermode = yes`, or no level and `smtpd_enforce_tls = yes`), and `smtpd_tls_protocols` when it is opportunistic (`may`, or no level and `smtpd_use_tls = yes`). A service with neither has no TLS context. The smtp client reads `smtp_tls_protocols` at level `may` and `smtp_tls_mandatory_protocols` at `encrypt`, `verify`, `secure`, `fingerprint` and `dane`. TLS 1.2 on the opportunistic smtpd list is `tlsconf.protocols.tls12_opportunistic` (info); TLS 1.2 on the mandatory smtpd list or on a client list is `tlsconf.protocols.tls12_allowed` like every other tool.
 
@@ -89,6 +90,14 @@ smtp_tls_protocols = >=TLSv1.3
 smtp_tls_mandatory_protocols = >=TLSv1.3
 ```
 
+### OpenVPN
+
+Set an explicit floor; OpenVPN 2.6 and later defaults to TLS 1.2, earlier releases to TLS 1.0. Use `tls-version-min 1.3` once every client supports it.
+
+```text
+tls-version-min 1.3
+```
+
 ## Results
 
 ### tlsconf.protocols.tls13_only
@@ -99,6 +108,7 @@ Catalog: apache-config pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 Catalog: haproxy-config pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 Catalog: openssl-cnf pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 Catalog: postfix-config pragmatic=pass@advisory-2; cnsa=pass@advisory-2
+Catalog: openvpn-config pragmatic=pass@advisory-2; cnsa=pass@advisory-2
 
 ### tlsconf.protocols.tls12_allowed
 
@@ -108,6 +118,7 @@ Catalog: apache-config pragmatic=warn@advisory-2; cnsa=warn@cnsa-1.0
 Catalog: haproxy-config pragmatic=warn@advisory-2; cnsa=warn@cnsa-1.0
 Catalog: openssl-cnf pragmatic=warn@advisory-2; cnsa=warn@cnsa-1.0
 Catalog: postfix-config pragmatic=warn@advisory-2; cnsa=warn@cnsa-1.0
+Catalog: openvpn-config pragmatic=warn@advisory-2; cnsa=warn@cnsa-1.0
 
 ### tlsconf.protocols.tls12_opportunistic
 
@@ -122,6 +133,7 @@ Catalog: apache-config pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: haproxy-config pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: openssl-cnf pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 Catalog: postfix-config pragmatic=fail@advisory-2; cnsa=fail@advisory-2
+Catalog: openvpn-config pragmatic=fail@advisory-2; cnsa=fail@advisory-2
 
 ### tlsconf.protocols.default_assumed
 
@@ -131,7 +143,8 @@ Catalog: apache-config pragmatic=info@advisory-5; cnsa=info@advisory-5
 Catalog: haproxy-config pragmatic=info@advisory-5; cnsa=info@advisory-5
 Catalog: openssl-cnf pragmatic=info@advisory-5; cnsa=info@advisory-5
 Catalog: postfix-config pragmatic=info@advisory-5; cnsa=info@advisory-5
+Catalog: openvpn-config pragmatic=info@advisory-5; cnsa=info@advisory-5
 
 ## References
 
-[NGINX ngx_http_ssl_module](https://nginx.org/en/docs/http/ngx_http_ssl_module.html) (current documentation; 1.23.4–1.27.2 defaults include TLSv1 and TLSv1.1; 1.27.3+ defaults TLSv1.2 and TLSv1.3); [Apache mod_ssl 2.4](https://httpd.apache.org/docs/2.4/mod/mod_ssl.html); [HAProxy 3.2.28 Configuration Manual](https://docs.haproxy.org/3.2/configuration.html) (`ssl-min-ver` default TLSv1.2); [OpenSSL 3.0 config](https://docs.openssl.org/3.0/man5/config/) and [SSL_CONF_cmd](https://docs.openssl.org/3.0/man3/SSL_CONF_cmd/).
+[NGINX ngx_http_ssl_module](https://nginx.org/en/docs/http/ngx_http_ssl_module.html) (current documentation; 1.23.4–1.27.2 defaults include TLSv1 and TLSv1.1; 1.27.3+ defaults TLSv1.2 and TLSv1.3); [Apache mod_ssl 2.4](https://httpd.apache.org/docs/2.4/mod/mod_ssl.html); [HAProxy 3.2.28 Configuration Manual](https://docs.haproxy.org/3.2/configuration.html) (`ssl-min-ver` default TLSv1.2); [OpenSSL 3.0 config](https://docs.openssl.org/3.0/man5/config/) and [SSL_CONF_cmd](https://docs.openssl.org/3.0/man3/SSL_CONF_cmd/). [OpenVPN 2.6 reference manual](https://openvpn.net/community-resources/reference-manual-for-openvpn-2-6/).

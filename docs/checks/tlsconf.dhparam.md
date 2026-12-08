@@ -1,5 +1,5 @@
 # tlsconf.dhparam: Finite-field DH parameters in server configuration
-Tool: nginx-config, apache-config, haproxy-config, openssl-cnf, postfix-config | Advisory actions: 2
+Tool: nginx-config, apache-config, haproxy-config, openssl-cnf, postfix-config, openvpn-config | Advisory actions: 2
 
 ## What it checks
 
@@ -82,6 +82,16 @@ tls_ffdhe_auto_groups =
 # smtpd_tls_dh1024_param_file = /etc/postfix/dhparams.pem
 ```
 
+### OpenVPN
+
+Disable static finite-field DH and rely on ECDH or a hybrid group. If a `dh` file is required, use parameters of at least 3072 bits (`openssl dhparam -out dh3072.pem 3072`). An inline `<dh>` block is not sized and withholds the dimension.
+
+```text
+dh none
+# Add only when static finite-field DH is required.
+# dh dh3072.pem
+```
+
 ## Results
 
 ### tlsconf.dhparam.below_3072
@@ -92,6 +102,7 @@ Catalog: apache-config pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: haproxy-config pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: openssl-cnf pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 Catalog: postfix-config pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
+Catalog: openvpn-config pragmatic=fail@local-policy; cnsa=fail@cnsa-1.0
 
 ### tlsconf.dhparam.3072_or_more
 
@@ -101,12 +112,14 @@ Catalog: apache-config pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog: haproxy-config pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog: openssl-cnf pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog: postfix-config pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
+Catalog: openvpn-config pragmatic=info@cnsa-1.0; cnsa=warn@cnsa-1.0
 Catalog note: postfix-config/cnsa: CNSA 1.0 specifies 3072-bit finite-field DH; transition to post-quantum key establishment remains necessary
 Catalog note: nginx-config/cnsa: CNSA 1.0 specifies 3072-bit finite-field DH; transition to post-quantum key establishment remains necessary
 Catalog note: apache-config/cnsa: CNSA 1.0 specifies 3072-bit finite-field DH; transition to post-quantum key establishment remains necessary
 Catalog note: haproxy-config/cnsa: CNSA 1.0 specifies 3072-bit finite-field DH; transition to post-quantum key establishment remains necessary
 Catalog note: openssl-cnf/cnsa: CNSA 1.0 specifies 3072-bit finite-field DH; transition to post-quantum key establishment remains necessary
+Catalog note: openvpn-config/cnsa: CNSA 1.0 specifies 3072-bit finite-field DH; transition to post-quantum key establishment remains necessary
 
 ## References
 
-[NGINX ngx_http_ssl_module](https://nginx.org/en/docs/http/ngx_http_ssl_module.html); [Apache mod_ssl 2.4](https://httpd.apache.org/docs/2.4/mod/mod_ssl.html); [HAProxy 3.2.28 Configuration Manual](https://docs.haproxy.org/3.2/configuration.html); [OpenSSL 3.0 config](https://docs.openssl.org/3.0/man5/config/).
+[NGINX ngx_http_ssl_module](https://nginx.org/en/docs/http/ngx_http_ssl_module.html); [Apache mod_ssl 2.4](https://httpd.apache.org/docs/2.4/mod/mod_ssl.html); [HAProxy 3.2.28 Configuration Manual](https://docs.haproxy.org/3.2/configuration.html); [OpenSSL 3.0 config](https://docs.openssl.org/3.0/man5/config/). [OpenVPN 2.6 reference manual](https://openvpn.net/community-resources/reference-manual-for-openvpn-2-6/).

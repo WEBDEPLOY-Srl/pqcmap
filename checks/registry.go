@@ -7,6 +7,7 @@ import (
 	caddychecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/caddy"
 	dnschecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/dns"
 	gnupgchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/gnupg"
+	openvpnchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/openvpn"
 	quicchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/quic"
 	sshchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/ssh"
 	sshdchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/sshdconfig"
@@ -108,6 +109,7 @@ func init() {
 	bindLocal(catalog.CheckTLSConfGroups, tlsconfchecks.Groups)
 	bindLocal(catalog.CheckTLSConfProtocols, tlsconfchecks.Protocols)
 	bindLocal(catalog.CheckTLSConfDHParam, tlsconfchecks.DHParam)
+	bindLocal(catalog.CheckOpenVPNTLSCrypt, openvpnchecks.TLSCrypt)
 }
 
 // bindLocal binds a local audit check to its typed observation under the

@@ -32,6 +32,8 @@ var localEvidenceKeys = func() map[catalog.Reason][]catalog.EvidenceKey {
 		catalog.ReasonTLSConfProtocolsDefaultAssumed:      {catalog.EvidenceSoftware, catalog.EvidenceScope, catalog.EvidenceSource, catalog.EvidenceDefaultBasis, catalog.EvidenceContextsGraded, catalog.EvidenceContextsWithheld, catalog.EvidenceContextsSkippedNonTLS, catalog.EvidenceOutsideRootCerts},
 		catalog.ReasonTLSConfDHParamBelow3072:             {catalog.EvidenceSoftware, catalog.EvidenceScope, catalog.EvidenceBits, catalog.EvidenceContextsGraded, catalog.EvidenceContextsWithheld, catalog.EvidenceContextsSkippedNonTLS, catalog.EvidenceOutsideRootCerts},
 		catalog.ReasonTLSConfDHParam3072OrMore:            {catalog.EvidenceSoftware, catalog.EvidenceScope, catalog.EvidenceBits, catalog.EvidenceContextsGraded, catalog.EvidenceContextsWithheld, catalog.EvidenceContextsSkippedNonTLS, catalog.EvidenceOutsideRootCerts},
+		catalog.ReasonOpenVPNTLSCryptPresent:              {catalog.EvidenceSoftware, catalog.EvidenceScope, catalog.EvidenceDirective},
+		catalog.ReasonOpenVPNTLSCryptAbsent:               {catalog.EvidenceSoftware, catalog.EvidenceScope},
 	}
 	for _, r := range []catalog.Reason{
 		catalog.ReasonCaddyTLSCurvesUnset, catalog.ReasonCaddyTLSCurvesHybridP384Only, catalog.ReasonCaddyTLSCurvesIncludeWeak,

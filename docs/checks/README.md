@@ -24,3 +24,4 @@ Each check guide documents what is checked, the probe or parse method, why the r
 | tlsconf.groups | TLS key exchange groups in server configuration | nginx-config, apache-config, haproxy-config, openssl-cnf | 1, 2, 5 | Grades host-side TLS policy and finite-field DH settings. | [Guide](tlsconf.groups.md) |
 | tlsconf.protocols | TLS protocol versions in server configuration | nginx-config, apache-config, haproxy-config, openssl-cnf | 1, 2, 5 | Grades host-side TLS policy and finite-field DH settings. | [Guide](tlsconf.protocols.md) |
 | tlsconf.dhparam | Finite-field DH parameters in server configuration | nginx-config, apache-config, haproxy-config, openssl-cnf | 2 | Grades host-side TLS policy and finite-field DH settings. | [Guide](tlsconf.dhparam.md) |
+| openvpn.tlscrypt | OpenVPN control channel encryption | openvpn-config | 2, 6 | Checks that an OpenVPN TLS context wraps its control channel with tls-crypt or tls-crypt-v2. | [Guide](openvpn.tlscrypt.md) |
