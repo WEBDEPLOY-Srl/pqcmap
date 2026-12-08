@@ -52,7 +52,6 @@ Rows from `catalog.OpenGaps()`, derived from registered tools' `Closes` metadata
 |---|---|---|---|
 | `ipsec-ike` | 500, 4500 | `udp` | `no_tool` |
 | `openvpn` | 1194 | `tcp+udp` | `no_tool` |
-| `haproxy-config` | none | `file` | `no_tool` |
 
 `no_tool` marks protocols for which pqcmap has no tool yet. DNSSEC and DKIM queries use the configured system resolver or `--resolver`; DKIM domains without a discovered or supplied selector are `unchecked` with reason `dkim_selector_unknown`.
 

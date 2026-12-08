@@ -2425,6 +2425,9 @@
             }
           ]
         }
+      ],
+      "closes": [
+        "haproxy-config"
       ]
     },
     {
@@ -7666,12 +7669,6 @@
         1194
       ],
       "transport": "tcp+udp",
-      "reason": "no_tool"
-    },
-    {
-      "protocol": "haproxy-config",
-      "ports": [],
-      "transport": "file",
       "reason": "no_tool"
     }
   ],

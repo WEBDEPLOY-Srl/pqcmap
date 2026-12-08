@@ -28,7 +28,6 @@ func TestDerivedCoverageMatchesCurrentStaticLists(t *testing.T) {
 	wantGaps := []Coverage{
 		{ProtocolIPsecIKE, []int{500, 4500}, TransportUDP, CoverageNoTool},
 		{ProtocolOpenVPN, []int{1194}, TransportTCPUDP, CoverageNoTool},
-		{ProtocolHAProxyConfig, []int{}, TransportFile, CoverageNoTool},
 	}
 	if got := OpenGaps(); !reflect.DeepEqual(got, wantGaps) {
 		t.Fatalf("open gaps = %#v, want current open rows %#v", got, wantGaps)
