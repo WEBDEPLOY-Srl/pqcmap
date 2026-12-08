@@ -428,19 +428,28 @@ func registeredUDPTool(opt Options, port int) (catalog.Tool, bool) {
 	return tool, true
 }
 
-func addUDPToolCandidate(tb *targetBuilder, opt Options, socket RawSocket, inventory *report.Socket, host *string, index int) bool {
+func addUDPToolCandidates(tb *targetBuilder, opt Options, socket RawSocket, inventory *report.Socket, host *string, index int, resolvedNames []string) bool {
 	tool, ok := registeredUDPTool(opt, socket.Port)
 	if !ok {
 		return false
 	}
 	scheme := tool.Detection.Scheme
-	name := localKeyHost(opt.Hostname)
-	inventory.Identified = report.IdentifiedUnknown
-	tb.add(Candidate{
-		ID: TargetID(scheme, name, socket.Port), Scheme: scheme,
-		Dial: DialAddress(socket.Addr, socket.Port), Source: report.TargetSourceDiscovery, Host: host,
-	}, index)
+	if tool.ID == catalog.ToolQUIC {
+		inventory.Identified = report.IdentifiedQUIC
+	} else {
+		inventory.Identified = report.IdentifiedUnknown
+	}
+	if len(resolvedNames) == 0 {
+		resolvedNames = []string{localKeyHost(opt.Hostname)}
+	}
+	for _, name := range resolvedNames {
+		tb.add(Candidate{ID: TargetID(scheme, name, socket.Port), Scheme: scheme, SNI: name, Dial: DialAddress(socket.Addr, socket.Port), Source: report.TargetSourceDiscovery, Host: host}, index)
+	}
 	return true
+}
+
+func addUDPToolCandidate(tb *targetBuilder, opt Options, socket RawSocket, inventory *report.Socket, host *string, index int) bool {
+	return addUDPToolCandidates(tb, opt, socket, inventory, host, index, nil)
 }
 
 // capTargets keeps the first max candidates and reports the rest.
@@ -620,8 +629,8 @@ func Local(ctx context.Context, opt Options) Result {
 		subject := SocketSubject(s.Proto, s.Addr, s.Port)
 		switch {
 		case s.Proto == report.SocketUDP:
-			gate := socketProbeGate(opt, s, assigned, addrsKnown)
-			if gate != nil && gate.identified == report.IdentifiedExcluded {
+			if s.Port == CaddyAdminPort {
+				gate := socketProbeGate(opt, s, assigned, addrsKnown)
 				sock.Identified = gate.identified
 				appendSocketProbeGate(perSocket, i, subject, gate)
 				break
@@ -635,12 +644,17 @@ func Local(ctx context.Context, opt Options) Result {
 				perSocket[i] = append(perSocket[i], NewUnchecked(report.UncheckedKindUDP, subject, report.UncheckedUDPNotProbeable, hint))
 				break
 			}
+			gate := socketProbeGate(opt, s, assigned, addrsKnown)
 			if gate != nil {
 				sock.Identified = gate.identified
 				appendSocketProbeGate(perSocket, i, subject, gate)
 				break
 			}
-			addUDPToolCandidate(tb, opt, s, &sock, hostLabel, i)
+			resolvedNames := make([]string, 0, len(ns.byPort[s.Port]))
+			for _, name := range ns.byPort[s.Port] {
+				resolvedNames = append(resolvedNames, name.Name)
+			}
+			addUDPToolCandidates(tb, opt, s, &sock, hostLabel, i, resolvedNames)
 		case opt.Sniffer == nil:
 			if gate := socketProbeGate(opt, s, assigned, addrsKnown); gate != nil {
 				sock.Identified = gate.identified
@@ -995,17 +1009,38 @@ func Remote(ctx context.Context, scan *NmapScan, opt Options) Result {
 	perHost := make([]hostNames, len(scan.Hosts))
 	for hi, h := range scan.Hosts {
 		perHost[hi] = newHostNames(h, opt.Names)
-		s := opt.NewSniffer()
+		var s *Sniffer
 		for _, p := range h.Ports {
 			idx := len(refs)
 			refs = append(refs, portRef{hi, p})
-			subject := SocketSubject(report.SocketTCP, h.Addr, p.Port)
+			proto := p.Protocol
+			if proto == "" {
+				proto = NmapTCP
+			}
+			socketProto := report.SocketTCP
+			if proto == NmapUDP {
+				socketProto = report.SocketUDP
+			}
+			subject := SocketSubject(socketProto, h.Addr, p.Port)
 			switch {
 			case p.Port == CaddyAdminPort:
 				perPort[idx] = append(perPort[idx], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, CaddyAdminDetail))
+			case proto == NmapUDP:
+				if _, ok := registeredUDPTool(opt, p.Port); !ok {
+					perPort[idx] = append(perPort[idx], NewUnchecked(report.UncheckedKindUDP, subject, report.UncheckedUDPNotProbeable, p.Hint))
+				} else if opt.skipped(p.Port) {
+					perPort[idx] = append(perPort[idx], NewUnchecked(report.UncheckedKindUDP, subject, report.UncheckedNoTool, joinDetail("on the skip list; pass --sniff-all to probe", p.Hint)))
+				}
 			case opt.skipped(p.Port) && !mysqlPassiveIdentification(opt, p.Port):
 				perPort[idx] = append(perPort[idx], NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedNoTool, joinDetail("on the skip list; pass --sniff-all to probe", p.Hint)))
 			default:
+				if s == nil {
+					if opt.NewSniffer != nil {
+						s = opt.NewSniffer()
+					} else {
+						s = &Sniffer{Dialer: &net.Dialer{}}
+					}
+				}
 				sni := ""
 				if list := perHost[hi].forPort(p.Port); len(list) > 0 {
 					sni = list[0]
@@ -1017,6 +1052,27 @@ func Remote(ctx context.Context, scan *NmapScan, opt Options) Result {
 	results := runSniffs(ctx, jobs, opt.Workers)
 	tb := newTargetBuilder()
 	for idx, ref := range refs {
+		if ref.port.Protocol == NmapUDP {
+			tool, ok := registeredUDPTool(opt, ref.port.Port)
+			if !ok {
+				continue
+			}
+			h := scan.Hosts[ref.host]
+			label, keyName := h.Label, h.Addr.String()
+			host := &label
+			if len(h.Names) > 0 {
+				keyName = h.Names[0]
+			}
+			names := perHost[ref.host].forPort(ref.port.Port)
+			if len(names) == 0 {
+				names = []string{keyName}
+			}
+			dial := netip.AddrPortFrom(h.Addr, uint16(ref.port.Port)).String()
+			for _, name := range names {
+				tb.add(Candidate{ID: TargetID(tool.Detection.Scheme, name, ref.port.Port), Scheme: tool.Detection.Scheme, SNI: name, Dial: dial, Source: report.TargetSourceNmap, Host: host}, -1)
+			}
+			continue
+		}
 		r, ok := results[idx]
 		if !ok {
 			continue

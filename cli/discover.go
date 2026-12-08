@@ -19,6 +19,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/discover"
 	"github.com/WEBDEPLOY-Srl/pqcmap/discover/names"
 	dnsprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/dns"
+	quicprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/quic"
 	"github.com/WEBDEPLOY-Srl/pqcmap/report"
 )
 
@@ -45,6 +46,7 @@ type discoveryDeps struct {
 	localAddrs func() ([]netip.Addr, error)
 	dialer     discover.Dialer
 	dnsDialer  dnsprobe.Dialer
+	quicSocket quicprobe.Dialer
 	clock      discover.Clock
 	stdin      io.Reader
 	hostname   func() (string, error)

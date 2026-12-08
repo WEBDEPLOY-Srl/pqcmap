@@ -71,8 +71,6 @@ var undatedSources = map[SourceID]bool{
 // The 0.3.0 integrator must clear this map before release.
 var pendingCitation = map[SourceID]string{
 	SourceRFC9370:     "B:docs/feasibility/ikev2.md",
-	SourceRFC9000:     "Q",
-	SourceRFC9001:     "Q",
 	SourceCycloneDX16: "D",
 	SourceNISTCSOR:    "D",
 }

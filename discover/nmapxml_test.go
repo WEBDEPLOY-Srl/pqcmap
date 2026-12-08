@@ -54,7 +54,7 @@ func TestNmapXMLTypicalDocument(t *testing.T) {
 	if h.Addr.String() != "192.0.2.10" || h.Label != "www.example.org" || fmt.Sprint(h.Names) != "[www.example.org ptr.example.org]" {
 		t.Fatalf("host %+v", h)
 	}
-	if fmt.Sprint(h.Ports) != "[{443 nmap: https ssl nginx 1.24.0} {22 nmap: ssh}]" {
+	if fmt.Sprint(h.Ports) != "[{443 nmap: https ssl nginx 1.24.0 tcp} {22 nmap: ssh tcp}]" {
 		t.Fatalf("ports %+v", h.Ports)
 	}
 	want := []report.Unchecked{
@@ -92,7 +92,7 @@ func TestNmapXMLEmptyAndInvalid(t *testing.T) {
 		"utf-16":          `<?xml version="1.0" encoding="UTF-16"?><nmaprun></nmaprun>`,
 		"invalid utf-8":   nmapDoc(nmapHost("192.0.2.1", NmapHostUp, "<hostname name=\"bad\xff\xfe.example.org\" type=\"user\"/>", "")),
 		"unknown state":   nmapDoc(nmapHost("192.0.2.1", NmapHostUp, "", nmapPort(NmapTCP, 1, NmapState("ajar"), ""))),
-		"unknown proto":   nmapDoc(nmapHost("192.0.2.1", NmapHostUp, "", nmapPort(NmapProtocol(string(catalog.ProtocolQUICHTTP3)), 1, NmapOpen, ""))),
+		"unknown proto":   nmapDoc(nmapHost("192.0.2.1", NmapHostUp, "", nmapPort(NmapProtocol(string(catalog.SchemeQUIC)), 1, NmapOpen, ""))),
 		"bad address":     nmapDoc(nmapHost("not-an-ip", NmapHostUp, "", "")),
 		"truncated":       nmapPrologue + "<host>",
 		"unknown entity":  nmapDoc("&nbsp;"),

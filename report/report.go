@@ -169,6 +169,7 @@ const (
 	IdentifiedLDAP       SocketIdentified = "ldap"
 	IdentifiedPostgreSQL SocketIdentified = "postgresql"
 	IdentifiedMySQL      SocketIdentified = "mysql"
+	IdentifiedQUIC       SocketIdentified = "quic"
 	IdentifiedUnknown    SocketIdentified = "unknown"
 	IdentifiedSkipped    SocketIdentified = "skipped"
 	IdentifiedExcluded   SocketIdentified = "excluded"
@@ -177,7 +178,7 @@ const (
 // SocketIdentifiedValues is the report-v1 catalog of socket-identification values.
 var SocketIdentifiedValues = []SocketIdentified{
 	IdentifiedTLS, IdentifiedSSH, IdentifiedSMTP, IdentifiedIMAP,
-	IdentifiedPOP3, IdentifiedLDAP, IdentifiedPostgreSQL, IdentifiedMySQL, IdentifiedUnknown, IdentifiedSkipped, IdentifiedExcluded,
+	IdentifiedPOP3, IdentifiedLDAP, IdentifiedPostgreSQL, IdentifiedMySQL, IdentifiedQUIC, IdentifiedUnknown, IdentifiedSkipped, IdentifiedExcluded,
 }
 
 const (
@@ -527,6 +528,10 @@ var evidenceKeysByReason = map[catalog.Reason][]catalog.EvidenceKey{
 	catalog.ReasonTLSGroupsNoInterimFallback:           {catalog.EvidenceInterimResults},
 	catalog.ReasonTLSGroupsPQOnly:                      {catalog.EvidenceRejectedAlone},
 	catalog.ReasonTLSGroupsInconclusive:                {catalog.EvidenceInconclusive},
+	catalog.ReasonQUICV1Accepted:                       {catalog.EvidenceUnverified, catalog.EvidenceSelectedGroup},
+	catalog.ReasonQUICRetryRequired:                    {catalog.EvidenceUnverified, catalog.EvidenceSelectedGroup},
+	catalog.ReasonQUICVersionNegotiation:               {catalog.EvidenceUnverified, catalog.EvidenceVersions},
+	catalog.ReasonQUICInconclusive:                     {catalog.EvidenceUnverified, catalog.EvidenceCapHits, catalog.EvidenceErrorCode},
 	catalog.ReasonTLSVersionsTls13Only:                 {},
 	catalog.ReasonTLSVersionsTls12Accepted:             {},
 	catalog.ReasonTLSVersionsTls13Unsupported:          {catalog.EvidenceBaselineVersion},

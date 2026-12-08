@@ -159,8 +159,9 @@ const nmapTunnelSSL = string(catalog.TLSServiceTunnelSSL)
 
 // NmapPort is one open TCP port with nmap's service data as a hint only.
 type NmapPort struct {
-	Port int
-	Hint string
+	Port     int
+	Hint     string
+	Protocol NmapProtocol
 }
 
 // NmapHost is one host that nmap reported up.
@@ -405,12 +406,18 @@ func (h *nmapHostState) addPort(p nmapPortState) {
 			h.omitted++
 			return
 		}
-		h.ports = append(h.ports, NmapPort{Port: p.port, Hint: p.service})
+		h.ports = append(h.ports, NmapPort{Port: p.port, Hint: p.service, Protocol: NmapTCP})
 	case p.protocol == NmapTCP && p.state == NmapOpenFiltered:
 		if h.portRow() {
 			h.unchecked = append(h.unchecked, NewUnchecked(report.UncheckedKindSocket, subject, report.UncheckedSniffInconclusive, joinDetail("nmap "+string(NmapOpenFiltered), p.service)))
 		}
-	case p.protocol == NmapUDP && (p.state == NmapOpen || p.state == NmapOpenFiltered):
+	case p.protocol == NmapUDP && p.state == NmapOpen:
+		if len(h.ports) >= MaxNmapPorts {
+			h.omitted++
+			return
+		}
+		h.ports = append(h.ports, NmapPort{Port: p.port, Hint: p.service, Protocol: NmapUDP})
+	case p.protocol == NmapUDP && p.state == NmapOpenFiltered:
 		if h.portRow() {
 			subject = SocketSubject(report.SocketUDP, h.addr, p.port)
 			h.unchecked = append(h.unchecked, NewUnchecked(report.UncheckedKindUDP, subject, report.UncheckedUDPNotProbeable, p.service))

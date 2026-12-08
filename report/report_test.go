@@ -371,6 +371,7 @@ func TestReportEnumParsers(t *testing.T) {
 		{"socket scope", func(s string) error { _, err := ParseSocketScope(s); return err }, string(ScopeLoopback)},
 		{"socket identification", func(s string) error { _, err := ParseSocketIdentified(s); return err }, string(IdentifiedPostgreSQL)},
 		{"socket identification MySQL", func(s string) error { _, err := ParseSocketIdentified(s); return err }, string(IdentifiedMySQL)},
+		{"socket identification QUIC", func(s string) error { _, err := ParseSocketIdentified(s); return err }, string(IdentifiedQUIC)},
 		{"unchecked kind", func(s string) error { _, err := ParseUncheckedKind(s); return err }, string(UncheckedKindFile)},
 		{"unchecked reason", func(s string) error { _, err := ParseUncheckedReason(s); return err }, string(UncheckedNoTool)},
 		{"reserved dkim selector reason", func(s string) error { _, err := ParseUncheckedReason(s); return err }, string(UncheckedDKIMSelectorUnknown)},

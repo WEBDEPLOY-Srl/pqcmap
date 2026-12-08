@@ -26,6 +26,7 @@ const (
 	serverStalwart   serverSoftware = "Stalwart"
 	serverOpenSSH    serverSoftware = "OpenSSH"
 	serverGo         serverSoftware = "Go servers"
+	serverQUIC       serverSoftware = "QUIC"
 	serverPOP3       serverSoftware = "POP3 server"
 	serverLDAP       serverSoftware = "LDAP server"
 	serverPostgreSQL serverSoftware = "PostgreSQL server"
@@ -38,8 +39,9 @@ var requiredSoftwareSections = map[catalog.CheckID][]string{
 	catalog.CheckSSHKEX:           {string(serverOpenSSH)},
 	catalog.CheckSSHHostkeys:      {string(serverOpenSSH)},
 	catalog.CheckSSHVersion:       {string(serverOpenSSH)},
+	catalog.CheckQUICTransport:    {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverGo)},
 	catalog.CheckTLSCertificate:   {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL), string(serverMySQL)},
-	catalog.CheckTLSGroups:        {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverStalwart), string(serverPostfix), string(serverDovecot), string(serverGo), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL), string(serverMySQL)},
+	catalog.CheckTLSGroups:        {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverStalwart), string(serverPostfix), string(serverDovecot), string(serverGo), string(serverQUIC), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL), string(serverMySQL)},
 	catalog.CheckTLSVersions:      {string(serverCaddy), string(serverNginx), string(serverHAProxy), string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL), string(serverMySQL)},
 	catalog.CheckSTARTTLSOffered:  {string(serverPostfix), string(serverDovecot), string(serverStalwart), string(serverPOP3), string(serverLDAP), string(serverPostgreSQL), string(serverMySQL)},
 	catalog.CheckSSHDConfig:       {string(serverOpenSSH)},

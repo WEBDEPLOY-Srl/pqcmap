@@ -5197,6 +5197,222 @@
       ]
     },
     {
+      "id": "quic",
+      "detection": {
+        "scheme": "quic",
+        "ports": [
+          {
+            "port": 443,
+            "proto": "udp",
+            "hint": "quic-http3"
+          }
+        ],
+        "banners": null,
+        "tls": false,
+        "starttls": "",
+        "configFiles": null,
+        "rootOnly": null,
+        "roots": null,
+        "packages": null,
+        "binaries": null
+      },
+      "name": "QUIC Initial",
+      "kind": "tls",
+      "checks": [
+        {
+          "id": "tls.groups",
+          "title": "TLS key exchange groups",
+          "advisory": [
+            1,
+            2,
+            6
+          ],
+          "reasons": [
+            {
+              "code": "tls.groups.default_hybrid_cnsa",
+              "summary": "CNSA-grade hybrid selected",
+              "outcomes": {
+                "cnsa": "pass",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "cnsa-2.0"
+              }
+            },
+            {
+              "code": "tls.groups.default_hybrid",
+              "summary": "Post-quantum hybrid selected",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "cnsa-2.0",
+                "pragmatic": "valsorda"
+              },
+              "notes": {
+                "cnsa": "CNSA 2.0 specifies ML-KEM-1024; the selected hybrid uses ML-KEM-768"
+              }
+            },
+            {
+              "code": "tls.groups.default_classical_pq_available",
+              "summary": "Classical group selected while a hybrid is accepted",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-5"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 2: enable PQC where available; server selected classical although a hybrid is accepted"
+              }
+            },
+            {
+              "code": "tls.groups.default_classical_no_pq",
+              "summary": "Classical group selected and no hybrid accepted",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "fail"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "tls.groups.classical_accepted_alone",
+              "summary": "X25519 or P-256 accepted alone",
+              "outcomes": {
+                "cnsa": "fail",
+                "pragmatic": "warn"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 2: remove weaker curves; X25519 and P-256 are not CNSA-approved"
+              }
+            },
+            {
+              "code": "tls.groups.p384_accepted_alone",
+              "summary": "P-384 accepted alone",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "cnsa-1.0"
+              }
+            },
+            {
+              "code": "tls.groups.p521_accepted_alone",
+              "summary": "P-521 accepted alone",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "advisory-1",
+                "pragmatic": "advisory-1"
+              },
+              "notes": {
+                "cnsa": "PP-26-4956 action 1 does not flag P-521; CNSA 1.0 Table II specifies P-384 only"
+              }
+            },
+            {
+              "code": "tls.groups.no_interim_fallback",
+              "summary": "P-384 and P-521 both rejected alone",
+              "outcomes": {
+                "cnsa": "warn",
+                "pragmatic": "info"
+              },
+              "anchors": {
+                "cnsa": "cnsa-1.0",
+                "pragmatic": "local-policy"
+              },
+              "notes": {
+                "cnsa": "CNSA 1.0 Table II specifies P-384; P-384 and P-521 both rejected alone"
+              }
+            },
+            {
+              "code": "tls.groups.pq_only",
+              "summary": "All classical groups rejected alone",
+              "outcomes": {
+                "cnsa": "pass",
+                "pragmatic": "pass"
+              },
+              "anchors": {
+                "cnsa": "advisory-2",
+                "pragmatic": "advisory-2"
+              }
+            },
+            {
+              "code": "tls.groups.inconclusive",
+              "summary": "At least one group probe inconclusive",
+              "outcomes": {
+                "cnsa": "error",
+                "pragmatic": "error"
+              },
+              "anchors": {}
+            }
+          ]
+        },
+        {
+          "id": "quic.transport",
+          "title": "QUIC transport support",
+          "advisory": [
+            2
+          ],
+          "reasons": [
+            {
+              "code": "quic.transport.v1_accepted",
+              "summary": "QUIC version 1 accepted; unverified observation",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "quic.transport.retry_required",
+              "summary": "Server requested address validation; probe retried with its token",
+              "outcomes": {
+                "cnsa": "info",
+                "pragmatic": "info"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "quic.transport.version_negotiation",
+              "summary": "Server did not offer QUIC version 1",
+              "outcomes": {
+                "cnsa": "error",
+                "pragmatic": "error"
+              },
+              "anchors": {}
+            },
+            {
+              "code": "quic.transport.inconclusive",
+              "summary": "QUIC Initial probe was inconclusive",
+              "outcomes": {
+                "cnsa": "error",
+                "pragmatic": "error"
+              },
+              "anchors": {}
+            }
+          ]
+        }
+      ],
+      "closes": [
+        "quic-http3"
+      ]
+    },
+    {
       "id": "smtp-starttls",
       "detection": {
         "scheme": "smtp",
@@ -6353,14 +6569,6 @@
       "reason": "no_tool"
     },
     {
-      "protocol": "quic-http3",
-      "ports": [
-        443
-      ],
-      "transport": "udp",
-      "reason": "no_tool"
-    },
-    {
       "protocol": "haproxy-config",
       "ports": [],
       "transport": "file",
@@ -6399,6 +6607,7 @@
     "ldap-starttls",
     "pgsql-tls",
     "mysql-tls",
+    "quic",
     "dnssec",
     "dkim"
   ],
@@ -6411,6 +6620,7 @@
     "ldap",
     "postgresql",
     "mysql",
+    "quic",
     "unknown",
     "skipped",
     "excluded"

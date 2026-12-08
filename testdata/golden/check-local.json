@@ -239,14 +239,6 @@
         "reason": "no_tool"
       },
       {
-        "protocol": "quic-http3",
-        "ports": [
-          443
-        ],
-        "transport": "udp",
-        "reason": "no_tool"
-      },
-      {
         "protocol": "haproxy-config",
         "ports": [],
         "transport": "file",
@@ -255,7 +247,7 @@
     ],
     "notes": [
       "containers in other network namespaces are visible only when pqcmap runs as root",
-      "UDP listeners are inventoried, not probed",
+      "UDP listeners are inventoried; registered UDP tools probe only their declared ports",
       "listeners in other network namespaces (unpublished container ports) are inventoried, not probed; published ports are probed through their host listener",
       "port hints and nmap service names never identify a service",
       "files the invoking user cannot read are listed as root_required; rerun with sudo to include them",

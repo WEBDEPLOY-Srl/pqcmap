@@ -1,0 +1,201 @@
+{
+  "mode": "check",
+  "privilege": "default",
+  "coverage": {
+    "sourcesExamined": [
+      "nmap-xml",
+      "sniff-tcp",
+      "certificate-sans"
+    ],
+    "sourcesSkipped": [
+      {
+        "source": "proc-net-tcp",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "proc-net-udp",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "process-map",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "netns",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "caddyfile",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "caddy-json",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "nginx",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "postfix",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "hostname",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "dpkg",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "pacman",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "ssh-hostkeys-pub",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "sshd-config",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "wireguard-config",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "gnupg-keyring",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "letsencrypt",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "ssl-private",
+        "reason": "disabled_by_flag"
+      },
+      {
+        "source": "caddy-data",
+        "reason": "disabled_by_flag"
+      }
+    ],
+    "protocolsSupported": [
+      "tls",
+      "ssh",
+      "smtp-starttls",
+      "imap-starttls",
+      "pop3-starttls",
+      "ldap-starttls",
+      "pgsql-tls",
+      "mysql-tls",
+      "quic",
+      "dnssec",
+      "dkim"
+    ],
+    "protocolsNotSupported": [
+      {
+        "protocol": "ipsec-ike",
+        "ports": [
+          500,
+          4500
+        ],
+        "transport": "udp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "openvpn",
+        "ports": [
+          1194
+        ],
+        "transport": "tcp+udp",
+        "reason": "no_tool"
+      },
+      {
+        "protocol": "haproxy-config",
+        "ports": [],
+        "transport": "file",
+        "reason": "no_tool"
+      }
+    ],
+    "notes": [
+      "containers in other network namespaces are visible only when pqcmap runs as root",
+      "UDP listeners are inventoried; registered UDP tools probe only their declared ports",
+      "listeners in other network namespaces (unpublished container ports) are inventoried, not probed; published ports are probed through their host listener",
+      "port hints and nmap service names never identify a service",
+      "files the invoking user cannot read are listed as root_required; rerun with sudo to include them",
+      "pqcmap never scans ports; remote hosts come from an nmap XML file"
+    ]
+  },
+  "schemaVersion": "pqcmap-report/v1",
+  "scanner": {
+    "name": "pqcmap",
+    "version": "0.2.0",
+    "commit": "development",
+    "catalogVersion": "2026.12.1"
+  },
+  "profile": "pragmatic",
+  "generatedAt": "2026-12-04T10:00:00Z",
+  "targets": [
+    {
+      "id": "quic://site.example.org:<port>",
+      "tool": "quic",
+      "address": "192.0.2.10:<port>",
+      "name": "site.example.org",
+      "host": "site.example.org",
+      "source": "nmap",
+      "verdict": "error",
+      "findings": [
+        {
+          "check": "quic.transport",
+          "reason": "quic.transport.inconclusive",
+          "outcome": "error",
+          "title": "QUIC Initial probe was inconclusive",
+          "observed": {
+            "errorCode": "timeout",
+            "unverified": true
+          },
+          "docUrl": "https://github.com/WEBDEPLOY-Srl/pqcmap/blob/v0.2.0/docs/checks/quic.transport.md#quictransportinconclusive"
+        }
+      ],
+      "observations": {
+        "tls": {
+          "baseline": {
+            "result": "inconclusive",
+            "helloRetryRequest": false
+          },
+          "probes": null,
+          "verifiedWithSystemRoots": false,
+          "hybridsAcceptedAlone": null,
+          "classicalAcceptedAlone": null,
+          "rejectedAlone": null,
+          "errorCode": "timeout",
+          "unverified": true,
+          "transport": {
+            "result": "inconclusive"
+          },
+          "droppedDatagrams": 0,
+          "receivedDatagrams": 0,
+          "receivedBytes": 0
+        },
+        "ssh": null
+      },
+      "errors": [
+        {
+          "stage": "quic",
+          "code": "timeout",
+          "message": "QUIC Initial observation was inconclusive"
+        }
+      ],
+      "durationMs": 0
+    }
+  ],
+  "summary": {
+    "targets": 1,
+    "pass": 0,
+    "warn": 0,
+    "fail": 0,
+    "error": 1
+  }
+}

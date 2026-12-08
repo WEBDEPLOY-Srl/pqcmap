@@ -34,6 +34,38 @@ func TestUDPToolCandidateUsesHintAndSetsUnknownIdentification(t *testing.T) {
 	}
 }
 
+func TestQUICToolClaimsUDP443(t *testing.T) {
+	opt := Options{Tools: catalog.Default.Tools, Schemes: map[catalog.Scheme]bool{catalog.SchemeQUIC: true}, Hostname: "host.example.org"}
+	socket := RawSocket{Proto: report.SocketUDP, Addr: netip.MustParseAddr("127.0.0.1"), Port: 443, NetNS: string(NetNSHost)}
+	inventory := report.Socket{}
+	builder := newTargetBuilder()
+	if !addUDPToolCandidate(builder, opt, socket, &inventory, nil, 0) {
+		t.Fatal("QUIC did not claim UDP 443")
+	}
+	if len(builder.list) != 1 || builder.list[0].Scheme != catalog.SchemeQUIC || builder.list[0].ID != TargetID(catalog.SchemeQUIC, "host.example.org", 443) {
+		t.Fatalf("QUIC candidates=%+v", builder.list)
+	}
+}
+
+func TestQUICToolCreatesResolvedNameCandidatesAndIdentification(t *testing.T) {
+	opt := Options{Tools: catalog.Default.Tools, Schemes: map[catalog.Scheme]bool{catalog.SchemeQUIC: true}}
+	socket := RawSocket{Proto: report.SocketUDP, Addr: netip.MustParseAddr("127.0.0.1"), Port: 443, NetNS: string(NetNSHost)}
+	inventory := report.Socket{}
+	builder := newTargetBuilder()
+	if !addUDPToolCandidates(builder, opt, socket, &inventory, nil, 0, []string{"site-a.example.org", "site-b.example.org"}) {
+		t.Fatal("QUIC did not create candidates")
+	}
+	if inventory.Identified != report.IdentifiedQUIC || len(builder.list) != 2 {
+		t.Fatalf("inventory=%+v candidates=%+v", inventory, builder.list)
+	}
+	for i, name := range []string{"site-a.example.org", "site-b.example.org"} {
+		candidate := builder.list[i]
+		if candidate.ID != TargetID(catalog.SchemeQUIC, name, 443) || candidate.SNI != name {
+			t.Errorf("candidate=%+v", candidate)
+		}
+	}
+}
+
 func TestSocketProbeGateAppliesSameReachabilityRulesToTCPAndUDP(t *testing.T) {
 	for _, proto := range []report.SocketProto{report.SocketTCP, report.SocketUDP} {
 		t.Run(string(proto), func(t *testing.T) {

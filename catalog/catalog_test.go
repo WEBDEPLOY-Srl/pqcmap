@@ -14,6 +14,7 @@ import (
 	caddychecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/caddy"
 	dnschecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/dns"
 	gnupgchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/gnupg"
+	quicchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/quic"
 	sshchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/ssh"
 	sshdchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/sshdconfig"
 	starttlschecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/starttls"
@@ -28,6 +29,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/local/wireguard"
 	dkimprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/dkim"
 	dnsprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/dns"
+	quicprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/quic"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/sshprobe"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/starttls"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
@@ -53,6 +55,16 @@ func TestEveryDeclaredReasonIsEmitted(t *testing.T) {
 	group("X25519MLKEM768", nil, nil, nil, []string{"MLKEM1024"})
 	for _, outcome := range []starttls.OfferOutcome{starttls.OfferYes, starttls.OfferNo, starttls.OfferInconclusive} {
 		for _, finding := range starttlschecks.Offered(starttls.Observation{Outcome: outcome}) {
+			got[finding.Reason] = true
+		}
+	}
+	for _, observation := range []quicprobe.Observation{
+		{Transport: quicprobe.TransportObservation{Result: quicprobe.TransportV1Accepted}},
+		{Transport: quicprobe.TransportObservation{Result: quicprobe.TransportV1Accepted, RetryRequired: true}},
+		{Transport: quicprobe.TransportObservation{Result: quicprobe.TransportVersionNegotiation}},
+		{Transport: quicprobe.TransportObservation{Result: quicprobe.TransportInconclusive}},
+	} {
+		for _, finding := range quicchecks.Transport(observation) {
 			got[finding.Reason] = true
 		}
 	}
@@ -467,6 +479,9 @@ func TestCatalogEnumParsers(t *testing.T) {
 		{"planned coverage reason", func(s string) error { _, err := catalog.ParseCoverageReason(s); return err }, string(catalog.CoveragePlanned)},
 		{"skipped reason", func(s string) error { _, err := catalog.ParseSkippedReason(s); return err }, string(catalog.CoverageRootRequired)},
 		{"evidence key", func(s string) error { _, err := catalog.ParseEvidenceKey(s); return err }, string(catalog.EvidenceBanner)},
+		{"QUIC unverified evidence key", func(s string) error { _, err := catalog.ParseEvidenceKey(s); return err }, string(catalog.EvidenceUnverified)},
+		{"QUIC cap evidence key", func(s string) error { _, err := catalog.ParseEvidenceKey(s); return err }, string(catalog.EvidenceCapHits)},
+		{"QUIC versions evidence key", func(s string) error { _, err := catalog.ParseEvidenceKey(s); return err }, string(catalog.EvidenceVersions)},
 		{"reason group", func(s string) error { _, err := catalog.ParseReasonGroup(s); return err }, string(catalog.ReasonGroupSSHKEX)},
 	}
 	for _, check := range checks {

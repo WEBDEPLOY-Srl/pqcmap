@@ -437,6 +437,35 @@ func TestCheckFromNmapGolden(t *testing.T) {
 	writeOrCompareIntegrationGolden(t, "check-nmap.json", output)
 }
 
+func TestCheckFromNmapQUICGolden(t *testing.T) {
+	input := `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<nmaprun scanner="nmap" args="nmap -sU -oX - 192.0.2.10" version="7.99" xmloutputversion="1.05">
+<host><status state="up" reason="syn-ack"/><address addr="192.0.2.10" addrtype="ipv4"/><hostnames><hostname name="site.example.org" type="user"/></hostnames>
+<ports><port protocol="udp" portid="443"><state state="open"/></port></ports></host></nmaprun>`
+	deps := nmapDeps(t, input)
+	deps.scanners = scanners
+	dialer := &recordingQUICDialer{}
+	deps.quicSocket = dialer
+	code, r, output, stderr := runDiscoveryCLI(t, runCheck, []string{"--" + string(FlagFormat), string(FormatJSON), "--" + string(FlagMinInterval) + "=1s", "--" + string(FlagFromNmap), "-"}, deps)
+	if stderr != "" {
+		t.Fatalf("stderr=%q", stderr)
+	}
+	if code == 0 {
+		t.Fatal("expected the synthetic QUIC timeout to produce an inconclusive target")
+	}
+	if dialer.calls != 1 || dialer.network != string(catalog.NetworkUDP) || dialer.address != "192.0.2.10:443" {
+		t.Fatalf("dial calls=%d network=%q address=%q", dialer.calls, dialer.network, dialer.address)
+	}
+	if len(r.Targets) != 1 || r.Targets[0].ID != "quic://site.example.org:443" || r.Targets[0].Source != report.TargetSourceNmap {
+		t.Fatalf("targets=%+v", r.Targets)
+	}
+	if len(r.Targets[0].Findings) != 1 || r.Targets[0].Findings[0].Reason != catalog.ReasonQUICInconclusive || r.Targets[0].Findings[0].Observed[string(catalog.EvidenceUnverified)] != true {
+		t.Fatalf("findings=%+v", r.Targets[0].Findings)
+	}
+	writeOrCompareIntegrationGolden(t, "quic-check.json", output)
+}
+
 func TestCheckFromNmapInputErrors(t *testing.T) {
 	base := strings.TrimSuffix(nmapFixture, "</nmaprun>\n")
 	pad := discover.MaxNmapBytes - len(base) - len("<!---->") - len("</nmaprun>\n")

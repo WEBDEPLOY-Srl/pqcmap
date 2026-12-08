@@ -35,6 +35,7 @@ func runCheck(prog string, args []string, out, errOut io.Writer, deps discoveryD
 		}
 		return code
 	}
+	run.scanOptions.quicSocket = deps.quicSocket
 	ctx := context.Background()
 	var res discover.Result
 	if *o.fromNmap != "" {

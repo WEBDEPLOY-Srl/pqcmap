@@ -16,6 +16,7 @@ const (
 	ToolLDAPSTARTTLS    ToolID = "ldap-starttls"
 	ToolPGSQLTLS        ToolID = "pgsql-tls"
 	ToolMySQLTLS        ToolID = "mysql-tls"
+	ToolQUIC            ToolID = "quic"
 	ToolSSHDConfig      ToolID = "sshd-config"
 	ToolWireGuardConfig ToolID = "wireguard-config"
 	ToolCaddyfile       ToolID = "caddyfile"
@@ -35,6 +36,7 @@ const (
 	SupportedLDAPSTARTTLS SupportedProtocol = "ldap-starttls"
 	SupportedPGSQLTLS     SupportedProtocol = "pgsql-tls"
 	SupportedMySQLTLS     SupportedProtocol = "mysql-tls"
+	SupportedQUIC         SupportedProtocol = "quic"
 )
 
 const (
@@ -46,6 +48,7 @@ const (
 	CheckDNSSECZone      CheckID = "dnssec.zone"
 	CheckDKIMKey         CheckID = "dkim.key"
 	CheckDKIMRecord      CheckID = "dkim.record"
+	CheckQUICTransport   CheckID = "quic.transport"
 	CheckTLSCertificate  CheckID = "tls.certificate"
 	CheckTLSGroups       CheckID = "tls.groups"
 	CheckTLSVersions     CheckID = "tls.versions"
@@ -139,6 +142,10 @@ const (
 	ReasonDKIMMissing                          Reason = "dkim.record.missing"
 	ReasonDKIMMultiple                         Reason = "dkim.record.multiple"
 	ReasonDKIMInvalid                          Reason = "dkim.record.invalid"
+	ReasonQUICV1Accepted                       Reason = "quic.transport.v1_accepted"
+	ReasonQUICRetryRequired                    Reason = "quic.transport.retry_required"
+	ReasonQUICVersionNegotiation               Reason = "quic.transport.version_negotiation"
+	ReasonQUICInconclusive                     Reason = "quic.transport.inconclusive"
 )
 
 const (
@@ -158,11 +165,11 @@ const (
 
 // ToolIDs is the canonical tool order; the network-tool subsequence orders
 // the derived supported-protocol list.
-var ToolIDs = []ToolID{ToolTLS, ToolSSH, ToolSMTPSTARTTLS, ToolIMAPSTARTTLS, ToolPOP3STARTTLS, ToolLDAPSTARTTLS, ToolPGSQLTLS, ToolMySQLTLS, ToolSSHDConfig, ToolWireGuardConfig, ToolCaddyfile, ToolGnuPGKeyring, ToolX509File, ToolJWKSFile, ToolDNSSECZone, ToolDKIMRecord}
+var ToolIDs = []ToolID{ToolTLS, ToolSSH, ToolSMTPSTARTTLS, ToolIMAPSTARTTLS, ToolPOP3STARTTLS, ToolLDAPSTARTTLS, ToolPGSQLTLS, ToolMySQLTLS, ToolQUIC, ToolSSHDConfig, ToolWireGuardConfig, ToolCaddyfile, ToolGnuPGKeyring, ToolX509File, ToolJWKSFile, ToolDNSSECZone, ToolDKIMRecord}
 
-var CheckIDs = []CheckID{CheckSSHHostkeys, CheckSSHKEX, CheckSSHVersion, CheckTLSCertificate, CheckTLSGroups, CheckTLSVersions, CheckSTARTTLSOffered, CheckDNSSECKeys, CheckDNSSECDS, CheckDNSSECZone, CheckDKIMKey, CheckDKIMRecord}
+var CheckIDs = []CheckID{CheckSSHHostkeys, CheckSSHKEX, CheckSSHVersion, CheckTLSCertificate, CheckTLSGroups, CheckTLSVersions, CheckSTARTTLSOffered, CheckDNSSECKeys, CheckDNSSECDS, CheckDNSSECZone, CheckDKIMKey, CheckDKIMRecord, CheckQUICTransport}
 
-var ReasonCodes = []Reason{ReasonTLSGroupsDefaultHybridCNSA, ReasonTLSGroupsDefaultHybrid, ReasonTLSGroupsDefaultClassicalPQAvailable, ReasonTLSGroupsDefaultClassicalNoPQ, ReasonTLSGroupsClassicalAcceptedAlone, ReasonTLSGroupsP384AcceptedAlone, ReasonTLSGroupsP521AcceptedAlone, ReasonTLSGroupsNoInterimFallback, ReasonTLSGroupsPQOnly, ReasonTLSGroupsInconclusive, ReasonTLSVersionsTls13Only, ReasonTLSVersionsTls12Accepted, ReasonTLSVersionsTls13Unsupported, ReasonTLSVersionsInconclusive, ReasonSTARTTLSOfferedYes, ReasonSTARTTLSOfferedNo, ReasonSTARTTLSOfferedInconclusive, ReasonTLSCertificateKeyMLDSA87, ReasonTLSCertificateKeyMLDSA44Or65, ReasonTLSCertificateKeyRSA3072OrMore, ReasonTLSCertificateKeyP384, ReasonTLSCertificateKeyP521, ReasonTLSCertificateKeyP256, ReasonTLSCertificateKeyOtherEcdsa, ReasonTLSCertificateKeyEd25519, ReasonTLSCertificateKeyDsa, ReasonTLSCertificateKeyRSA2048To3071, ReasonTLSCertificateKeyRSABelow2048, ReasonTLSCertificateSignatureSHA1, ReasonTLSCertificateSignatureMD, ReasonTLSCertificateChainBelowLeaf, ReasonSSHKEXMlkemHybridOffered, ReasonSSHKEXMlkem1024P384Offered, ReasonSSHKEXSntrupOnlyPQOffered, ReasonSSHKEXNoPQKEXOffered, ReasonSSHKEXWeakCurveKEXOffered, ReasonSSHKEXECDHP384Offered, ReasonSSHKEXECDHP521Offered, ReasonSSHKEXFFDH3072OrMoreOffered, ReasonSSHKEXDHGexOffered, ReasonSSHKEXWeakKEXOffered, ReasonSSHHostkeysMLDSAHybridOffered, ReasonSSHHostkeysNoPQHostkeyOffered, ReasonSSHHostkeysEcdsaP256Offered, ReasonSSHHostkeysEcdsaP384Offered, ReasonSSHHostkeysEcdsaP521Offered, ReasonSSHHostkeysEd25519Offered, ReasonSSHHostkeysRSAOffered, ReasonSSHHostkeysDsaOffered, ReasonSSHVersionOpenSSH106OrLater, ReasonSSHVersionOpenSSH99To105, ReasonSSHVersionOpenSSHBelow99, ReasonSSHVersionNotOpenSSHOrHidden}
+var ReasonCodes = []Reason{ReasonTLSGroupsDefaultHybridCNSA, ReasonTLSGroupsDefaultHybrid, ReasonTLSGroupsDefaultClassicalPQAvailable, ReasonTLSGroupsDefaultClassicalNoPQ, ReasonTLSGroupsClassicalAcceptedAlone, ReasonTLSGroupsP384AcceptedAlone, ReasonTLSGroupsP521AcceptedAlone, ReasonTLSGroupsNoInterimFallback, ReasonTLSGroupsPQOnly, ReasonTLSGroupsInconclusive, ReasonTLSVersionsTls13Only, ReasonTLSVersionsTls12Accepted, ReasonTLSVersionsTls13Unsupported, ReasonTLSVersionsInconclusive, ReasonSTARTTLSOfferedYes, ReasonSTARTTLSOfferedNo, ReasonSTARTTLSOfferedInconclusive, ReasonTLSCertificateKeyMLDSA87, ReasonTLSCertificateKeyMLDSA44Or65, ReasonTLSCertificateKeyRSA3072OrMore, ReasonTLSCertificateKeyP384, ReasonTLSCertificateKeyP521, ReasonTLSCertificateKeyP256, ReasonTLSCertificateKeyOtherEcdsa, ReasonTLSCertificateKeyEd25519, ReasonTLSCertificateKeyDsa, ReasonTLSCertificateKeyRSA2048To3071, ReasonTLSCertificateKeyRSABelow2048, ReasonTLSCertificateSignatureSHA1, ReasonTLSCertificateSignatureMD, ReasonTLSCertificateChainBelowLeaf, ReasonSSHKEXMlkemHybridOffered, ReasonSSHKEXMlkem1024P384Offered, ReasonSSHKEXSntrupOnlyPQOffered, ReasonSSHKEXNoPQKEXOffered, ReasonSSHKEXWeakCurveKEXOffered, ReasonSSHKEXECDHP384Offered, ReasonSSHKEXECDHP521Offered, ReasonSSHKEXFFDH3072OrMoreOffered, ReasonSSHKEXDHGexOffered, ReasonSSHKEXWeakKEXOffered, ReasonSSHHostkeysMLDSAHybridOffered, ReasonSSHHostkeysNoPQHostkeyOffered, ReasonSSHHostkeysEcdsaP256Offered, ReasonSSHHostkeysEcdsaP384Offered, ReasonSSHHostkeysEcdsaP521Offered, ReasonSSHHostkeysEd25519Offered, ReasonSSHHostkeysRSAOffered, ReasonSSHHostkeysDsaOffered, ReasonSSHVersionOpenSSH106OrLater, ReasonSSHVersionOpenSSH99To105, ReasonSSHVersionOpenSSHBelow99, ReasonSSHVersionNotOpenSSHOrHidden, ReasonQUICV1Accepted, ReasonQUICRetryRequired, ReasonQUICVersionNegotiation, ReasonQUICInconclusive}
 
 type Scheme string
 type ReasonGroup string
@@ -258,6 +265,9 @@ const (
 	EvidenceDKIMHashAlgorithms      EvidenceKey = "dkimHashAlgorithms"
 	EvidenceDKIMFlags               EvidenceKey = "dkimFlags"
 	EvidenceDKIMRevoked             EvidenceKey = "dkimRevoked"
+	EvidenceUnverified              EvidenceKey = "unverified"
+	EvidenceCapHits                 EvidenceKey = "capHits"
+	EvidenceVersions                EvidenceKey = "versions"
 )
 
 const PortHintPostgreSQL PortHintLabel = "postgresql"
@@ -292,6 +302,7 @@ const (
 	SchemeMySQL       Scheme = "mysql"
 	SchemeDNSSEC      Scheme = "dnssec"
 	SchemeDKIM        Scheme = "dkim"
+	SchemeQUIC        Scheme = "quic"
 )
 
 func AuditScheme(tool ToolID) Scheme { return Scheme(string(SchemeAuditPrefix) + string(tool)) }
@@ -317,6 +328,8 @@ func ToolIDForScheme(scheme Scheme) ToolID {
 		return ToolDNSSECZone
 	case SchemeDKIM:
 		return ToolDKIMRecord
+	case SchemeQUIC:
+		return ToolQUIC
 	}
 	if strings.HasPrefix(string(scheme), string(SchemeAuditPrefix)) {
 		tool, _ := ParseToolID(strings.TrimPrefix(string(scheme), string(SchemeAuditPrefix)))
@@ -327,7 +340,7 @@ func ToolIDForScheme(scheme Scheme) ToolID {
 }
 func ParseScheme(raw string) (Scheme, error) {
 	switch Scheme(raw) {
-	case SchemeUnset, SchemeTLS, SchemeSSH, SchemeSMTP, SchemeIMAP, SchemePOP3, SchemeLDAP, SchemePGSQL, SchemeMySQL, SchemeDNSSEC, SchemeDKIM:
+	case SchemeUnset, SchemeTLS, SchemeSSH, SchemeSMTP, SchemeIMAP, SchemePOP3, SchemeLDAP, SchemePGSQL, SchemeMySQL, SchemeDNSSEC, SchemeDKIM, SchemeQUIC:
 		return Scheme(raw), nil
 	}
 	if strings.HasPrefix(raw, string(SchemeAuditPrefix)) {
@@ -405,12 +418,13 @@ const (
 	ObservationLocal    ObservationKey = "local"
 	ObservationDNS      ObservationKey = "dns"
 	ObservationDKIM     ObservationKey = "dkim"
+	ObservationQUIC     ObservationKey = "quic"
 )
 
 func ParseObservationKey(raw string) (ObservationKey, error) {
 	v := ObservationKey(raw)
 	switch v {
-	case ObservationTLS, ObservationSSH, ObservationSTARTTLS, ObservationLocal, ObservationDNS, ObservationDKIM:
+	case ObservationTLS, ObservationSSH, ObservationSTARTTLS, ObservationLocal, ObservationDNS, ObservationDKIM, ObservationQUIC:
 		return v, nil
 	}
 	return "", fmt.Errorf("unknown observation key %q", raw)
@@ -533,6 +547,7 @@ var EvidenceKeys = []EvidenceKey{
 	EvidenceSHA256, EvidenceSignatureAlgorithm, EvidenceTLS12, EvidenceTruncated, EvidenceVerifiedWithSystemRoots,
 	EvidenceDNSAlgorithm, EvidenceDNSFlags, EvidenceDNSKeyTags, EvidenceDNSRevokedKeyTags, EvidenceDNSRSABits, EvidenceDNSDigestType, EvidenceDNSKeyTag, EvidenceDNSApex, EvidenceDNSInconclusive,
 	EvidenceDKIMEncoding, EvidenceDKIMRSABits, EvidenceDKIMRecordCount, EvidenceDKIMInvalid, EvidenceDKIMHashAlgorithms, EvidenceDKIMFlags, EvidenceDKIMRevoked,
+	EvidenceUnverified, EvidenceCapHits, EvidenceVersions,
 }
 
 func ParseEvidenceKey(raw string) (EvidenceKey, error) {

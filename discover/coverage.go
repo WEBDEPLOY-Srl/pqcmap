@@ -12,7 +12,7 @@ import (
 // CoverageNotes are the fixed sentences of every coverage manifest.
 var CoverageNotes = []string{
 	"containers in other network namespaces are visible only when " + string(report.ScannerPQCMap) + " runs as root",
-	"UDP listeners are inventoried, not probed",
+	"UDP listeners are inventoried; registered UDP tools probe only their declared ports",
 	"listeners in other network namespaces (unpublished container ports) are inventoried, not probed; published ports are probed through their host listener",
 	"port hints and nmap service names never identify a service",
 	"files the invoking user cannot read are listed as " + string(report.UncheckedRootRequired) + "; rerun with sudo to include them",

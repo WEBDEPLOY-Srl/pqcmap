@@ -7,6 +7,7 @@ import (
 	caddychecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/caddy"
 	dnschecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/dns"
 	gnupgchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/gnupg"
+	quicchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/quic"
 	sshchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/ssh"
 	sshdchecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/sshdconfig"
 	starttlschecks "github.com/WEBDEPLOY-Srl/pqcmap/checks/starttls"
@@ -20,6 +21,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/local/wireguard"
 	dkimprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/dkim"
 	dnsprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/dns"
+	quicprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/quic"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/sshprobe"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/starttls"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
@@ -91,6 +93,13 @@ func init() {
 			return nil
 		}
 		return starttlschecks.Offered(value)
+	})
+	catalog.BindRunner(catalog.CheckQUICTransport, func(obs catalog.Observations) []catalog.Finding {
+		value, ok := obs[catalog.ObservationQUIC].(quicprobe.Observation)
+		if !ok {
+			return nil
+		}
+		return quicchecks.Transport(value)
 	})
 	bindLocal(catalog.CheckSSHDConfig, sshdchecks.Config)
 	bindLocal(catalog.CheckWireGuardPSK, wireguardchecks.PSK)

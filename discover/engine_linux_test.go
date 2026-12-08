@@ -291,6 +291,31 @@ func TestLocalDiscoveryNonRoot(t *testing.T) {
 	}
 }
 
+func TestLocalQUICUsesResolvedUDP443NamesAndIdentifiesSocket(t *testing.T) {
+	base := fixture(t)
+	writeFile(t, base+"/etc/caddy/Caddyfile", "site-a.example.org {\n}\nsite-b.example.org {\n}\n", 0o644)
+	fa := &prefixAccess{base: base}
+	udp := RawSocket{Proto: report.SocketUDP, Addr: netip.MustParseAddr("127.0.0.1"), Port: 443, NetNS: string(NetNSHost)}
+	opt := Options{
+		Privilege: fakePrivilege{euid: 1000, proc: "/nonexistent"}, Files: fa,
+		Sockets:    func(string) ([]RawSocket, []report.Unchecked, error) { return []RawSocket{udp}, nil, nil },
+		LocalAddrs: noLocalAddrs, Tools: catalog.Default.Tools,
+		Schemes: map[catalog.Scheme]bool{catalog.SchemeQUIC: true}, Hostname: "testhost",
+	}
+	result := Local(context.Background(), opt)
+	if got := candidateIDs(result.Candidates); fmt.Sprint(got) != fmt.Sprint([]string{TargetID(catalog.SchemeQUIC, "site-a.example.org", 443), TargetID(catalog.SchemeQUIC, "site-b.example.org", 443)}) {
+		t.Fatalf("QUIC candidates=%v", got)
+	}
+	for _, candidate := range result.Candidates {
+		if candidate.SNI != "site-a.example.org" && candidate.SNI != "site-b.example.org" {
+			t.Fatalf("candidate SNI=%q", candidate.SNI)
+		}
+	}
+	if len(result.Inventory.Sockets) != 1 || result.Inventory.Sockets[0].Identified != report.IdentifiedQUIC {
+		t.Fatalf("sockets=%+v", result.Inventory.Sockets)
+	}
+}
+
 func TestLocalDiscoveryReportsOmittedNameCandidates(t *testing.T) {
 	root := fixture(t)
 	var caddyfile strings.Builder

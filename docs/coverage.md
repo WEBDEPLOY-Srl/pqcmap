@@ -42,7 +42,7 @@ Every `discover` and `check` report carries a `coverage` object that states what
 
 ## `protocolsSupported`
 
-The protocols with a registered tool in this build: `tls`, `ssh`, `smtp-starttls`, `imap-starttls`, `pop3-starttls`, `ldap-starttls`, `pgsql-tls`, `mysql-tls`, `dnssec` and `dkim`. LDAPS, DNS-over-TLS and MQTT-TLS dedicated ports are graded by `tls` regardless of their application protocol.
+The protocols with a registered tool in this build: `tls`, `ssh`, `smtp-starttls`, `imap-starttls`, `pop3-starttls`, `ldap-starttls`, `pgsql-tls`, `mysql-tls`, `quic`, `dnssec` and `dkim`. LDAPS, DNS-over-TLS and MQTT-TLS dedicated ports are graded by `tls` regardless of their application protocol. QUIC/HTTP3 is probed on UDP 443 with Initial packets; the reported group observation is unauthenticated.
 
 ## `protocolsNotSupported`
 
@@ -52,7 +52,6 @@ Rows from `catalog.OpenGaps()`, derived from registered tools' `Closes` metadata
 |---|---|---|---|
 | `ipsec-ike` | 500, 4500 | `udp` | `no_tool` |
 | `openvpn` | 1194 | `tcp+udp` | `no_tool` |
-| `quic-http3` | 443 | `udp` | `no_tool` |
 | `haproxy-config` | none | `file` | `no_tool` |
 
 `no_tool` marks protocols for which pqcmap has no tool yet. DNSSEC and DKIM queries use the configured system resolver or `--resolver`; DKIM domains without a discovered or supplied selector are `unchecked` with reason `dkim_selector_unknown`.
@@ -62,7 +61,7 @@ Rows from `catalog.OpenGaps()`, derived from registered tools' `Closes` metadata
 Every manifest carries these fixed sentences:
 
 - containers in other network namespaces are visible only when pqcmap runs as root
-- UDP listeners are inventoried, not probed
+- UDP listeners are inventoried; registered UDP tools probe only their declared ports
 - listeners in other network namespaces (unpublished container ports) are inventoried, not probed; published ports are probed through their host listener
 - port hints and nmap service names never identify a service
 - files the invoking user cannot read are listed as root_required; rerun with sudo to include them

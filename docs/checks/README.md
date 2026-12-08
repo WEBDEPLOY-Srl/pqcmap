@@ -8,7 +8,8 @@ Each check guide documents what is checked, the probe or parse method, why the r
 | ssh.hostkeys | SSH host key algorithms | ssh, sshd-config | 3, 4 | Grades host-key algorithm names advertised in KEXINIT. | [Guide](ssh.hostkeys.md) |
 | ssh.version | SSH server version banner | ssh | 5 | Uses the SSH implementation banner as an informational upgrade hint. | [Guide](ssh.version.md) |
 | tls.certificate | TLS certificate keys | tls, smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls, pgsql-tls, mysql-tls, x509-file, jwks-file | 3, 4 | Grades the remote leaf public key, signature algorithm, and recorded chain keys. | [Guide](tls.certificate.md) |
-| tls.groups | TLS key exchange groups | tls, smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls, pgsql-tls, mysql-tls | 1, 2, 6 | Grades the selected group and single-group acceptance. | [Guide](tls.groups.md) |
+| tls.groups | TLS key exchange groups | tls, smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls, pgsql-tls, mysql-tls, quic | 1, 2, 6 | Grades the selected group and single-group acceptance. | [Guide](tls.groups.md) |
+| quic.transport | QUIC transport support | quic | 2 | Reports QUIC v1 acceptance, address-validation Retry, version negotiation, or inconclusive observation. | [Guide](quic.transport.md) |
 | tls.versions | TLS protocol versions | tls, smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls, pgsql-tls, mysql-tls | 2, 5 | Checks TLS 1.3 baseline and TLS 1.2 acceptance. | [Guide](tls.versions.md) |
 | starttls.offered | STARTTLS availability | smtp-starttls, imap-starttls, pop3-starttls, ldap-starttls, pgsql-tls, mysql-tls | 2 | Checks advertised SMTP, IMAP STARTTLS, POP3 STLS, LDAP StartTLS or database TLS support. | [Guide](starttls.offered.md) |
 | sshd.config | OpenSSH server configuration evidence | sshd-config | 1, 2, 6 | Records how the offered SSH algorithm lists were derived from the server configuration. | [Guide](sshd.config.md) |

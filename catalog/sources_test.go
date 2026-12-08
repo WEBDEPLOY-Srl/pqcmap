@@ -155,8 +155,7 @@ func TestVerifiedCNSA2AndRFC10024Metadata(t *testing.T) {
 
 func TestPendingCitationAssignments(t *testing.T) {
 	want := map[SourceID]string{
-		SourceRFC9370: "B:docs/feasibility/ikev2.md",
-		SourceRFC9000: "Q", SourceRFC9001: "Q",
+		SourceRFC9370:     "B:docs/feasibility/ikev2.md",
 		SourceCycloneDX16: "D", SourceNISTCSOR: "D",
 	}
 	if !reflect.DeepEqual(pendingCitation, want) {

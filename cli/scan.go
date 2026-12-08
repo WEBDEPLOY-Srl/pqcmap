@@ -18,6 +18,7 @@ import (
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/codes"
 	"github.com/WEBDEPLOY-Srl/pqcmap/internal/sanitize"
 	dnsprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/dns"
+	quicprobe "github.com/WEBDEPLOY-Srl/pqcmap/probe/quic"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/sshprobe"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/starttls"
 	"github.com/WEBDEPLOY-Srl/pqcmap/probe/tlsprobe"
@@ -36,6 +37,7 @@ type scanOptions struct {
 	concurrency, MaxTargets int
 	resolver                string
 	dnsDialer               dnsprobe.Dialer
+	quicSocket              quicprobe.Dialer
 	dnsFiles                discover.FileAccess
 	dnsClients              []dnsprobe.Client
 	dnsResolverErr          error
